@@ -455,8 +455,8 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - Option handling with pattern matching
 - var mutability for accumulator patterns
 
-**Blocked Modules**:
-- **std::collections** - BLOCKED by compiler bug (see Known Issues below)
+**Unblocked Modules** (compiler bug fixed!):
+- **std::collections** - NOW READY FOR IMPLEMENTATION! (bug fixed 2025-10-09)
 
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
@@ -502,21 +502,32 @@ pub enum JsonValue {
 
 **Now Works**: All cross-module function calls with correct types (Int8, Int16, Int32, Int64, Float32, Float64)
 
-### Mutable List Fields in Classes ⚠️ BLOCKING ISSUE (2025-10-09)
+### Mutable List Fields in Classes ✅ RESOLVED (2025-10-09)
 
-**Issue**: Methods that modify list fields don't persist changes
+**Issue**: Methods that modify list fields didn't persist changes (FIXED!)
 
-**Reproduction**:
+**Root Cause**:
+- Type inference functions (`is_list_type`, `is_set_type`) in codegen didn't handle `Expression::MemberAccess` patterns
+- When calling methods on `self.items`, the compiler couldn't determine it was a List
+- Fell through to String dispatch, calling `plat_string_length` instead of `plat_array_len`
+- This caused `self.items.length()` to return garbage/0, while `self.items.push()` worked correctly
+
+**Solution**:
+- Updated `is_list_type` and `is_set_type` to accept `class_metadata` parameter
+- Added MemberAccess case to look up field types from class metadata
+- Now correctly identifies List/Set/Dict fields accessed via `self.field`
+
+**Testing**:
 ```plat
 class Box {
   var items: List[Int32];
 
   pub fn add(item: Int32) {
-    self.items.push(item = item);  // ❌ Change doesn't persist!
+    self.items.push(item = item);  // ✅ Works!
   }
 
   pub fn size() -> Int32 {
-    return self.items.length();  // Always returns 0
+    return self.items.length();  // ✅ Returns correct value!
   }
 }
 
@@ -524,21 +535,15 @@ fn main() -> Int32 {
   let empty: List[Int32] = [];
   let b: Box = Box.init(items = empty);
   b.add(item = 10);
-  print(value = "${b.size()}");  // Prints 0, should be 1
+  print(value = "${b.size()}");  // Prints 1 ✅
   return 0;
 }
 ```
 
-**Impact**: Blocks implementation of:
-- std::collections (Queue, Stack classes)
-- Any class that needs to modify collection fields
-
-**Root Cause**: Likely issue with field access in methods - either:
-1. Fields are being copied instead of referenced
-2. Method mutations don't write back to object memory
-3. List reference semantics broken for fields
-
-**Status**: Needs compiler fix before std::collections can be implemented
+**Impact**:
+- ✅ Unblocks std::collections module implementation
+- ✅ Enables proper OOP patterns with mutable collection fields
+- ✅ All class-based collection manipulations now work correctly
 
 ---
 
@@ -608,7 +613,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
-  - ⚠️ **std::collections**: BLOCKED - Discovered compiler bug with mutable list fields in classes
+  - ✅ **std::collections**: UNBLOCKED - Compiler bug fixed! Ready for implementation
 
 ### Compiler Fixes Completed
 
@@ -628,6 +633,7 @@ Each module has a `bench` block for performance testing
 - ✅ CLI: Import propagation to codegen symbol table (2025-10-09)
 - ✅ Runtime: String last_index_of method (2025-10-09)
 - ✅ Runtime: Math primitives (32 FFI functions: sqrt, pow, sin, cos, tan, ln, exp, floor, ceil, round, min, max, clamp, constants) (2025-10-09)
+- ✅ Codegen: Method dispatch for collection fields (is_list_type, is_set_type now handle MemberAccess expressions) (2025-10-09)
 
 **Maintainer**: Plat Core Team
 
