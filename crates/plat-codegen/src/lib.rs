@@ -4288,8 +4288,8 @@ impl CodeGenerator {
                         let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
 
                         // Determine object type for dispatch
-                        let is_set = Self::is_set_type(object, variable_types);
-                        let is_list = Self::is_list_type(object, variable_types);
+                        let is_set = Self::is_set_type(object, variable_types, class_metadata);
+                        let is_list = Self::is_list_type(object, variable_types, class_metadata);
 
                         if is_set {
                             // Set length
@@ -4378,7 +4378,7 @@ impl CodeGenerator {
                         let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
 
                         // Determine object type for dispatch
-                        let is_set = Self::is_set_type(object, variable_types);
+                        let is_set = Self::is_set_type(object, variable_types, class_metadata);
 
                         if is_set {
                             // Set contains
@@ -4647,7 +4647,7 @@ impl CodeGenerator {
                         Ok(builder.inst_results(call)[0])
                     }
                     // Array methods (only for lists, not dicts)
-                    "get" if Self::is_list_type(object, variable_types) => {
+                    "get" if Self::is_list_type(object, variable_types, class_metadata) => {
                         if args.len() != 1 {
                             return Err(CodegenError::UnsupportedFeature("get() method takes exactly one argument".to_string()));
                         }
@@ -4889,7 +4889,7 @@ impl CodeGenerator {
                         let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
 
                         // Determine object type for dispatch
-                        let is_set = Self::is_set_type(object, variable_types);
+                        let is_set = Self::is_set_type(object, variable_types, class_metadata);
                         let is_dict = Self::is_dict_type(object, variable_types);
 
                         if is_set {
@@ -5395,7 +5395,7 @@ impl CodeGenerator {
                         }
                     }
                     // Set-only methods (not overlapping with other types)
-                    "add" | "remove" | "union" | "intersection" | "difference" | "is_subset_of" | "is_superset_of" | "is_disjoint_from" if Self::is_set_type(object, variable_types) => {
+                    "add" | "remove" | "union" | "intersection" | "difference" | "is_subset_of" | "is_superset_of" | "is_disjoint_from" if Self::is_set_type(object, variable_types, class_metadata) => {
                         match method.as_str() {
                             "add" | "remove" => {
                                 if args.len() != 1 {
@@ -7810,7 +7810,7 @@ impl CodeGenerator {
         }
     }
 
-    fn is_set_type(expr: &Expression, variable_types: &HashMap<String, VariableType>) -> bool {
+    fn is_set_type(expr: &Expression, variable_types: &HashMap<String, VariableType>, class_metadata: &HashMap<String, ClassMetadata>) -> bool {
         match expr {
             Expression::Literal(Literal::Set(_, _)) => true,
             Expression::Identifier { name, .. } => {
@@ -7821,17 +7821,55 @@ impl CodeGenerator {
                     false
                 }
             }
+            Expression::MemberAccess { object, member, .. } => {
+                // For member access, look up the field type from class metadata
+                if let Some(class_name) = Self::get_class_name(object, variable_types) {
+                    if let Some(metadata) = class_metadata.get(&class_name) {
+                        if let Some(field) = metadata.fields.iter().find(|f| &f.name == member) {
+                            matches!(field.ty, AstType::Set(_))
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
             _ => false
         }
     }
 
-    fn is_list_type(expr: &Expression, variable_types: &HashMap<String, VariableType>) -> bool {
+    fn is_list_type(expr: &Expression, variable_types: &HashMap<String, VariableType>, class_metadata: &HashMap<String, ClassMetadata>) -> bool {
         match expr {
             Expression::Literal(Literal::Array(_, _)) => true,
             Expression::Identifier { name, .. } => {
                 // Look up variable type
                 if let Some(var_type) = variable_types.get(name) {
                     matches!(var_type, VariableType::Array(_))
+                } else {
+                    false
+                }
+            }
+            Expression::MemberAccess { object, member, .. } => {
+                // For member access, look up the field type from class metadata
+                if let Some(class_name) = Self::get_class_name(object, variable_types) {
+                    if let Ok((_offset, field_type)) = Self::get_field_info_static(class_metadata, &class_name, member) {
+                        // Check if the field's Cranelift type is I64 (pointer) and it's a List based on AST type
+                        // We need to check the actual field declaration to know if it's a List
+                        if let Some(metadata) = class_metadata.get(&class_name) {
+                            if let Some(field) = metadata.fields.iter().find(|f| &f.name == member) {
+                                matches!(field.ty, AstType::List(_))
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
                 } else {
                     false
                 }

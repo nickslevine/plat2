@@ -1,0 +1,24 @@
+class Box {
+  var items: List[Int32];
+
+  pub fn add(item: Int32) {
+    self.items.push(item = item);
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let b: Box = Box.init(items = empty);
+  b.add(item = 10);
+  print(value = "Size: ${b.size()}");  // Should print 1, currently prints 0
+
+  b.add(item = 20);
+  b.add(item = 30);
+  print(value = "Size after 3 adds: ${b.size()}");  // Should print 3
+
+  return 0;
+}
