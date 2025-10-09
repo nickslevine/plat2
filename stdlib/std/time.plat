@@ -1,0 +1,183 @@
+mod std::time;
+
+// Duration represents a span of time in milliseconds
+pub class Duration {
+  pub let millis: Int64;
+
+  // Create a Duration from milliseconds
+  pub fn from_millis(ms: Int64) -> Duration {
+    return Duration.init(millis = ms);
+  }
+
+  // Create a Duration from seconds
+  pub fn from_seconds(s: Int64) -> Duration {
+    return Duration.init(millis = s * 1000i64);
+  }
+
+  // Create a Duration from minutes
+  pub fn from_minutes(m: Int64) -> Duration {
+    return Duration.init(millis = m * 60i64 * 1000i64);
+  }
+
+  // Create a Duration from hours
+  pub fn from_hours(h: Int64) -> Duration {
+    return Duration.init(millis = h * 60i64 * 60i64 * 1000i64);
+  }
+
+  // Get duration as milliseconds
+  pub fn as_millis() -> Int64 {
+    return self.millis;
+  }
+
+  // Get duration as seconds (truncates)
+  pub fn as_seconds() -> Int64 {
+    return self.millis / 1000i64;
+  }
+
+  // Get duration as minutes (truncates)
+  pub fn as_minutes() -> Int64 {
+    return self.millis / (60i64 * 1000i64);
+  }
+
+  // Get duration as hours (truncates)
+  pub fn as_hours() -> Int64 {
+    return self.millis / (60i64 * 60i64 * 1000i64);
+  }
+
+  // Add two durations
+  pub fn add(other: Duration) -> Duration {
+    return Duration.init(millis = self.millis + other.millis);
+  }
+
+  // Subtract two durations
+  pub fn sub(other: Duration) -> Duration {
+    return Duration.init(millis = self.millis - other.millis);
+  }
+
+  // Check if this duration is zero
+  pub fn is_zero() -> Bool {
+    return self.millis == 0i64;
+  }
+
+  // Check if this duration is greater than another
+  pub fn is_greater_than(other: Duration) -> Bool {
+    return self.millis > other.millis;
+  }
+
+  // Check if this duration is less than another
+  pub fn is_less_than(other: Duration) -> Bool {
+    return self.millis < other.millis;
+  }
+
+  // Sleep for this duration
+  pub fn sleep() -> Bool {
+    return time_sleep(millis = self.millis);
+  }
+}
+
+// Get the current Unix timestamp in milliseconds since epoch
+pub fn now() -> Int64 {
+  return time_now();
+}
+
+// Sleep for the specified number of milliseconds
+pub fn sleep_millis(ms: Int64) -> Bool {
+  return time_sleep(millis = ms);
+}
+
+// Sleep for the specified number of seconds
+pub fn sleep_seconds(s: Int64) -> Bool {
+  return time_sleep(millis = s * 1000i64);
+}
+
+// Get the duration elapsed since the given timestamp (returns milliseconds)
+pub fn elapsed_since(timestamp: Int64) -> Int64 {
+  let current: Int64 = time_now();
+  return current - timestamp;
+}
+
+test time_operations {
+  fn test_duration_from_millis() {
+    let d: Duration = Duration.from_millis(ms = 1500);
+    assert(condition = d.as_millis() == 1500, message = "Duration should be 1500ms");
+    assert(condition = d.as_seconds() == 1, message = "Duration should be 1 second (truncated)");
+  }
+
+  fn test_duration_from_seconds() {
+    let d: Duration = Duration.from_seconds(s = 5);
+    assert(condition = d.as_millis() == 5000, message = "Duration should be 5000ms");
+    assert(condition = d.as_seconds() == 5, message = "Duration should be 5 seconds");
+  }
+
+  fn test_duration_from_minutes() {
+    let d: Duration = Duration.from_minutes(m = 2);
+    assert(condition = d.as_millis() == 120000, message = "Duration should be 120000ms");
+    assert(condition = d.as_seconds() == 120, message = "Duration should be 120 seconds");
+    assert(condition = d.as_minutes() == 2, message = "Duration should be 2 minutes");
+  }
+
+  fn test_duration_from_hours() {
+    let d: Duration = Duration.from_hours(h = 1);
+    assert(condition = d.as_millis() == 3600000, message = "Duration should be 3600000ms");
+    assert(condition = d.as_seconds() == 3600, message = "Duration should be 3600 seconds");
+    assert(condition = d.as_minutes() == 60, message = "Duration should be 60 minutes");
+    assert(condition = d.as_hours() == 1, message = "Duration should be 1 hour");
+  }
+
+  fn test_duration_add() {
+    let d1: Duration = Duration.from_seconds(s = 10);
+    let d2: Duration = Duration.from_seconds(s = 5);
+    let d3: Duration = d1.add(other = d2);
+    assert(condition = d3.as_seconds() == 15, message = "10s + 5s = 15s");
+  }
+
+  fn test_duration_sub() {
+    let d1: Duration = Duration.from_seconds(s = 10);
+    let d2: Duration = Duration.from_seconds(s = 3);
+    let d3: Duration = d1.sub(other = d2);
+    assert(condition = d3.as_seconds() == 7, message = "10s - 3s = 7s");
+  }
+
+  fn test_duration_comparisons() {
+    let d1: Duration = Duration.from_seconds(s = 5);
+    let d2: Duration = Duration.from_seconds(s = 10);
+    let d3: Duration = Duration.from_millis(ms = 0);
+
+    assert(condition = d2.is_greater_than(other = d1), message = "10s > 5s");
+    assert(condition = d1.is_less_than(other = d2), message = "5s < 10s");
+    assert(condition = d3.is_zero(), message = "0ms is zero");
+  }
+
+  fn test_now() {
+    let t1: Int64 = now();
+    assert(condition = t1 > 0, message = "Timestamp should be positive");
+
+    sleep_millis(ms = 10);
+
+    let t2: Int64 = now();
+    assert(condition = t2 >= t1, message = "Time should advance");
+  }
+
+  fn test_elapsed_since() {
+    let start: Int64 = now();
+    sleep_millis(ms = 50);
+    let elapsed_ms: Int64 = elapsed_since(timestamp = start);
+
+    assert(condition = elapsed_ms >= 40, message = "At least 40ms should have elapsed");
+    assert(condition = elapsed_ms < 200, message = "Less than 200ms should have elapsed");
+  }
+
+  fn test_sleep_functions() {
+    let start: Int64 = now();
+    let result: Bool = sleep_millis(ms = 30);
+    let end: Int64 = now();
+    let elapsed_ms: Int64 = end - start;
+
+    assert(condition = result == true, message = "sleep_millis should succeed");
+    assert(condition = elapsed_ms >= 20, message = "At least 20ms should have elapsed");
+
+    let d: Duration = Duration.from_millis(ms = 30);
+    let sleep_result: Bool = d.sleep();
+    assert(condition = sleep_result == true, message = "Duration.sleep() should succeed");
+  }
+}

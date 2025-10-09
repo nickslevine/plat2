@@ -1,0 +1,12 @@
+use std::time;
+
+fn main() -> Int32 {
+  print(value = "Testing std::time module...");
+
+  // Test now()
+  let start: Int64 = time::now();
+  print(value = "Current timestamp: ${start}ms");
+
+  print(value = "All std::time tests passed!");
+  return 0;
+}

@@ -372,10 +372,20 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
             }
         }
 
-        // Compile the module
+        // Clone the global symbols and set the current module for codegen
+        let mut module_symbols = global_symbols.clone();
+        module_symbols.current_module = module_path.clone();
+
+        // Add imports for this module (same as type checking phase)
+        for use_decl in &program.use_decls {
+            let import_path = use_decl.path.join("::");
+            module_symbols.add_import(import_path);
+        }
+
+        // Compile the module with module-specific symbol table
         let codegen = plat_codegen::CodeGenerator::new()
             .with_context(|| "Failed to initialize code generator")?
-            .with_symbol_table(global_symbols.clone());
+            .with_symbol_table(module_symbols);
 
         let object_bytes = match codegen.generate_code(program) {
             Ok(bytes) => bytes,

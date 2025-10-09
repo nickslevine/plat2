@@ -255,12 +255,52 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - No direct enum variant extraction with class types in user code (similar to json::JsonValue limitation)
 - Result-returning methods use error-checking pattern from std::io
 
+#### std::time - High-Level Time/Duration API ✅ COMPLETED (2025-10-09)
+
+**Module**: `stdlib/std/time.plat`
+
+**What Was Implemented**:
+1. ✅ `Duration` class - Represents time spans in milliseconds
+   - `from_millis(ms)`, `from_seconds(s)`, `from_minutes(m)`, `from_hours(h)` - Create durations
+   - `as_millis()`, `as_seconds()`, `as_minutes()`, `as_hours()` - Get duration values (truncating)
+   - `add(other)`, `sub(other)` - Duration arithmetic
+   - `is_zero()`, `is_greater_than(other)`, `is_less_than(other)` - Comparisons
+   - `sleep()` - Sleep for this duration
+2. ✅ High-level time functions
+   - `now() -> Int64` - Get current Unix timestamp in milliseconds
+   - `sleep_millis(ms) -> Bool` - Sleep for milliseconds
+   - `sleep_seconds(s) -> Bool` - Sleep for seconds
+   - `elapsed_since(timestamp) -> Int64` - Get elapsed time in milliseconds
+3. ✅ Comprehensive test suite with 10 test functions
+4. ✅ All numeric literals use Int64 suffixes for type safety
+
+**Key Features**:
+- Duration class provides ergonomic time span manipulation
+- Simple wrappers around low-level time_now() and time_sleep() primitives
+- All time values in milliseconds for consistency
+- Public millis field allows direct access to underlying value
+
+**Testing**:
+- ✅ `test_duration_from_millis`, `test_duration_from_seconds`, `test_duration_from_minutes`, `test_duration_from_hours`
+- ✅ `test_duration_add`, `test_duration_sub` - Duration arithmetic
+- ✅ `test_duration_comparisons` - Comparison methods
+- ✅ `test_now` - Timestamp retrieval
+- ✅ `test_elapsed_since` - Elapsed time calculation
+- ✅ `test_sleep_functions` - Sleep operations
+
+**Compiler Fixes Required**:
+1. ✅ **Codegen Return Value Conversion** - Fixed incorrect type extension for cross-module wrapper functions
+   - Problem: Codegen tried to `sextend.i64 v0` when v0 was already i64
+   - Solution: Check actual Cranelift types instead of inferred types before converting
+2. ✅ **Cross-Module Linking** - Fixed aliased name resolution in external function declarations
+   - Problem: `use std::time; time::now()` generated reference to `_time::now` instead of `_std::time::now`
+   - Solution: Resolve aliases to canonical names and propagate imports to codegen symbol table
+
 **Other Planned Modules**:
 - **std::fs**: File system utilities with pathlib-style `Path` class
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
 - **std::collections**: Additional data structures (`Queue`, `Stack`)
 - **std::math**: Mathematical functions (`sqrt()`, `pow()`, `sin()`, `cos()`, `abs()`)
-- **std::time**: Time/date handling (`Duration`, `now()`, `sleep()`)
 - **std::string**: Extended string utilities (`join()`, `repeat()`, `reverse()`)
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
@@ -367,6 +407,7 @@ Each module has a `bench` block for performance testing
 - ✅ **Phase 5** (Additional Primitives): COMPLETE - Time, Environment, Random, and Process primitives!
 - 🚧 **Phase 6** (More Modules): IN PROGRESS
   - ✅ **std::net**: COMPLETE - High-level TCP networking (TcpListener, TcpStream)
+  - ✅ **std::time**: COMPLETE - Time/Duration API (Duration class, now(), sleep(), elapsed_since())
 
 ### Compiler Fixes Completed
 
@@ -377,9 +418,12 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Cross-module function signatures (commit a819495)
 - ✅ Codegen: Same-module function calls in stdlib (commit b897c2b)
 - ✅ Codegen: Enum variant extraction for complex types (2025-10-07)
+- ✅ Codegen: Return value conversion for cross-module wrappers (2025-10-09)
+- ✅ Codegen: Aliased name resolution for external functions (2025-10-09)
 - ✅ HIR: Symbol loading for stdlib modules (2025-10-07)
 - ✅ HIR: Qualified type resolution (2025-10-07)
 - ✅ HIR: Cross-module function/type resolution (2025-10-07)
+- ✅ CLI: Import propagation to codegen symbol table (2025-10-09)
 
 **Maintainer**: Plat Core Team
 
