@@ -1,0 +1,41 @@
+use std::string;
+
+fn main() -> Int32 {
+  // Test join
+  let words: List[String] = ["Hello", "world", "from", "Plat"];
+  let joined: String = string::join(strings = words, separator = " ");
+  print(value = "Joined: ${joined}");
+
+  // Test repeat
+  let repeated: String = string::repeat(s = "Ha", count = 3);
+  print(value = "Repeated: ${repeated}");
+
+  // Test reverse
+  let reversed: String = string::reverse(s = "hello");
+  print(value = "Reversed: ${reversed}");
+
+  // Test padding
+  let padded_left: String = string::pad_left(s = "42", width = 5, fill = "0");
+  print(value = "Padded left: ${padded_left}");
+
+  let padded_right: String = string::pad_right(s = "42", width = 5, fill = "0");
+  print(value = "Padded right: ${padded_right}");
+
+  // Test trimming
+  let text: String = "  hello world  ";
+  let trimmed: String = string::trim(s = text);
+  print(value = "Trimmed: '${trimmed}'");
+
+  // Test lines
+  let multiline: String = "line1\nline2\nline3";
+  let lines_list: List[String] = string::lines(s = multiline);
+  print(value = "Lines count: ${lines_list.length()}");
+
+  // Test words
+  let sentence: String = "  hello   world   foo  ";
+  let words_list: List[String] = string::words(s = sentence);
+  print(value = "Words count: ${words_list.length()}");
+
+  print(value = "All string utilities work!");
+  return 0;
+}

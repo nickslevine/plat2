@@ -1,0 +1,399 @@
+// std::string - Extended String Utilities
+//
+// Provides additional string manipulation functions beyond the built-in methods.
+// All functions are implemented in pure Plat using existing string primitives.
+
+mod std::string;
+
+// Join a list of strings with a separator
+pub fn join(strings: List[String], separator: String) -> String {
+  var result: String = "";
+  let len: Int32 = strings.length();
+
+  if (len == 0) {
+    return result;
+  }
+
+  for (i: Int32 in 0..len) {
+    let maybe_item: Option<String> = strings[i];
+    let has_item: Bool = match maybe_item {
+      Option::Some(s: String) -> true,
+      Option::None -> false
+    };
+
+    if (has_item == true) {
+      let item: String = match maybe_item {
+        Option::Some(s: String) -> s,
+        Option::None -> ""
+      };
+
+      if (i == 0) {
+        result = item;
+      } else {
+        result = result + separator + item;
+      }
+    }
+  }
+
+  return result;
+}
+
+// Repeat a string n times
+pub fn repeat(s: String, count: Int32) -> String {
+  if (count <= 0) {
+    return "";
+  }
+
+  var result: String = "";
+
+  for (i: Int32 in 0..count) {
+    result = result + s;
+  }
+
+  return result;
+}
+
+// Reverse a string
+pub fn reverse(s: String) -> String {
+  let len: Int32 = s.length();
+  if (len <= 1) {
+    return s;
+  }
+
+  var result: String = "";
+  var i: Int32 = len - 1;
+
+  for (j: Int32 in 0..len) {
+    result = result + s.char_at(index = i);
+    i = i - 1;
+  }
+
+  return result;
+}
+
+// Pad string on the left to reach specified width
+pub fn pad_left(s: String, width: Int32, fill: String) -> String {
+  let len: Int32 = s.length();
+  if (len >= width) {
+    return s;
+  }
+
+  let padding_needed: Int32 = width - len;
+  let fill_len: Int32 = fill.length();
+
+  if (fill_len == 0) {
+    return s;
+  }
+
+  var padding: String = "";
+
+  for (i: Int32 in 0..padding_needed) {
+    let char_index: Int32 = i % fill_len;
+    padding = padding + fill.char_at(index = char_index);
+  }
+
+  return padding + s;
+}
+
+// Pad string on the right to reach specified width
+pub fn pad_right(s: String, width: Int32, fill: String) -> String {
+  let len: Int32 = s.length();
+  if (len >= width) {
+    return s;
+  }
+
+  let padding_needed: Int32 = width - len;
+  let fill_len: Int32 = fill.length();
+
+  if (fill_len == 0) {
+    return s;
+  }
+
+  var padding: String = "";
+
+  for (i: Int32 in 0..padding_needed) {
+    let char_index: Int32 = i % fill_len;
+    padding = padding + fill.char_at(index = char_index);
+  }
+
+  return s + padding;
+}
+
+// Check if a character is whitespace
+fn is_whitespace(c: String) -> Bool {
+  if (c == " ") {
+    return true;
+  }
+  if (c == "\t") {
+    return true;
+  }
+  if (c == "\n") {
+    return true;
+  }
+  if (c == "\r") {
+    return true;
+  }
+  return false;
+}
+
+// Remove leading whitespace
+pub fn trim_start(s: String) -> String {
+  let len: Int32 = s.length();
+  if (len == 0) {
+    return s;
+  }
+
+  var start: Int32 = 0;
+
+  for (i: Int32 in 0..len) {
+    let c: String = s.char_at(index = i);
+    if (is_whitespace(c = c) == true) {
+      start = i + 1;
+    } else {
+      return s.substring(start = start, end = len);
+    }
+  }
+
+  return "";
+}
+
+// Remove trailing whitespace
+pub fn trim_end(s: String) -> String {
+  let len: Int32 = s.length();
+  if (len == 0) {
+    return s;
+  }
+
+  var end: Int32 = len;
+  var i: Int32 = len - 1;
+
+  for (j: Int32 in 0..len) {
+    let c: String = s.char_at(index = i);
+    if (is_whitespace(c = c) == true) {
+      end = i;
+      i = i - 1;
+    } else {
+      return s.substring(start = 0, end = end);
+    }
+  }
+
+  return "";
+}
+
+// Remove leading and trailing whitespace
+pub fn trim(s: String) -> String {
+  return trim_end(s = trim_start(s = s));
+}
+
+// Split string by newlines
+pub fn lines(s: String) -> List[String] {
+  return s.split(delimiter = "\n");
+}
+
+// Split string by whitespace and filter empty strings
+pub fn words(s: String) -> List[String] {
+  let parts: List[String] = s.split(delimiter = " ");
+  var result: List[String] = [];
+  let len: Int32 = parts.length();
+
+  for (i: Int32 in 0..len) {
+    let maybe_part: Option<String> = parts[i];
+    let has_part: Bool = match maybe_part {
+      Option::Some(p: String) -> true,
+      Option::None -> false
+    };
+
+    if (has_part == true) {
+      let part: String = match maybe_part {
+        Option::Some(p: String) -> p,
+        Option::None -> ""
+      };
+
+      let trimmed: String = trim(s = part);
+      if (trimmed.length() > 0) {
+        result.push(item = trimmed);
+      }
+    }
+  }
+
+  return result;
+}
+
+test string_utilities {
+  fn test_join_empty() {
+    let empty: List[String] = [];
+    let result: String = join(strings = empty, separator = ",");
+    assert(condition = result == "");
+  }
+
+  fn test_join_single() {
+    let single: List[String] = ["hello"];
+    let result: String = join(strings = single, separator = ",");
+    assert(condition = result == "hello");
+  }
+
+  fn test_join_multiple() {
+    let words: List[String] = ["hello", "world", "foo"];
+    let result: String = join(strings = words, separator = ", ");
+    assert(condition = result == "hello, world, foo");
+  }
+
+  fn test_repeat_zero() {
+    let result: String = repeat(s = "hello", count = 0);
+    assert(condition = result == "");
+  }
+
+  fn test_repeat_negative() {
+    let result: String = repeat(s = "hello", count = -1);
+    assert(condition = result == "");
+  }
+
+  fn test_repeat_once() {
+    let result: String = repeat(s = "hello", count = 1);
+    assert(condition = result == "hello");
+  }
+
+  fn test_repeat_multiple() {
+    let result: String = repeat(s = "ab", count = 3);
+    assert(condition = result == "ababab");
+  }
+
+  fn test_reverse_empty() {
+    let result: String = reverse(s = "");
+    assert(condition = result == "");
+  }
+
+  fn test_reverse_single() {
+    let result: String = reverse(s = "a");
+    assert(condition = result == "a");
+  }
+
+  fn test_reverse_multiple() {
+    let result: String = reverse(s = "hello");
+    assert(condition = result == "olleh");
+  }
+
+  fn test_pad_left_no_padding() {
+    let result: String = pad_left(s = "hello", width = 5, fill = " ");
+    assert(condition = result == "hello");
+  }
+
+  fn test_pad_left_with_spaces() {
+    let result: String = pad_left(s = "hello", width = 10, fill = " ");
+    assert(condition = result == "     hello");
+    assert(condition = result.length() == 10);
+  }
+
+  fn test_pad_left_with_pattern() {
+    let result: String = pad_left(s = "hi", width = 6, fill = "ab");
+    assert(condition = result == "ababhi");
+  }
+
+  fn test_pad_right_no_padding() {
+    let result: String = pad_right(s = "hello", width = 5, fill = " ");
+    assert(condition = result == "hello");
+  }
+
+  fn test_pad_right_with_spaces() {
+    let result: String = pad_right(s = "hello", width = 10, fill = " ");
+    assert(condition = result == "hello     ");
+    assert(condition = result.length() == 10);
+  }
+
+  fn test_pad_right_with_pattern() {
+    let result: String = pad_right(s = "hi", width = 6, fill = "ab");
+    assert(condition = result == "hiabab");
+  }
+
+  fn test_trim_start_no_whitespace() {
+    let result: String = trim_start(s = "hello");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_start_with_spaces() {
+    let result: String = trim_start(s = "   hello");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_start_mixed_whitespace() {
+    let result: String = trim_start(s = " \t\nhello");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_end_no_whitespace() {
+    let result: String = trim_end(s = "hello");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_end_with_spaces() {
+    let result: String = trim_end(s = "hello   ");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_end_mixed_whitespace() {
+    let result: String = trim_end(s = "hello \t\n");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_no_whitespace() {
+    let result: String = trim(s = "hello");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_both_sides() {
+    let result: String = trim(s = "  hello  ");
+    assert(condition = result == "hello");
+  }
+
+  fn test_trim_mixed_whitespace() {
+    let result: String = trim(s = " \t\nhello \t\n");
+    assert(condition = result == "hello");
+  }
+
+  fn test_lines_empty() {
+    let result: List[String] = lines(s = "");
+    assert(condition = result.length() == 1);
+  }
+
+  fn test_lines_single() {
+    let result: List[String] = lines(s = "hello");
+    assert(condition = result.length() == 1);
+    let maybe_first: Option<String> = result[0];
+    let first: String = match maybe_first {
+      Option::Some(s: String) -> s,
+      Option::None -> ""
+    };
+    assert(condition = first == "hello");
+  }
+
+  fn test_lines_multiple() {
+    let result: List[String] = lines(s = "hello\nworld\nfoo");
+    assert(condition = result.length() == 3);
+  }
+
+  fn test_words_empty() {
+    let result: List[String] = words(s = "");
+    assert(condition = result.length() == 0);
+  }
+
+  fn test_words_single() {
+    let result: List[String] = words(s = "hello");
+    assert(condition = result.length() == 1);
+    let maybe_first: Option<String> = result[0];
+    let first: String = match maybe_first {
+      Option::Some(s: String) -> s,
+      Option::None -> ""
+    };
+    assert(condition = first == "hello");
+  }
+
+  fn test_words_multiple() {
+    let result: List[String] = words(s = "hello world foo");
+    assert(condition = result.length() == 3);
+  }
+
+  fn test_words_extra_spaces() {
+    let result: List[String] = words(s = "  hello   world  ");
+    assert(condition = result.length() == 2);
+  }
+}

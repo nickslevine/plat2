@@ -412,10 +412,52 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - HIR: Type checking for all 32 primitive math functions
    - Codegen: Code generation for all math function calls
 
+#### std::string - Extended String Utilities ✅ COMPLETED (2025-10-09)
+
+**Module**: `stdlib/std/string.plat`
+
+**What Was Implemented**:
+1. ✅ **String Manipulation**
+   - `join(strings, separator) -> String` - Join list of strings with separator
+   - `repeat(s, count) -> String` - Repeat string n times
+   - `reverse(s) -> String` - Reverse a string
+2. ✅ **String Padding**
+   - `pad_left(s, width, fill) -> String` - Pad string on left to width
+   - `pad_right(s, width, fill) -> String` - Pad string on right to width
+3. ✅ **String Trimming**
+   - `trim_start(s) -> String` - Remove leading whitespace
+   - `trim_end(s) -> String` - Remove trailing whitespace
+   - `trim(s) -> String` - Remove leading and trailing whitespace
+4. ✅ **String Splitting**
+   - `lines(s) -> List[String]` - Split string by newlines
+   - `words(s) -> List[String]` - Split string by whitespace and filter empty strings
+5. ✅ Comprehensive test suite with 32 test functions
+6. ✅ All functions implemented in pure Plat using existing string primitives
+
+**Key Features**:
+- Pure Plat implementation using existing string methods (length, char_at, substring, split, etc.)
+- No new FFI primitives required
+- Proper for loop usage throughout
+- Whitespace detection for tab, space, newline, and carriage return
+- Pattern-based padding with repeating fill strings
+
+**Testing**:
+- ✅ `test_join_empty`, `test_join_single`, `test_join_multiple` - Join operations
+- ✅ `test_repeat_zero`, `test_repeat_negative`, `test_repeat_once`, `test_repeat_multiple` - Repeat operations
+- ✅ `test_reverse_empty`, `test_reverse_single`, `test_reverse_multiple` - Reverse operations
+- ✅ `test_pad_left_*`, `test_pad_right_*` - Padding operations (no padding, spaces, patterns)
+- ✅ `test_trim_start_*`, `test_trim_end_*`, `test_trim_*` - Trimming operations (mixed whitespace)
+- ✅ `test_lines_*`, `test_words_*` - Splitting operations
+
+**Language Features Used**:
+- For loops with range syntax (`for (i: Int32 in 0..len)`)
+- Early returns from loops for efficiency
+- Option handling with pattern matching
+- var mutability for accumulator patterns
+
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
 - **std::collections**: Additional data structures (`Queue`, `Stack`)
-- **std::string**: Extended string utilities (`join()`, `repeat()`, `reverse()`)
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
@@ -524,6 +566,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::time**: COMPLETE - Time/Duration API (Duration class, now(), sleep(), elapsed_since())
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
+  - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
 
 ### Compiler Fixes Completed
 
