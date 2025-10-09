@@ -2419,7 +2419,15 @@ impl CodeGenerator {
                 let operand_val = Self::generate_expression_helper(builder, operand, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
 
                 match op {
-                    UnaryOp::Negate => Ok(builder.ins().ineg(operand_val)),
+                    UnaryOp::Negate => {
+                        // Check if operand is a float type - use fneg for floats, ineg for integers
+                        let operand_type = builder.func.dfg.value_type(operand_val);
+                        if operand_type == F32 || operand_type == F64 {
+                            Ok(builder.ins().fneg(operand_val))
+                        } else {
+                            Ok(builder.ins().ineg(operand_val))
+                        }
+                    }
                     UnaryOp::Not => {
                         // Convert to boolean (0 = false, non-zero = true), then flip
                         let zero = builder.ins().iconst(I32, 0);
@@ -3632,6 +3640,351 @@ impl CodeGenerator {
                     };
 
                     let func_id = module.declare_function("plat_process_args", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_sqrt function
+                if function == "math_sqrt" {
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_sqrt missing 'x' parameter".to_string()))?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_sqrt", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_pow function
+                if function == "math_pow" {
+                    let base_arg = args.iter().find(|arg| arg.name == "base")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_pow missing 'base' parameter".to_string()))?;
+                    let exp_arg = args.iter().find(|arg| arg.name == "exponent")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_pow missing 'exponent' parameter".to_string()))?;
+                    let base_val = Self::generate_expression_helper(builder, &base_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let exp_val = Self::generate_expression_helper(builder, &exp_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_pow", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[base_val, exp_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math trigonometric functions (single Float64 argument)
+                if function == "math_sin" || function == "math_cos" || function == "math_tan" ||
+                   function == "math_asin" || function == "math_acos" || function == "math_atan" ||
+                   function == "math_sinh" || function == "math_cosh" || function == "math_tanh" ||
+                   function == "math_exp" || function == "math_ln" || function == "math_log10" || function == "math_log2" ||
+                   function == "math_floor" || function == "math_ceil" || function == "math_round" || function == "math_trunc" {
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'x' parameter", function)))?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function(&format!("plat_{}", function), Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_atan2 function
+                if function == "math_atan2" {
+                    let y_arg = args.iter().find(|arg| arg.name == "y")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_atan2 missing 'y' parameter".to_string()))?;
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_atan2 missing 'x' parameter".to_string()))?;
+                    let y_val = Self::generate_expression_helper(builder, &y_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_atan2", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[y_val, x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_abs functions (polymorphic)
+                if function == "math_abs_i32" {
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_i32 missing 'x' parameter".to_string()))?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_abs_i32", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_abs_i64" {
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_i64 missing 'x' parameter".to_string()))?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_abs_i64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_abs_f64" {
+                    let x_arg = args.iter().find(|arg| arg.name == "x")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_f64 missing 'x' parameter".to_string()))?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_abs_f64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[x_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_min functions (polymorphic)
+                if function == "math_min_i32" || function == "math_max_i32" {
+                    let a_arg = args.iter().find(|arg| arg.name == "a")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
+                    let b_arg = args.iter().find(|arg| arg.name == "b")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function(&format!("plat_{}", function), Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[a_val, b_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_min_i64" || function == "math_max_i64" {
+                    let a_arg = args.iter().find(|arg| arg.name == "a")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
+                    let b_arg = args.iter().find(|arg| arg.name == "b")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function(&format!("plat_{}", function), Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[a_val, b_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_min_f64" || function == "math_max_f64" {
+                    let a_arg = args.iter().find(|arg| arg.name == "a")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
+                    let b_arg = args.iter().find(|arg| arg.name == "b")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function(&format!("plat_{}", function), Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[a_val, b_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math_clamp functions (polymorphic)
+                if function == "math_clamp_i32" {
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i32 missing 'value' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i32 missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i32 missing 'max' parameter".to_string()))?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_clamp_i32", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[value_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_clamp_i64" {
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i64 missing 'value' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i64 missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i64 missing 'max' parameter".to_string()))?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_clamp_i64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[value_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                if function == "math_clamp_f64" {
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_f64 missing 'value' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_f64 missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_f64 missing 'max' parameter".to_string()))?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_math_clamp_f64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[value_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in math constant functions
+                if function == "math_pi" || function == "math_e" || function == "math_tau" {
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function(&format!("plat_{}", function), Linkage::Import, &func_sig)
                         .map_err(CodegenError::ModuleError)?;
                     let func_ref = module.declare_func_in_func(func_id, builder.func);
 

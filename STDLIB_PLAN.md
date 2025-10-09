@@ -344,10 +344,77 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - Problem: Match arms with early returns caused "Unit vs T" type errors
    - Solution: Used two-step pattern (check error → early return → extract value)
 
+#### std::math - Mathematical Functions ✅ COMPLETED (2025-10-09)
+
+**Module**: `stdlib/std/math.plat`
+
+**What Was Implemented**:
+1. ✅ **Mathematical Constants**
+   - `pi() -> Float64` - Pi (π ≈ 3.14159)
+   - `e() -> Float64` - Euler's number (e ≈ 2.71828)
+   - `tau() -> Float64` - Tau (τ = 2π ≈ 6.28318)
+2. ✅ **Basic Functions**
+   - `sqrt(x) -> Float64` - Square root
+   - `pow(base, exponent) -> Float64` - Power/exponentiation
+   - `abs(x) -> Float64` - Absolute value (Float64)
+   - `abs_i32(x) -> Int32` - Absolute value (Int32)
+   - `abs_i64(x) -> Int64` - Absolute value (Int64)
+   - `abs_f64(x) -> Float64` - Absolute value (Float64, explicit)
+3. ✅ **Trigonometric Functions**
+   - `sin(x) -> Float64` - Sine
+   - `cos(x) -> Float64` - Cosine
+   - `tan(x) -> Float64` - Tangent
+   - `asin(x) -> Float64` - Arcsine
+   - `acos(x) -> Float64` - Arccosine
+   - `atan(x) -> Float64` - Arctangent
+   - `atan2(y, x) -> Float64` - Two-argument arctangent
+4. ✅ **Hyperbolic Functions**
+   - `sinh(x) -> Float64` - Hyperbolic sine
+   - `cosh(x) -> Float64` - Hyperbolic cosine
+   - `tanh(x) -> Float64` - Hyperbolic tangent
+5. ✅ **Logarithmic and Exponential Functions**
+   - `exp(x) -> Float64` - Exponential (e^x)
+   - `ln(x) -> Float64` - Natural logarithm (base e)
+   - `log10(x) -> Float64` - Logarithm base 10
+   - `log2(x) -> Float64` - Logarithm base 2
+6. ✅ **Rounding Functions**
+   - `floor(x) -> Float64` - Round down to nearest integer
+   - `ceil(x) -> Float64` - Round up to nearest integer
+   - `round(x) -> Float64` - Round to nearest integer
+   - `trunc(x) -> Float64` - Truncate to integer (towards zero)
+7. ✅ **Comparison Functions**
+   - `min(a, b) -> Float64` - Minimum of two Float64 values
+   - `max(a, b) -> Float64` - Maximum of two Float64 values
+   - `clamp(value, min, max) -> Float64` - Clamp value between min and max
+   - `min_i32(a, b) -> Int32` - Minimum of two Int32 values
+   - `max_i32(a, b) -> Int32` - Maximum of two Int32 values
+   - `clamp_i32(value, min, max) -> Int32` - Clamp Int32 value
+   - `min_i64(a, b) -> Int64` - Minimum of two Int64 values
+   - `max_i64(a, b) -> Int64` - Maximum of two Int64 values
+   - `clamp_i64(value, min, max) -> Int64` - Clamp Int64 value
+   - `min_f64(a, b) -> Float64` - Minimum of two Float64 values (explicit)
+   - `max_f64(a, b) -> Float64` - Maximum of two Float64 values (explicit)
+   - `clamp_f64(value, min, max) -> Float64` - Clamp Float64 value (explicit)
+
+**Key Features**:
+- Complete set of mathematical operations (39 functions)
+- Type-specific variants for abs, min, max, clamp
+- All standard trigonometric and logarithmic functions
+- Mathematical constants (PI, E, TAU)
+- High-level API wrapping low-level FFI primitives
+
+**Compiler Fixes Required**:
+1. ✅ **Float negation** - Fixed unary minus operator for Float types
+   - Problem: Codegen always used `ineg` (integer negate), causing verifier error for floats
+   - Solution: Check operand type and use `fneg` for F32/F64, `ineg` for integers
+2. ✅ **Math FFI primitives** - Added 32 new FFI functions in Rust
+   - Runtime: All math functions in `plat-runtime/src/ffi/math.rs`
+   - HIR: Type checking for all 32 primitive math functions
+   - Codegen: Code generation for all math function calls
+
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
 - **std::collections**: Additional data structures (`Queue`, `Stack`)
-- **std::math**: Mathematical functions (`sqrt()`, `pow()`, `sin()`, `cos()`, `abs()`)
 - **std::string**: Extended string utilities (`join()`, `repeat()`, `reverse()`)
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
@@ -456,6 +523,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::net**: COMPLETE - High-level TCP networking (TcpListener, TcpStream)
   - ✅ **std::time**: COMPLETE - Time/Duration API (Duration class, now(), sleep(), elapsed_since())
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
+  - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
 
 ### Compiler Fixes Completed
 
@@ -468,11 +536,13 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Enum variant extraction for complex types (2025-10-07)
 - ✅ Codegen: Return value conversion for cross-module wrappers (2025-10-09)
 - ✅ Codegen: Aliased name resolution for external functions (2025-10-09)
+- ✅ Codegen: Float negation (fneg for floats, ineg for integers) (2025-10-09)
 - ✅ HIR: Symbol loading for stdlib modules (2025-10-07)
 - ✅ HIR: Qualified type resolution (2025-10-07)
 - ✅ HIR: Cross-module function/type resolution (2025-10-07)
 - ✅ CLI: Import propagation to codegen symbol table (2025-10-09)
 - ✅ Runtime: String last_index_of method (2025-10-09)
+- ✅ Runtime: Math primitives (32 FFI functions: sqrt, pow, sin, cos, tan, ln, exp, floor, ceil, round, min, max, clamp, constants) (2025-10-09)
 
 **Maintainer**: Plat Core Team
 

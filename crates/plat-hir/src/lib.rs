@@ -3022,6 +3022,315 @@ impl TypeChecker {
                     return Ok(HirType::String);
                 }
 
+                // Handle built-in math_sqrt function
+                if function == "math_sqrt" {
+                    // math_sqrt(x: Float64) -> Float64
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "math_sqrt requires exactly 1 argument (x: Float64)".to_string()
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_sqrt expects Float64, got {:?}", arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_pow function
+                if function == "math_pow" {
+                    // math_pow(base: Float64, exponent: Float64) -> Float64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_pow requires exactly 2 arguments (base: Float64, exponent: Float64)".to_string()
+                        ));
+                    }
+                    let base_type = self.check_expression(&args[0].value, None)?;
+                    let exp_type = self.check_expression(&args[1].value, None)?;
+                    if base_type != HirType::Float64 || exp_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_pow expects (Float64, Float64), got ({:?}, {:?})", base_type, exp_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math trigonometric functions (sin, cos, tan, asin, acos, atan)
+                if function == "math_sin" || function == "math_cos" || function == "math_tan" ||
+                   function == "math_asin" || function == "math_acos" || function == "math_atan" ||
+                   function == "math_sinh" || function == "math_cosh" || function == "math_tanh" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} requires exactly 1 argument (x: Float64)", function)
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} expects Float64, got {:?}", function, arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_atan2 function
+                if function == "math_atan2" {
+                    // math_atan2(y: Float64, x: Float64) -> Float64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_atan2 requires exactly 2 arguments (y: Float64, x: Float64)".to_string()
+                        ));
+                    }
+                    let y_type = self.check_expression(&args[0].value, None)?;
+                    let x_type = self.check_expression(&args[1].value, None)?;
+                    if y_type != HirType::Float64 || x_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_atan2 expects (Float64, Float64), got ({:?}, {:?})", y_type, x_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math logarithm functions (exp, ln, log10, log2)
+                if function == "math_exp" || function == "math_ln" || function == "math_log10" || function == "math_log2" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} requires exactly 1 argument (x: Float64)", function)
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} expects Float64, got {:?}", function, arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_abs function (polymorphic for Int32, Int64, Float64)
+                if function == "math_abs_i32" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "math_abs_i32 requires exactly 1 argument (x: Int32)".to_string()
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_abs_i32 expects Int32, got {:?}", arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Int32);
+                }
+
+                if function == "math_abs_i64" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "math_abs_i64 requires exactly 1 argument (x: Int64)".to_string()
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_abs_i64 expects Int64, got {:?}", arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Int64);
+                }
+
+                if function == "math_abs_f64" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "math_abs_f64 requires exactly 1 argument (x: Float64)".to_string()
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_abs_f64 expects Float64, got {:?}", arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math rounding functions (floor, ceil, round, trunc)
+                if function == "math_floor" || function == "math_ceil" || function == "math_round" || function == "math_trunc" {
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} requires exactly 1 argument (x: Float64)", function)
+                        ));
+                    }
+                    let arg_type = self.check_expression(&args[0].value, None)?;
+                    if arg_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} expects Float64, got {:?}", function, arg_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_min functions (polymorphic for Int32, Int64, Float64)
+                if function == "math_min_i32" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_min_i32 requires exactly 2 arguments (a: Int32, b: Int32)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Int32 || b_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_min_i32 expects (Int32, Int32), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Int32);
+                }
+
+                if function == "math_min_i64" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_min_i64 requires exactly 2 arguments (a: Int64, b: Int64)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Int64 || b_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_min_i64 expects (Int64, Int64), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Int64);
+                }
+
+                if function == "math_min_f64" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_min_f64 requires exactly 2 arguments (a: Float64, b: Float64)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Float64 || b_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_min_f64 expects (Float64, Float64), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_max functions (polymorphic for Int32, Int64, Float64)
+                if function == "math_max_i32" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_max_i32 requires exactly 2 arguments (a: Int32, b: Int32)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Int32 || b_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_max_i32 expects (Int32, Int32), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Int32);
+                }
+
+                if function == "math_max_i64" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_max_i64 requires exactly 2 arguments (a: Int64, b: Int64)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Int64 || b_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_max_i64 expects (Int64, Int64), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Int64);
+                }
+
+                if function == "math_max_f64" {
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "math_max_f64 requires exactly 2 arguments (a: Float64, b: Float64)".to_string()
+                        ));
+                    }
+                    let a_type = self.check_expression(&args[0].value, None)?;
+                    let b_type = self.check_expression(&args[1].value, None)?;
+                    if a_type != HirType::Float64 || b_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_max_f64 expects (Float64, Float64), got ({:?}, {:?})", a_type, b_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math_clamp functions (polymorphic for Int32, Int64, Float64)
+                if function == "math_clamp_i32" {
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "math_clamp_i32 requires exactly 3 arguments (value: Int32, min: Int32, max: Int32)".to_string()
+                        ));
+                    }
+                    let val_type = self.check_expression(&args[0].value, None)?;
+                    let min_type = self.check_expression(&args[1].value, None)?;
+                    let max_type = self.check_expression(&args[2].value, None)?;
+                    if val_type != HirType::Int32 || min_type != HirType::Int32 || max_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_clamp_i32 expects (Int32, Int32, Int32), got ({:?}, {:?}, {:?})", val_type, min_type, max_type)
+                        ));
+                    }
+                    return Ok(HirType::Int32);
+                }
+
+                if function == "math_clamp_i64" {
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "math_clamp_i64 requires exactly 3 arguments (value: Int64, min: Int64, max: Int64)".to_string()
+                        ));
+                    }
+                    let val_type = self.check_expression(&args[0].value, None)?;
+                    let min_type = self.check_expression(&args[1].value, None)?;
+                    let max_type = self.check_expression(&args[2].value, None)?;
+                    if val_type != HirType::Int64 || min_type != HirType::Int64 || max_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_clamp_i64 expects (Int64, Int64, Int64), got ({:?}, {:?}, {:?})", val_type, min_type, max_type)
+                        ));
+                    }
+                    return Ok(HirType::Int64);
+                }
+
+                if function == "math_clamp_f64" {
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "math_clamp_f64 requires exactly 3 arguments (value: Float64, min: Float64, max: Float64)".to_string()
+                        ));
+                    }
+                    let val_type = self.check_expression(&args[0].value, None)?;
+                    let min_type = self.check_expression(&args[1].value, None)?;
+                    let max_type = self.check_expression(&args[2].value, None)?;
+                    if val_type != HirType::Float64 || min_type != HirType::Float64 || max_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("math_clamp_f64 expects (Float64, Float64, Float64), got ({:?}, {:?}, {:?})", val_type, min_type, max_type)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in math constant functions
+                if function == "math_pi" || function == "math_e" || function == "math_tau" {
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            format!("{} requires no arguments", function)
+                        ));
+                    }
+                    return Ok(HirType::Float64);
+                }
+
                 // Try to resolve the function name (handles both local and qualified names)
                 let resolved_name = self.module_table.resolve(function)
                     .unwrap_or_else(|| function.clone());

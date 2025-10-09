@@ -1,0 +1,89 @@
+use std::math;
+
+fn main() -> Int32 {
+  print(value = "std::math Demo\n");
+  print(value = "==============\n");
+
+  // Constants
+  print(value = "\nConstants:");
+  print(value = "  PI = ${math::pi()}");
+  print(value = "  E = ${math::e()}");
+  print(value = "  TAU = ${math::tau()}");
+
+  // Basic functions
+  print(value = "\nBasic Functions:");
+  let x: Float64 = 16.0;
+  print(value = "  sqrt(16.0) = ${math::sqrt(x = x)}");
+
+  let base: Float64 = 2.0;
+  let exp: Float64 = 8.0;
+  print(value = "  pow(2.0, 8.0) = ${math::pow(base = base, exponent = exp)}");
+
+  let neg: Float64 = -42.5;
+  print(value = "  abs(-42.5) = ${math::abs(x = neg)}");
+
+  // Trigonometric functions
+  print(value = "\nTrigonometric Functions:");
+  let angle: Float64 = 0.0;
+  print(value = "  sin(0.0) = ${math::sin(x = angle)}");
+  print(value = "  cos(0.0) = ${math::cos(x = angle)}");
+
+  let angle2: Float64 = math::pi();
+  let angle_div_4: Float64 = angle2 / 4.0;
+  print(value = "  tan(PI/4) = ${math::tan(x = angle_div_4)}");
+
+  // Logarithmic functions
+  print(value = "\nLogarithmic Functions:");
+  let val: Float64 = math::e();
+  print(value = "  ln(e) = ${math::ln(x = val)}");
+
+  let val2: Float64 = 100.0;
+  print(value = "  log10(100.0) = ${math::log10(x = val2)}");
+
+  let val3: Float64 = 8.0;
+  print(value = "  log2(8.0) = ${math::log2(x = val3)}");
+
+  let val4: Float64 = 1.0;
+  print(value = "  exp(1.0) = ${math::exp(x = val4)}");
+
+  // Rounding functions
+  print(value = "\nRounding Functions:");
+  let num: Float64 = 3.7;
+  print(value = "  floor(3.7) = ${math::floor(x = num)}");
+  print(value = "  ceil(3.7) = ${math::ceil(x = num)}");
+  print(value = "  round(3.7) = ${math::round(x = num)}");
+  print(value = "  trunc(3.7) = ${math::trunc(x = num)}");
+
+  let num2: Float64 = 3.2;
+  print(value = "  floor(3.2) = ${math::floor(x = num2)}");
+  print(value = "  round(3.2) = ${math::round(x = num2)}");
+
+  // Comparison functions
+  print(value = "\nComparison Functions:");
+  let a: Float64 = 5.0;
+  let b: Float64 = 3.0;
+  print(value = "  min(5.0, 3.0) = ${math::min(a = a, b = b)}");
+  print(value = "  max(5.0, 3.0) = ${math::max(a = a, b = b)}");
+
+  let val5: Float64 = 7.0;
+  let min_val: Float64 = 2.0;
+  let max_val: Float64 = 5.0;
+  print(value = "  clamp(7.0, 2.0, 5.0) = ${math::clamp(value = val5, min = min_val, max = max_val)}");
+
+  let val6: Float64 = 1.0;
+  print(value = "  clamp(1.0, 2.0, 5.0) = ${math::clamp(value = val6, min = min_val, max = max_val)}");
+
+  // Integer variants
+  print(value = "\nInteger Variants:");
+  let int_a: Int32 = 10;
+  let int_b: Int32 = 20;
+  print(value = "  min_i32(10, 20) = ${math::min_i32(a = int_a, b = int_b)}");
+  print(value = "  max_i32(10, 20) = ${math::max_i32(a = int_a, b = int_b)}");
+
+  let neg_int: Int32 = -42;
+  print(value = "  abs_i32(-42) = ${math::abs_i32(x = neg_int)}");
+
+  print(value = "\nAll math operations completed successfully!\n");
+
+  return 0;
+}
