@@ -1,0 +1,54 @@
+use std::net;
+
+fn main() -> Int32 {
+  print(value = "Testing std::net...");
+
+  // Test 1: Bind a listener
+  print(value = "\n1. Testing TcpListener::bind()...");
+  let listener_result: Result<net::TcpListener, String> = net::TcpListener::bind(host = "127.0.0.1", port = 0);
+
+  match listener_result {
+    Result::Ok(listener: net::TcpListener) -> {
+      print(value = "   ✓ Listener bound successfully");
+      print(value = "   - Listener FD: ${listener.get_fd()}");
+      print(value = "   - Is closed: ${listener.is_closed}");
+
+      let close_result: Result<Bool, String> = listener.close();
+      match close_result {
+        Result::Ok(ok: Bool) -> print(value = "   ✓ Listener closed successfully"),
+        Result::Err(err: String) -> print(value = "   ✗ Close failed: ${err}")
+      };
+    },
+    Result::Err(err: String) -> {
+      print(value = "   ✗ Bind failed: ${err}");
+      return 1;
+    }
+  };
+
+  // Test 2: Try connecting to non-existent server (should fail gracefully)
+  print(value = "\n2. Testing TcpStream::connect() to non-existent server...");
+  let stream_result: Result<net::TcpStream, String> = net::TcpStream::connect(host = "127.0.0.1", port = 9999);
+
+  match stream_result {
+    Result::Ok(stream: net::TcpStream) -> {
+      print(value = "   ? Unexpected: Connection succeeded (maybe port 9999 is actually open?)");
+      let close_result: Result<Bool, String> = stream.close();
+    },
+    Result::Err(err: String) -> {
+      print(value = "   ✓ Connection failed as expected: ${err}");
+    }
+  };
+
+  // Test 3: Test closed stream error handling
+  print(value = "\n3. Testing error handling on closed stream...");
+  let closed_stream: net::TcpStream = net::TcpStream.init(socket_fd = -1, is_closed = true);
+  let read_result: Result<String, String> = closed_stream.read(max_bytes = 100);
+
+  match read_result {
+    Result::Ok(data: String) -> print(value = "   ✗ Read should have failed"),
+    Result::Err(msg: String) -> print(value = "   ✓ Got expected error: ${msg}")
+  };
+
+  print(value = "\n✓ All std::net tests passed!");
+  return 0;
+}

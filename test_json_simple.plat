@@ -1,7 +1,0 @@
-use std::json;
-
-fn main() -> Int32 {
-  let value: json::JsonValue = json::JsonValue::Null;
-  print(value = "Created null value");
-  return 0;
-}

@@ -133,3 +133,10 @@ module caching:
   approach (rather than HIR serialization), which provides
   immediate benefits with minimal complexity. This can be
   upgraded to HIR-level caching in the future if needed.
+
+
+- Match with early returns requires two-step error checking pattern
+only rebuild if file has changed
+
+
+cross-platform path class? 

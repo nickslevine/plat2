@@ -711,3 +711,30 @@ pub extern "C" fn plat_string_char_at(str_ptr: *const c_char, index: i32) -> *co
         gc_ptr as *const c_char
     }
 }
+
+/// Find the last occurrence of a substring in a string
+/// Returns the index of the last occurrence, or -1 if not found
+#[no_mangle]
+pub extern "C" fn plat_string_last_index_of(str_ptr: *const c_char, substr_ptr: *const c_char) -> i32 {
+    if str_ptr.is_null() || substr_ptr.is_null() {
+        return -1;
+    }
+
+    unsafe {
+        let str_val = match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => s,
+            Err(_) => return -1,
+        };
+
+        let substr_val = match CStr::from_ptr(substr_ptr).to_str() {
+            Ok(s) => s,
+            Err(_) => return -1,
+        };
+
+        // Use rfind to find the last occurrence
+        match str_val.rfind(substr_val) {
+            Some(index) => index as i32,
+            None => -1,
+        }
+    }
+}

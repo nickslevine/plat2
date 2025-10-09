@@ -4269,6 +4269,30 @@ impl CodeGenerator {
                         let call = builder.ins().call(func_ref, &[object_val, index_val]);
                         Ok(builder.inst_results(call)[0])
                     }
+                    "last_index_of" => {
+                        if args.len() != 1 {
+                            return Err(CodegenError::UnsupportedFeature("last_index_of() method takes exactly one argument (substring)".to_string()));
+                        }
+
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+                        let substring_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                        let func_sig = {
+                            let mut sig = module.make_signature();
+                            sig.call_conv = CallConv::SystemV;
+                            sig.params.push(AbiParam::new(I64)); // string pointer
+                            sig.params.push(AbiParam::new(I64)); // substring pointer
+                            sig.returns.push(AbiParam::new(I32)); // result index (or -1 if not found)
+                            sig
+                        };
+
+                        let func_id = module.declare_function("plat_string_last_index_of", Linkage::Import, &func_sig)
+                            .map_err(CodegenError::ModuleError)?;
+                        let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                        let call = builder.ins().call(func_ref, &[object_val, substring_val]);
+                        Ok(builder.inst_results(call)[0])
+                    }
                     // Array methods (only for lists, not dicts)
                     "get" if Self::is_list_type(object, variable_types) => {
                         if args.len() != 1 {

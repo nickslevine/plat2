@@ -1,0 +1,43 @@
+use std::fs;
+
+fn main() -> Int32 {
+  print(value = "Testing std::fs...");
+
+  // Test Path creation
+  let p: fs::Path = fs::Path.new(path = "/tmp/plat_test.txt");
+  print(value = "Created path: ${p.path}");
+
+  // Test write
+  let write_result: Result<Bool, String> = p.write(content = "Hello from Plat!");
+
+  match write_result {
+    Result::Ok(success: Bool) -> print(value = "File written successfully"),
+    Result::Err(err: String) -> print(value = "Write failed: ${err}")
+  };
+
+  // Test exists
+  if (p.exists()) {
+    print(value = "File exists!");
+  } else {
+    print(value = "File does not exist");
+  }
+
+  // Test read
+  let read_result: Result<String, String> = p.read();
+
+  match read_result {
+    Result::Ok(content: String) -> print(value = "Read content: ${content}"),
+    Result::Err(err: String) -> print(value = "Read failed: ${err}")
+  };
+
+  // Test delete
+  let delete_result: Result<Bool, String> = p.delete();
+
+  match delete_result {
+    Result::Ok(success: Bool) -> print(value = "File deleted successfully"),
+    Result::Err(err: String) -> print(value = "Delete failed: ${err}")
+  };
+
+  print(value = "std::fs tests complete!");
+  return 0;
+}

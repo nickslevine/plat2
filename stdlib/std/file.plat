@@ -1,0 +1,443 @@
+mod std::file;
+
+// High-level file system utilities with pathlib-style Path class
+
+pub class Path {
+  pub let path: String;
+
+  // Join this path with another segment
+  pub fn join(segment: String) -> Path {
+    let separator: String = "/";
+    let needs_separator: Bool = self.path.ends_with(suffix = separator) == false;
+
+    if (needs_separator) {
+      return Path.init(path = self.path + separator + segment);
+    } else {
+      return Path.init(path = self.path + segment);
+    }
+  }
+
+  // Get the parent directory as an Option<Path>
+  pub fn parent() -> Option<Path> {
+    let last_slash: Int32 = self.path.last_index_of(substring = "/");
+
+    if (last_slash < 0) {
+      return Option::None;
+    } else {
+      let parent_path: String = self.path.substring(start = 0, end = last_slash);
+
+      if (parent_path.length() == 0) {
+        return Option::Some(field0 = Path.init(path = "/"));
+      } else {
+        return Option::Some(field0 = Path.init(path = parent_path));
+      }
+    }
+  }
+
+  // Get the file name (last component) as an Option<String>
+  pub fn file_name() -> Option<String> {
+    let last_slash: Int32 = self.path.last_index_of(substring = "/");
+
+    if (last_slash < 0) {
+      if (self.path.length() > 0) {
+        return Option::Some(field0 = self.path);
+      } else {
+        return Option::None;
+      }
+    } else {
+      let name: String = self.path.substring(start = last_slash + 1, end = self.path.length());
+
+      if (name.length() > 0) {
+        return Option::Some(field0 = name);
+      } else {
+        return Option::None;
+      }
+    }
+  }
+
+  // Get the file extension as an Option<String>
+  pub fn extension() -> Option<String> {
+    let maybe_name: Option<String> = self.file_name();
+
+    let has_error: Bool = match maybe_name {
+      Option::Some(n: String) -> false,
+      Option::None -> true
+    };
+
+    if (has_error) {
+      return Option::None;
+    } else {
+    }
+
+    let name: String = match maybe_name {
+      Option::Some(n: String) -> n,
+      Option::None -> ""
+    };
+
+    let last_dot: Int32 = name.last_index_of(substring = ".");
+
+    if (last_dot < 0) {
+      return Option::None;
+    } else {
+      if (last_dot == 0) {
+        return Option::None;
+      } else {
+        let ext: String = name.substring(start = last_dot + 1, end = name.length());
+        return Option::Some(field0 = ext);
+      }
+    }
+  }
+
+  // Check if the path exists
+  pub fn exists() -> Bool {
+    return file_exists(path = self.path);
+  }
+
+  // Check if the path is a file
+  pub fn is_file() -> Bool {
+    if (self.exists() == false) {
+      return false;
+    } else {
+      return file_is_dir(path = self.path) == false;
+    }
+  }
+
+  // Check if the path is a directory
+  pub fn is_dir() -> Bool {
+    return file_is_dir(path = self.path);
+  }
+
+  // Get the file size in bytes
+  pub fn size() -> Result<Int64, String> {
+    return file_size(path = self.path);
+  }
+
+  // Read the entire file as a string
+  pub fn read() -> Result<String, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "r");
+
+    let has_error: Bool = match fd_result {
+      Result::Ok(descriptor: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_error) {
+      return match fd_result {
+        Result::Ok(descriptor: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> -1
+    };
+
+    let size_result: Result<Int64, String> = self.size();
+
+    let has_size_error: Bool = match size_result {
+      Result::Ok(s: Int64) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_size_error) {
+      let close_result: Result<Bool, String> = file_close(fd = fd);
+      return match size_result {
+        Result::Ok(s: Int64) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let file_size: Int64 = match size_result {
+      Result::Ok(s: Int64) -> s,
+      Result::Err(err: String) -> 0i64
+    };
+
+    let max_bytes: Int32 = cast(value = file_size, target = Int32);
+    let read_result: Result<String, String> = file_read(fd = fd, max_bytes = max_bytes);
+
+    let has_read_error: Bool = match read_result {
+      Result::Ok(c: String) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_read_error) {
+      let close_result: Result<Bool, String> = file_close(fd = fd);
+      return match read_result {
+        Result::Ok(c: String) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let content: String = match read_result {
+      Result::Ok(c: String) -> c,
+      Result::Err(err: String) -> ""
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = content);
+  }
+
+  // Write content to the file (overwrites if exists)
+  pub fn write(content: String) -> Result<Bool, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "w");
+
+    let has_error: Bool = match fd_result {
+      Result::Ok(descriptor: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_error) {
+      return match fd_result {
+        Result::Ok(descriptor: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> -1
+    };
+
+    let write_result: Result<Int32, String> = file_write(fd = fd, data = content);
+
+    let has_write_error: Bool = match write_result {
+      Result::Ok(bytes: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_write_error) {
+      let close_result: Result<Bool, String> = file_close(fd = fd);
+      return match write_result {
+        Result::Ok(bytes: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let bytes_written: Int32 = match write_result {
+      Result::Ok(bytes: Int32) -> bytes,
+      Result::Err(err: String) -> -1
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = true);
+  }
+
+  // Append content to the file
+  pub fn append(content: String) -> Result<Bool, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "a");
+
+    let has_error: Bool = match fd_result {
+      Result::Ok(descriptor: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_error) {
+      return match fd_result {
+        Result::Ok(descriptor: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> -1
+    };
+
+    let write_result: Result<Int32, String> = file_write(fd = fd, data = content);
+
+    let has_write_error: Bool = match write_result {
+      Result::Ok(bytes: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_write_error) {
+      let close_result: Result<Bool, String> = file_close(fd = fd);
+      return match write_result {
+        Result::Ok(bytes: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let bytes_written: Int32 = match write_result {
+      Result::Ok(bytes: Int32) -> bytes,
+      Result::Err(err: String) -> -1
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = true);
+  }
+
+  // Delete the file
+  pub fn delete() -> Result<Bool, String> {
+    return file_delete(path = self.path);
+  }
+
+  // Rename/move this file to a new path
+  pub fn rename(new_path: String) -> Result<Bool, String> {
+    return file_rename(old_path = self.path, new_path = new_path);
+  }
+
+  // Create a directory at this path
+  pub fn create_dir() -> Result<Bool, String> {
+    return dir_create(path = self.path);
+  }
+
+  // Create a directory and all parent directories
+  pub fn create_dir_all() -> Result<Bool, String> {
+    return dir_create_all(path = self.path);
+  }
+
+  // Remove an empty directory
+  pub fn remove_dir() -> Result<Bool, String> {
+    return dir_remove(path = self.path);
+  }
+
+  // List all entries in a directory
+  pub fn list() -> Result<List[Path], String> {
+    let list_result: Result<String, String> = dir_list(path = self.path);
+
+    let has_error: Bool = match list_result {
+      Result::Ok(s: String) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_error) {
+      return match list_result {
+        Result::Ok(s: String) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    } else {
+    }
+
+    let entries_str: String = match list_result {
+      Result::Ok(s: String) -> s,
+      Result::Err(err: String) -> ""
+    };
+
+    if (entries_str.length() == 0) {
+      let empty_list: List[Path] = [];
+      return Result::Ok(field0 = empty_list);
+    } else {
+      let lines: List[String] = entries_str.split(delimiter = "\n");
+      let paths: List[Path] = [];
+
+      for (entry: String in lines) {
+        if (entry.length() > 0) {
+          let full_path: Path = self.join(segment = entry);
+          paths.push(value = full_path);
+        } else {
+        }
+      }
+
+      return Result::Ok(field0 = paths);
+    }
+  }
+
+  // Get file permissions (Unix mode bits)
+  pub fn get_permissions() -> Result<Int32, String> {
+    return file_get_permissions(path = self.path);
+  }
+
+  // Set file permissions (Unix mode bits)
+  pub fn set_permissions(mode: Int32) -> Result<Bool, String> {
+    return file_chmod(path = self.path, mode = mode);
+  }
+
+  // Get last modified time (Unix epoch milliseconds)
+  pub fn modified_time() -> Result<Int64, String> {
+    return file_modified_time(path = self.path);
+  }
+
+  // Get creation time (Unix epoch milliseconds)
+  pub fn created_time() -> Result<Int64, String> {
+    return file_created_time(path = self.path);
+  }
+}
+
+// Helper functions for common operations
+
+pub fn exists(path: String) -> Bool {
+  return file_exists(path = path);
+}
+
+pub fn is_file(path: String) -> Bool {
+  if (file_exists(path = path) == false) {
+    return false;
+  } else {
+    return file_is_dir(path = path) == false;
+  }
+}
+
+pub fn is_dir(path: String) -> Bool {
+  return file_is_dir(path = path);
+}
+
+pub fn read_file(path: String) -> Result<String, String> {
+  let p: Path = Path.init(path = path);
+  return p.read();
+}
+
+pub fn write_file(path: String, content: String) -> Result<Bool, String> {
+  let p: Path = Path.init(path = path);
+  return p.write(content = content);
+}
+
+pub fn append_file(path: String, content: String) -> Result<Bool, String> {
+  let p: Path = Path.init(path = path);
+  return p.append(content = content);
+}
+
+pub fn delete_file(path: String) -> Result<Bool, String> {
+  return file_delete(path = path);
+}
+
+pub fn create_dir(path: String) -> Result<Bool, String> {
+  return dir_create(path = path);
+}
+
+pub fn create_dir_all(path: String) -> Result<Bool, String> {
+  return dir_create_all(path = path);
+}
+
+pub fn remove_dir(path: String) -> Result<Bool, String> {
+  return dir_remove(path = path);
+}
+
+pub fn list_dir(path: String) -> Result<List[String], String> {
+  let list_result: Result<String, String> = dir_list(path = path);
+
+  let has_error: Bool = match list_result {
+    Result::Ok(s: String) -> false,
+    Result::Err(err: String) -> true
+  };
+
+  if (has_error) {
+    return match list_result {
+      Result::Ok(s: String) -> Result::Err(field0 = "impossible"),
+      Result::Err(err: String) -> Result::Err(field0 = err)
+    };
+  } else {
+  }
+
+  let entries_str: String = match list_result {
+    Result::Ok(s: String) -> s,
+    Result::Err(err: String) -> ""
+  };
+
+  if (entries_str.length() == 0) {
+    let empty_list: List[String] = [];
+    return Result::Ok(field0 = empty_list);
+  } else {
+    return Result::Ok(field0 = entries_str.split(delimiter = "\n"));
+  }
+}
+
+// Test suite

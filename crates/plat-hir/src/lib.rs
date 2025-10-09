@@ -3649,6 +3649,20 @@ impl TypeChecker {
                         }
                         Ok(HirType::String)
                     }
+                    (HirType::String, "last_index_of") => {
+                        if args.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "last_index_of() method takes exactly one argument (substring)".to_string()
+                            ));
+                        }
+                        let substring_type = self.check_expression(&args[0].value, None)?;
+                        if substring_type != HirType::String {
+                            return Err(DiagnosticError::Type(
+                                format!("last_index_of() method expects String argument, got {:?}", substring_type)
+                            ));
+                        }
+                        Ok(HirType::Int32)
+                    }
                     // Dict methods
                     (HirType::Dict(key_type, value_type), "get") => {
                         if args.len() != 1 {

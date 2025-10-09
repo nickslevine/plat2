@@ -1,0 +1,540 @@
+mod std::fs;
+
+// High-level file system utilities with pathlib-style Path class
+
+pub class Path {
+  pub let path: String;
+
+  // Create a new Path from a string
+  pub fn new(path: String) -> Path {
+    return Path.init(path = path);
+  }
+
+  // Join this path with another segment
+  pub fn join(segment: String) -> Path {
+    let separator: String = "/";
+    let needs_separator: Bool = self.path.ends_with(suffix = separator) == false;
+
+    if (needs_separator) {
+      return Path.new(path = self.path + separator + segment);
+    } else {
+      return Path.new(path = self.path + segment);
+    }
+  }
+
+  // Get the parent directory as an Option<Path>
+  pub fn parent() -> Option<Path> {
+    let last_slash: Int32 = self.path.last_index_of(substring = "/");
+
+    if (last_slash < 0) {
+      return Option::None;
+    } else {
+      let parent_path: String = self.path.substring(start = 0, end = last_slash);
+
+      if (parent_path.length() == 0) {
+        return Option::Some(field0 = Path.new(path = "/"));
+      } else {
+        return Option::Some(field0 = Path.new(path = parent_path));
+      }
+    }
+  }
+
+  // Get the file name (last component) as an Option<String>
+  pub fn file_name() -> Option<String> {
+    let last_slash: Int32 = self.path.last_index_of(substring = "/");
+
+    if (last_slash < 0) {
+      if (self.path.length() > 0) {
+        return Option::Some(field0 = self.path);
+      } else {
+        return Option::None;
+      }
+    } else {
+      let name: String = self.path.substring(start = last_slash + 1, end = self.path.length());
+
+      if (name.length() > 0) {
+        return Option::Some(field0 = name);
+      } else {
+        return Option::None;
+      }
+    }
+  }
+
+  // Get the file extension as an Option<String>
+  pub fn extension() -> Option<String> {
+    let maybe_name: Option<String> = self.file_name();
+
+    let name: String = match maybe_name {
+      Option::Some(n: String) -> n,
+      Option::None -> {
+        return Option::None;
+      }
+    };
+
+    let last_dot: Int32 = name.last_index_of(substring = ".");
+
+    if (last_dot < 0) {
+      return Option::None;
+    } else {
+      if (last_dot == 0) {
+        return Option::None;
+      } else {
+        let ext: String = name.substring(start = last_dot + 1, end = name.length());
+        return Option::Some(field0 = ext);
+      }
+    }
+  }
+
+  // Check if the path exists
+  pub fn exists() -> Bool {
+    return file_exists(path = self.path);
+  }
+
+  // Check if the path is a file
+  pub fn is_file() -> Bool {
+    if (self.exists() == false) {
+      return false;
+    } else {
+      return file_is_dir(path = self.path) == false;
+    }
+  }
+
+  // Check if the path is a directory
+  pub fn is_dir() -> Bool {
+    return file_is_dir(path = self.path);
+  }
+
+  // Get the file size in bytes
+  pub fn size() -> Result<Int64, String> {
+    return file_size(path = self.path);
+  }
+
+  // Read the entire file as a string
+  pub fn read() -> Result<String, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "r");
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> {
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let size_result: Result<Int64, String> = self.size();
+
+    let file_size: Int64 = match size_result {
+      Result::Ok(s: Int64) -> s,
+      Result::Err(err: String) -> {
+        let close_result: Result<Bool, String> = file_close(fd = fd);
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let max_bytes: Int32 = cast(value = file_size, target = Int32);
+    let read_result: Result<String, String> = file_read(fd = fd, max_bytes = max_bytes);
+
+    let content: String = match read_result {
+      Result::Ok(c: String) -> c,
+      Result::Err(err: String) -> {
+        let close_result: Result<Bool, String> = file_close(fd = fd);
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = content);
+  }
+
+  // Write content to the file (overwrites if exists)
+  pub fn write(content: String) -> Result<Bool, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "w");
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> {
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let write_result: Result<Int32, String> = file_write(fd = fd, data = content);
+
+    let bytes_written: Int32 = match write_result {
+      Result::Ok(bytes: Int32) -> bytes,
+      Result::Err(err: String) -> {
+        let close_result: Result<Bool, String> = file_close(fd = fd);
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = true);
+  }
+
+  // Append content to the file
+  pub fn append(content: String) -> Result<Bool, String> {
+    let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "a");
+
+    let fd: Int32 = match fd_result {
+      Result::Ok(descriptor: Int32) -> descriptor,
+      Result::Err(err: String) -> {
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let write_result: Result<Int32, String> = file_write(fd = fd, data = content);
+
+    let bytes_written: Int32 = match write_result {
+      Result::Ok(bytes: Int32) -> bytes,
+      Result::Err(err: String) -> {
+        let close_result: Result<Bool, String> = file_close(fd = fd);
+        return Result::Err(field0 = err);
+      }
+    };
+
+    let close_result: Result<Bool, String> = file_close(fd = fd);
+    return Result::Ok(field0 = true);
+  }
+
+  // Delete the file
+  pub fn delete() -> Result<Bool, String> {
+    return file_delete(path = self.path);
+  }
+
+  // Rename/move this file to a new path
+  pub fn rename(new_path: String) -> Result<Bool, String> {
+    return file_rename(old_path = self.path, new_path = new_path);
+  }
+
+  // Create a directory at this path
+  pub fn create_dir() -> Result<Bool, String> {
+    return dir_create(path = self.path);
+  }
+
+  // Create a directory and all parent directories
+  pub fn create_dir_all() -> Result<Bool, String> {
+    return dir_create_all(path = self.path);
+  }
+
+  // Remove an empty directory
+  pub fn remove_dir() -> Result<Bool, String> {
+    return dir_remove(path = self.path);
+  }
+
+  // List all entries in a directory
+  pub fn list() -> Result<List[Path], String> {
+    let list_result: Result<String, String> = dir_list(path = self.path);
+
+    let entries_str: String = match list_result {
+      Result::Ok(s: String) -> s,
+      Result::Err(err: String) -> {
+        return Result::Err(field0 = err);
+      }
+    };
+
+    if (entries_str.length() == 0) {
+      let empty_list: List[Path] = [];
+      return Result::Ok(field0 = empty_list);
+    } else {
+      let lines: List[String] = entries_str.split(delimiter = "\n");
+      let paths: List[Path] = [];
+
+      for (entry: String in lines) {
+        if (entry.length() > 0) {
+          let full_path: Path = self.join(segment = entry);
+          paths.push(value = full_path);
+        } else {
+        }
+      }
+
+      return Result::Ok(field0 = paths);
+    }
+  }
+
+  // Get file permissions (Unix mode bits)
+  pub fn get_permissions() -> Result<Int32, String> {
+    return file_get_permissions(path = self.path);
+  }
+
+  // Set file permissions (Unix mode bits)
+  pub fn set_permissions(mode: Int32) -> Result<Bool, String> {
+    return file_chmod(path = self.path, mode = mode);
+  }
+
+  // Get last modified time (Unix epoch milliseconds)
+  pub fn modified_time() -> Result<Int64, String> {
+    return file_modified_time(path = self.path);
+  }
+
+  // Get creation time (Unix epoch milliseconds)
+  pub fn created_time() -> Result<Int64, String> {
+    return file_created_time(path = self.path);
+  }
+}
+
+// Helper functions for common operations
+
+pub fn exists(path: String) -> Bool {
+  return file_exists(path = path);
+}
+
+pub fn is_file(path: String) -> Bool {
+  if (file_exists(path = path) == false) {
+    return false;
+  } else {
+    return file_is_dir(path = path) == false;
+  }
+}
+
+pub fn is_dir(path: String) -> Bool {
+  return file_is_dir(path = path);
+}
+
+pub fn read_file(path: String) -> Result<String, String> {
+  let p: Path = Path.new(path = path);
+  return p.read();
+}
+
+pub fn write_file(path: String, content: String) -> Result<Bool, String> {
+  let p: Path = Path.new(path = path);
+  return p.write(content = content);
+}
+
+pub fn append_file(path: String, content: String) -> Result<Bool, String> {
+  let p: Path = Path.new(path = path);
+  return p.append(content = content);
+}
+
+pub fn delete_file(path: String) -> Result<Bool, String> {
+  return file_delete(path = path);
+}
+
+pub fn create_dir(path: String) -> Result<Bool, String> {
+  return dir_create(path = path);
+}
+
+pub fn create_dir_all(path: String) -> Result<Bool, String> {
+  return dir_create_all(path = path);
+}
+
+pub fn remove_dir(path: String) -> Result<Bool, String> {
+  return dir_remove(path = path);
+}
+
+pub fn list_dir(path: String) -> Result<List[String], String> {
+  let list_result: Result<String, String> = dir_list(path = path);
+
+  let entries_str: String = match list_result {
+    Result::Ok(s: String) -> s,
+    Result::Err(err: String) -> {
+      return Result::Err(field0 = err);
+    }
+  };
+
+  if (entries_str.length() == 0) {
+    let empty_list: List[String] = [];
+    return Result::Ok(field0 = empty_list);
+  } else {
+    return Result::Ok(field0 = entries_str.split(delimiter = "\n"));
+  }
+}
+
+// Test suite
+test fs_operations {
+  fn test_path_creation() {
+    let p: Path = Path.new(path = "/tmp/test.txt");
+    assert(condition = p.path == "/tmp/test.txt", message = "Path should match input");
+  }
+
+  fn test_path_join() {
+    let p1: Path = Path.new(path = "/tmp");
+    let p2: Path = p1.join(segment = "test.txt");
+    assert(condition = p2.path == "/tmp/test.txt", message = "Join should add segment");
+
+    let p3: Path = Path.new(path = "/tmp/");
+    let p4: Path = p3.join(segment = "test.txt");
+    assert(condition = p4.path == "/tmp/test.txt", message = "Join should handle trailing slash");
+  }
+
+  fn test_path_file_name() {
+    let p1: Path = Path.new(path = "/tmp/test.txt");
+    let name_opt: Option<String> = p1.file_name();
+
+    let name: String = match name_opt {
+      Option::Some(n: String) -> n,
+      Option::None -> ""
+    };
+
+    assert(condition = name == "test.txt", message = "File name should be test.txt");
+
+    let p2: Path = Path.new(path = "test.txt");
+    let name2_opt: Option<String> = p2.file_name();
+
+    let name2: String = match name2_opt {
+      Option::Some(n: String) -> n,
+      Option::None -> ""
+    };
+
+    assert(condition = name2 == "test.txt", message = "File name without path should work");
+  }
+
+  fn test_path_extension() {
+    let p1: Path = Path.new(path = "/tmp/test.txt");
+    let ext_opt: Option<String> = p1.extension();
+
+    let ext: String = match ext_opt {
+      Option::Some(e: String) -> e,
+      Option::None -> ""
+    };
+
+    assert(condition = ext == "txt", message = "Extension should be txt");
+
+    let p2: Path = Path.new(path = "/tmp/test");
+    let ext2_opt: Option<String> = p2.extension();
+
+    let is_none: Bool = match ext2_opt {
+      Option::Some(e: String) -> false,
+      Option::None -> true
+    };
+
+    assert(condition = is_none, message = "File without extension should return None");
+  }
+
+  fn test_path_parent() {
+    let p1: Path = Path.new(path = "/tmp/subdir/test.txt");
+    let parent_opt: Option<Path> = p1.parent();
+
+    let parent: Path = match parent_opt {
+      Option::Some(p: Path) -> p,
+      Option::None -> Path.new(path = "")
+    };
+
+    assert(condition = parent.path == "/tmp/subdir", message = "Parent should be /tmp/subdir");
+
+    let p2: Path = Path.new(path = "test.txt");
+    let parent2_opt: Option<Path> = p2.parent();
+
+    let is_none: Bool = match parent2_opt {
+      Option::Some(p: Path) -> false,
+      Option::None -> true
+    };
+
+    assert(condition = is_none, message = "File without path should have no parent");
+  }
+
+  fn test_file_write_read() {
+    let p: Path = Path.new(path = "/tmp/plat_test_fs_write.txt");
+
+    let write_result: Result<Bool, String> = p.write(content = "Hello, filesystem!");
+
+    let write_ok: Bool = match write_result {
+      Result::Ok(success: Bool) -> success,
+      Result::Err(err: String) -> false
+    };
+
+    assert(condition = write_ok, message = "Write should succeed");
+    assert(condition = p.exists(), message = "File should exist after write");
+
+    let read_result: Result<String, String> = p.read();
+
+    let content: String = match read_result {
+      Result::Ok(c: String) -> c,
+      Result::Err(err: String) -> ""
+    };
+
+    assert(condition = content == "Hello, filesystem!", message = "Read content should match written content");
+
+    let delete_result: Result<Bool, String> = p.delete();
+  }
+
+  fn test_file_append() {
+    let p: Path = Path.new(path = "/tmp/plat_test_fs_append.txt");
+
+    let write_result: Result<Bool, String> = p.write(content = "Line 1\n");
+    let append_result: Result<Bool, String> = p.append(content = "Line 2\n");
+
+    let read_result: Result<String, String> = p.read();
+
+    let content: String = match read_result {
+      Result::Ok(c: String) -> c,
+      Result::Err(err: String) -> ""
+    };
+
+    assert(condition = content == "Line 1\nLine 2\n", message = "Appended content should be combined");
+
+    let delete_result: Result<Bool, String> = p.delete();
+  }
+
+  fn test_directory_operations() {
+    let dir: Path = Path.new(path = "/tmp/plat_test_dir");
+
+    let create_result: Result<Bool, String> = dir.create_dir();
+
+    let create_ok: Bool = match create_result {
+      Result::Ok(success: Bool) -> success,
+      Result::Err(err: String) -> false
+    };
+
+    assert(condition = create_ok, message = "Create directory should succeed");
+    assert(condition = dir.exists(), message = "Directory should exist");
+    assert(condition = dir.is_dir(), message = "Path should be a directory");
+
+    let file: Path = dir.join(segment = "test.txt");
+    let write_result: Result<Bool, String> = file.write(content = "test");
+
+    let list_result: Result<List[Path], String> = dir.list();
+
+    let entries: List[Path] = match list_result {
+      Result::Ok(paths: List[Path]) -> paths,
+      Result::Err(err: String) -> []
+    };
+
+    assert(condition = entries.length() >= 1, message = "Directory should have at least 1 entry");
+
+    let delete_file: Result<Bool, String> = file.delete();
+    let remove_result: Result<Bool, String> = dir.remove_dir();
+  }
+
+  fn test_helper_functions() {
+    let test_path: String = "/tmp/plat_test_helpers.txt";
+
+    assert(condition = exists(path = test_path) == false, message = "File should not exist initially");
+
+    let write_result: Result<Bool, String> = write_file(path = test_path, content = "test");
+
+    assert(condition = exists(path = test_path), message = "File should exist after write");
+    assert(condition = is_file(path = test_path), message = "Path should be a file");
+
+    let read_result: Result<String, String> = read_file(path = test_path);
+
+    let content: String = match read_result {
+      Result::Ok(c: String) -> c,
+      Result::Err(err: String) -> ""
+    };
+
+    assert(condition = content == "test", message = "Content should match");
+
+    let delete_result: Result<Bool, String> = delete_file(path = test_path);
+  }
+
+  fn test_create_dir_all() {
+    let nested: Path = Path.new(path = "/tmp/plat_test_nested/a/b/c");
+
+    let create_result: Result<Bool, String> = nested.create_dir_all();
+
+    let create_ok: Bool = match create_result {
+      Result::Ok(success: Bool) -> success,
+      Result::Err(err: String) -> false
+    };
+
+    assert(condition = create_ok, message = "Create nested directories should succeed");
+    assert(condition = nested.exists(), message = "Nested directory should exist");
+
+    let root: Path = Path.new(path = "/tmp/plat_test_nested");
+    let remove_c: Result<Bool, String> = nested.remove_dir();
+    let b: Path = Path.new(path = "/tmp/plat_test_nested/a/b");
+    let remove_b: Result<Bool, String> = b.remove_dir();
+    let a: Path = Path.new(path = "/tmp/plat_test_nested/a");
+    let remove_a: Result<Bool, String> = a.remove_dir();
+    let remove_root: Result<Bool, String> = root.remove_dir();
+  }
+}

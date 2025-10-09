@@ -1,0 +1,22 @@
+// Demonstrates stdlib wrapper functions that call built-ins with different return types
+use std::time;
+
+fn main() -> Int32 {
+  print(value = "Testing std::time wrapper functions...");
+
+  // Test Int64 return from time::now() wrapper (wraps time_now() built-in)
+  let start: Int64 = std::time::now();
+  print(value = "Start timestamp: ${start}");
+
+  // Test Bool return from sleep_millis() wrapper (wraps time_sleep() built-in)
+  let sleep_result: Bool = std::time::sleep_millis(ms = 100i64);
+  print(value = "Sleep completed: ${sleep_result}");
+
+  // Test Int64 return from elapsed_since() wrapper
+  let end: Int64 = std::time::now();
+  let elapsed: Int64 = std::time::elapsed_since(timestamp = start);
+  print(value = "Elapsed: ${elapsed}ms");
+
+  print(value = "All wrapper functions work correctly!");
+  return 0;
+}

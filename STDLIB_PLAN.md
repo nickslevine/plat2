@@ -296,8 +296,55 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - Problem: `use std::time; time::now()` generated reference to `_time::now` instead of `_std::time::now`
    - Solution: Resolve aliases to canonical names and propagate imports to codegen symbol table
 
+#### std::file - File System Utilities ✅ COMPLETED (2025-10-09)
+
+**Module**: `stdlib/std/file.plat`
+
+**What Was Implemented**:
+1. ✅ `Path` class - Pathlib-style file system path manipulation
+   - `join(segment) -> Path` - Join path segments
+   - `parent() -> Option<Path>` - Get parent directory
+   - `file_name() -> Option<String>` - Get file name
+   - `extension() -> Option<String>` - Get file extension
+   - `exists() -> Bool`, `is_file() -> Bool`, `is_dir() -> Bool` - Path checks
+   - `size() -> Result<Int64, String>` - Get file size
+   - `read() -> Result<String, String>` - Read entire file
+   - `write(content) -> Result<Bool, String>` - Write/overwrite file
+   - `append(content) -> Result<Bool, String>` - Append to file
+   - `delete() -> Result<Bool, String>` - Delete file
+   - `rename(new_path) -> Result<Bool, String>` - Rename/move file
+   - `create_dir() -> Result<Bool, String>` - Create directory
+   - `create_dir_all() -> Result<Bool, String>` - Create directory with parents
+   - `remove_dir() -> Result<Bool, String>` - Remove empty directory
+   - `list() -> Result<List[Path], String>` - List directory contents
+   - `get_permissions() -> Result<Int32, String>` - Get Unix permissions
+   - `set_permissions(mode) -> Result<Bool, String>` - Set Unix permissions
+   - `modified_time() -> Result<Int64, String>` - Get modification time
+   - `created_time() -> Result<Int64, String>` - Get creation time
+2. ✅ Helper functions for common operations
+   - `exists(path)`, `is_file(path)`, `is_dir(path)` - Path checks
+   - `read_file(path)`, `write_file(path, content)`, `append_file(path, content)` - File I/O
+   - `delete_file(path)` - Delete file
+   - `create_dir(path)`, `create_dir_all(path)`, `remove_dir(path)` - Directory operations
+   - `list_dir(path) -> Result<List[String], String>` - List directory as strings
+
+**Key Features**:
+- Object-oriented Path class wrapping low-level file system primitives
+- Python pathlib-style ergonomic API
+- Safe error handling with Result types
+- All file operations return Result for proper error handling
+- Path manipulation methods (join, parent, file_name, extension)
+
+**Compiler Fixes Required**:
+1. ✅ **String last_index_of method** - Added missing string method
+   - Runtime: `plat_string_last_index_of` in string.rs using Rust's `rfind()`
+   - HIR: Type checking for last_index_of method (returns Int32)
+   - Codegen: Code generation for last_index_of calls
+2. ✅ **Match expression early returns** - Fixed type mismatch errors
+   - Problem: Match arms with early returns caused "Unit vs T" type errors
+   - Solution: Used two-step pattern (check error → early return → extract value)
+
 **Other Planned Modules**:
-- **std::fs**: File system utilities with pathlib-style `Path` class
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
 - **std::collections**: Additional data structures (`Queue`, `Stack`)
 - **std::math**: Mathematical functions (`sqrt()`, `pow()`, `sin()`, `cos()`, `abs()`)
@@ -408,6 +455,7 @@ Each module has a `bench` block for performance testing
 - 🚧 **Phase 6** (More Modules): IN PROGRESS
   - ✅ **std::net**: COMPLETE - High-level TCP networking (TcpListener, TcpStream)
   - ✅ **std::time**: COMPLETE - Time/Duration API (Duration class, now(), sleep(), elapsed_since())
+  - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
 
 ### Compiler Fixes Completed
 
@@ -424,6 +472,7 @@ Each module has a `bench` block for performance testing
 - ✅ HIR: Qualified type resolution (2025-10-07)
 - ✅ HIR: Cross-module function/type resolution (2025-10-07)
 - ✅ CLI: Import propagation to codegen symbol table (2025-10-09)
+- ✅ Runtime: String last_index_of method (2025-10-09)
 
 **Maintainer**: Plat Core Team
 
