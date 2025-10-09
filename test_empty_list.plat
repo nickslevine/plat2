@@ -1,0 +1,5 @@
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  print(value = "Length: ${empty.length()}");
+  return 0;
+}

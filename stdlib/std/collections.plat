@@ -1,0 +1,469 @@
+// std::collections - Additional data structures
+//
+// Provides Queue and Stack implementations for common types
+
+mod std::collections;
+
+// =============================================================================
+// IntQueue - FIFO queue for Int32
+// =============================================================================
+
+pub class IntQueue {
+  var items: List[Int32];
+
+  pub fn enqueue(item: Int32) {
+    self.items.push(item = item);
+  }
+
+  pub fn dequeue() -> Option<Int32> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+
+    let front: Option<Int32> = self.items[0];
+    let len: Int32 = self.items.length();
+
+    if (len == 1) {
+      let removed: Option<Int32> = self.items.pop();
+      return front;
+    }
+
+    // Build new list without first element
+    let second: Option<Int32> = self.items[1];
+    let is_none: Bool = match second {
+      Option::Some(v: Int32) -> false,
+      Option::None -> true
+    };
+
+    if (is_none) {
+      return Option::None;
+    }
+
+    let second_val: Int32 = match second {
+      Option::Some(v: Int32) -> v,
+      Option::None -> 0
+    };
+
+    let new_list: List[Int32] = [second_val];
+
+    for (i: Int32 in 2..len) {
+      let elem: Option<Int32> = self.items[i];
+      let elem_is_none: Bool = match elem {
+        Option::Some(v: Int32) -> false,
+        Option::None -> true
+      };
+
+      if (elem_is_none == false) {
+        let val: Int32 = match elem {
+          Option::Some(v: Int32) -> v,
+          Option::None -> 0
+        };
+        new_list.push(item = val);
+      }
+    }
+
+    self.items = new_list;
+    return front;
+  }
+
+  pub fn peek() -> Option<Int32> {
+    return self.items[0];
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn clear() {
+    let len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      let removed: Option<Int32> = self.items.pop();
+    }
+  }
+}
+
+// =============================================================================
+// IntStack - LIFO stack for Int32
+// =============================================================================
+
+pub class IntStack {
+  var items: List[Int32];
+
+  pub fn push(item: Int32) {
+    self.items.push(item = item);
+  }
+
+  pub fn pop() -> Option<Int32> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+    return self.items.pop();
+  }
+
+  pub fn peek() -> Option<Int32> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+    let last_index: Int32 = self.items.length() - 1;
+    return self.items[last_index];
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn clear() {
+    let len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      let removed: Option<Int32> = self.items.pop();
+    }
+  }
+}
+
+// =============================================================================
+// StringQueue - FIFO queue for String
+// =============================================================================
+
+pub class StringQueue {
+  var items: List[String];
+
+  pub fn enqueue(item: String) {
+    self.items.push(item = item);
+  }
+
+  pub fn dequeue() -> Option<String> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+
+    let front: Option<String> = self.items[0];
+    let len: Int32 = self.items.length();
+
+    if (len == 1) {
+      let removed: Option<String> = self.items.pop();
+      return front;
+    }
+
+    // Build new list without first element
+    let second: Option<String> = self.items[1];
+    let is_none: Bool = match second {
+      Option::Some(v: String) -> false,
+      Option::None -> true
+    };
+
+    if (is_none) {
+      return Option::None;
+    }
+
+    let second_val: String = match second {
+      Option::Some(v: String) -> v,
+      Option::None -> ""
+    };
+
+    let new_list: List[String] = [second_val];
+
+    for (i: Int32 in 2..len) {
+      let elem: Option<String> = self.items[i];
+      let elem_is_none: Bool = match elem {
+        Option::Some(v: String) -> false,
+        Option::None -> true
+      };
+
+      if (elem_is_none == false) {
+        let val: String = match elem {
+          Option::Some(v: String) -> v,
+          Option::None -> ""
+        };
+        new_list.push(item = val);
+      }
+    }
+
+    self.items = new_list;
+    return front;
+  }
+
+  pub fn peek() -> Option<String> {
+    return self.items[0];
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn clear() {
+    let len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      let removed: Option<String> = self.items.pop();
+    }
+  }
+}
+
+// =============================================================================
+// StringStack - LIFO stack for String
+// =============================================================================
+
+pub class StringStack {
+  var items: List[String];
+
+  pub fn push(item: String) {
+    self.items.push(item = item);
+  }
+
+  pub fn pop() -> Option<String> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+    return self.items.pop();
+  }
+
+  pub fn peek() -> Option<String> {
+    if (self.is_empty()) {
+      return Option::None;
+    }
+    let last_index: Int32 = self.items.length() - 1;
+    return self.items[last_index];
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn clear() {
+    let len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      let removed: Option<String> = self.items.pop();
+    }
+  }
+}
+
+// =============================================================================
+// Factory Functions
+// =============================================================================
+
+pub fn int_queue_new() -> IntQueue {
+  let empty_list: List[Int32] = [];
+  return IntQueue.init(items = empty_list);
+}
+
+pub fn int_stack_new() -> IntStack {
+  let empty_list: List[Int32] = [];
+  return IntStack.init(items = empty_list);
+}
+
+pub fn string_queue_new() -> StringQueue {
+  let empty_list: List[String] = [];
+  return StringQueue.init(items = empty_list);
+}
+
+pub fn string_stack_new() -> StringStack {
+  let empty_list: List[String] = [];
+  return StringStack.init(items = empty_list);
+}
+
+// =============================================================================
+// Tests
+// =============================================================================
+
+test collections_tests {
+  // IntQueue tests
+  fn test_int_queue_creation() {
+    let empty_list: List[Int32] = [];
+    let q: IntQueue = IntQueue.init(items = empty_list);
+    assert(condition = q.is_empty() == true, message = "New queue should be empty");
+    assert(condition = q.size() == 0, message = "New queue should have size 0");
+  }
+
+  fn test_int_queue_enqueue() {
+    let empty_list: List[Int32] = [];
+    let q: IntQueue = IntQueue.init(items = empty_list);
+    q.enqueue(item = 10);
+    q.enqueue(item = 20);
+    q.enqueue(item = 30);
+
+    assert(condition = q.size() == 3, message = "Queue should have 3 items");
+    assert(condition = q.is_empty() == false, message = "Queue should not be empty");
+  }
+
+  fn test_int_queue_dequeue() {
+    let empty_list: List[Int32] = []; let q: IntQueue = IntQueue.init(items = empty_list);
+    q.enqueue(item = 10);
+    q.enqueue(item = 20);
+    q.enqueue(item = 30);
+
+    let first: Option<Int32> = q.dequeue();
+    let val1: Int32 = match first {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val1 == 10, message = "First dequeue should be 10");
+
+    let second: Option<Int32> = q.dequeue();
+    let val2: Int32 = match second {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val2 == 20, message = "Second dequeue should be 20");
+
+    let third: Option<Int32> = q.dequeue();
+    let val3: Int32 = match third {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val3 == 30, message = "Third dequeue should be 30");
+
+    assert(condition = q.is_empty() == true, message = "Queue should be empty");
+  }
+
+  fn test_int_queue_fifo_order() {
+    let empty_list: List[Int32] = []; let q: IntQueue = IntQueue.init(items = empty_list);
+
+    for (i: Int32 in 1..=5) {
+      q.enqueue(item = i);
+    }
+
+    for (i: Int32 in 1..=5) {
+      let result: Option<Int32> = q.dequeue();
+      let val: Int32 = match result {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      assert(condition = val == i, message = "FIFO order should be maintained");
+    }
+  }
+
+  // IntStack tests
+  fn test_int_stack_creation() {
+    let empty_list: List[Int32] = []; let s: IntStack = IntStack.init(items = empty_list);
+    assert(condition = s.is_empty() == true, message = "New stack should be empty");
+    assert(condition = s.size() == 0, message = "New stack should have size 0");
+  }
+
+  fn test_int_stack_push() {
+    let empty_list: List[Int32] = []; let s: IntStack = IntStack.init(items = empty_list);
+    s.push(item = 10);
+    s.push(item = 20);
+    s.push(item = 30);
+
+    assert(condition = s.size() == 3, message = "Stack should have 3 items");
+    assert(condition = s.is_empty() == false, message = "Stack should not be empty");
+  }
+
+  fn test_int_stack_pop() {
+    let empty_list: List[Int32] = []; let s: IntStack = IntStack.init(items = empty_list);
+    s.push(item = 10);
+    s.push(item = 20);
+    s.push(item = 30);
+
+    let first: Option<Int32> = s.pop();
+    let val1: Int32 = match first {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val1 == 30, message = "First pop should be 30");
+
+    let second: Option<Int32> = s.pop();
+    let val2: Int32 = match second {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val2 == 20, message = "Second pop should be 20");
+
+    let third: Option<Int32> = s.pop();
+    let val3: Int32 = match third {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val3 == 10, message = "Third pop should be 10");
+
+    assert(condition = s.is_empty() == true, message = "Stack should be empty");
+  }
+
+  fn test_int_stack_lifo_order() {
+    let empty_list: List[Int32] = []; let s: IntStack = IntStack.init(items = empty_list);
+
+    for (i: Int32 in 1..=5) {
+      s.push(item = i);
+    }
+
+    let val5: Option<Int32> = s.pop();
+    let v5: Int32 = match val5 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = v5 == 5, message = "First pop should be 5");
+
+    let val4: Option<Int32> = s.pop();
+    let v4: Int32 = match val4 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = v4 == 4, message = "Second pop should be 4");
+
+    let val3: Option<Int32> = s.pop();
+    let v3: Int32 = match val3 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = v3 == 3, message = "Third pop should be 3");
+
+    let val2: Option<Int32> = s.pop();
+    let v2: Int32 = match val2 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = v2 == 2, message = "Fourth pop should be 2");
+
+    let val1: Option<Int32> = s.pop();
+    let v1: Int32 = match val1 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = v1 == 1, message = "Fifth pop should be 1");
+  }
+
+  // StringQueue tests
+  fn test_string_queue_basic() {
+    let empty_list: List[String] = []; let q: StringQueue = StringQueue.init(items = empty_list);
+    q.enqueue(item = "hello");
+    q.enqueue(item = "world");
+
+    let first: Option<String> = q.dequeue();
+    let val: String = match first {
+      Option::Some(v: String) -> v,
+      Option::None -> ""
+    };
+
+    assert(condition = val == "hello", message = "String queue should work");
+  }
+
+  // StringStack tests
+  fn test_string_stack_basic() {
+    let empty_list: List[String] = []; let s: StringStack = StringStack.init(items = empty_list);
+    s.push(item = "hello");
+    s.push(item = "world");
+
+    let first: Option<String> = s.pop();
+    let val: String = match first {
+      Option::Some(v: String) -> v,
+      Option::None -> ""
+    };
+
+    assert(condition = val == "world", message = "String stack should work");
+  }
+}

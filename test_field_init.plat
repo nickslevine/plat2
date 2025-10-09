@@ -1,0 +1,14 @@
+class Box {
+  var value: Int32;
+}
+
+fn main() -> Int32 {
+  let b: Box = Box.init(value = 42);
+  print(value = "Value: ${b.value}");
+
+  let list: List[Int32] = [];
+  let b2: Box = Box.init(value = list.length());
+  print(value = "List length: ${b2.value}");
+
+  return 0;
+}

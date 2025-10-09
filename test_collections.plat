@@ -1,0 +1,8 @@
+use std::collections;
+
+fn main() -> Int32 {
+  let q: collections::Queue<Int32> = collections::Queue::init();
+  q.enqueue(item = 5);
+  print(value = "Queue created");
+  return 0;
+}

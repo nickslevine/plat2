@@ -455,9 +455,11 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - Option handling with pattern matching
 - var mutability for accumulator patterns
 
+**Blocked Modules**:
+- **std::collections** - BLOCKED by compiler bug (see Known Issues below)
+
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
-- **std::collections**: Additional data structures (`Queue`, `Stack`)
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
@@ -499,6 +501,44 @@ pub enum JsonValue {
 **Solution**: Threaded global symbol table through codegen to look up actual signatures (commit a819495)
 
 **Now Works**: All cross-module function calls with correct types (Int8, Int16, Int32, Int64, Float32, Float64)
+
+### Mutable List Fields in Classes ⚠️ BLOCKING ISSUE (2025-10-09)
+
+**Issue**: Methods that modify list fields don't persist changes
+
+**Reproduction**:
+```plat
+class Box {
+  var items: List[Int32];
+
+  pub fn add(item: Int32) {
+    self.items.push(item = item);  // ❌ Change doesn't persist!
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();  // Always returns 0
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let b: Box = Box.init(items = empty);
+  b.add(item = 10);
+  print(value = "${b.size()}");  // Prints 0, should be 1
+  return 0;
+}
+```
+
+**Impact**: Blocks implementation of:
+- std::collections (Queue, Stack classes)
+- Any class that needs to modify collection fields
+
+**Root Cause**: Likely issue with field access in methods - either:
+1. Fields are being copied instead of referenced
+2. Method mutations don't write back to object memory
+3. List reference semantics broken for fields
+
+**Status**: Needs compiler fix before std::collections can be implemented
 
 ---
 
@@ -543,8 +583,9 @@ Each module has a `bench` block for performance testing
 6. ✅ ~~Fix parser: support `var x: List<T>`~~ (Completed - 2025-10-07, commit 4c3df07)
 7. ✅ ~~Implement Phase 2: Module caching~~ (Completed - 2025-10-07)
 8. ✅ ~~Complete std::json implementation~~ (Completed - 2025-10-08)
-9. **Future**: Fix qualified enum variant construction in user code (nice-to-have)
-10. **Expand**: Add more modules (std::fs, std::net, std::http)
+9. ⚠️ **BLOCKER**: Fix mutable list fields in classes (discovered 2025-10-09)
+10. **Future**: Implement std::collections after compiler fix
+11. **Expand**: Add more modules (std::http)
 
 ---
 
@@ -567,6 +608,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
+  - ⚠️ **std::collections**: BLOCKED - Discovered compiler bug with mutable list fields in classes
 
 ### Compiler Fixes Completed
 

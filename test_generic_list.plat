@@ -1,0 +1,14 @@
+class Box<T> {
+  var items: List[T];
+
+  init() -> Box<T> {
+    let temp: List[T] = [];
+    self.items = temp;
+    return self;
+  }
+}
+
+fn main() -> Int32 {
+  let b: Box<Int32> = Box::init();
+  return 0;
+}

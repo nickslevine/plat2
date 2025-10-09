@@ -1,0 +1,10 @@
+use std::collections;
+
+fn main() -> Int32 {
+  let q: collections::IntQueue = collections::int_queue_new();
+  print(value = "Queue size: ${q.size()}");
+  print(value = "Queue is empty: ${q.is_empty()}");
+  q.enqueue(item = 42);
+  print(value = "After enqueue, size: ${q.size()}");
+  return 0;
+}
