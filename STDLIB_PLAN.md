@@ -472,56 +472,52 @@ See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
 ## Language Limitations Discovered
 
-### Generic Collections with Option<T> (2025-10-10) ❌ BLOCKER
+### Generic Collections with Option<T> (2025-10-10) ✅ RESOLVED
 
 **Issue**: Cannot implement generic `Queue<T>.dequeue() -> Option<T>` due to Never type handling
 
 **Root Cause**:
 1. Extracting `T` from `Option<T>` in match expressions requires handling both `Some(v)` and `None` cases
 2. The `None` case needs a fallback value of type `T`, but generic `T` cannot be constructed
-3. Using `panic(message: String)` in the None branch fails type checking:
-   - `panic()` returns `Bool` (placeholder for Never type)
+3. Using `panic(message: String)` in the None branch failed type checking:
+   - `panic()` returned `Bool` (placeholder for Never type)
    - Match arm expects return type `T`
    - Type checker error: "Match arm returns type Bool, expected T"
 
-**Example Failure**:
-```plat
-pub fn dequeue() -> Option<T> {
-  let second: Option<T> = self.items[1];
+**Solution Implemented (2025-10-10)**:
+1. ✅ Added `Never` variant to `HirType` enum in plat-hir/src/lib.rs
+2. ✅ Updated `panic()` to return `HirType::Never` (line 3034)
+3. ✅ Updated `process_exit()` to return `HirType::Never` (line 3011)
+4. ✅ Updated match arm type checking to accept Never as compatible with any type (lines 4687-4703)
+5. ✅ Updated codegen `hir_type_to_cranelift()` to handle Never type (line 615)
+6. ✅ Updated `TypeSubstitutable` impl to include Never in primitive types (line 5978)
 
-  // This fails type checking:
-  let fallback: T = match second {
-    Option::Some(v: T) -> v,
-    Option::None -> panic(message = "unreachable")  // ❌ Type error!
+**Testing**:
+```plat
+fn get_or_panic(opt: Option<Int32>) -> Int32 {
+  let result: Int32 = match opt {
+    Option::Some(val: Int32) -> val,
+    Option::None -> panic(message = "Expected value")  // ✅ Works now!
   };
+  return result;
+}
+
+fn main() -> Int32 {
+  let some_int: Option<Int32> = Option::Some(field0 = 42);
+  let val: Int32 = get_or_panic(opt = some_int);
+  print(value = "Value: ${val}");  // Prints: Value: 42
+  return 0;
 }
 ```
 
-**Why It Fails**:
-- `panic()` has return type `Bool` (placeholder for Never)
-- Never type is not represented in `HirType` enum
-- Type checker doesn't recognize that Never is compatible with any type
-- Match arm type checking rejects Bool where T is expected
-
-**Solution Required**:
-1. Add `Never` variant to `HirType` enum in plat-hir
-2. Update `panic()` and `process_exit()` to return `HirType::Never`
-3. Update match arm type checking to accept Never in any position
-4. Update codegen to handle Never type (no actual code generation needed)
-
-**Workaround**:
-- Use non-generic type-specific implementations (IntQueue, StringQueue, IntStack, StringStack)
-- For these, use literal fallback values: `0` for Int32, `""` for String
-
 **Impact**:
-- ❌ Cannot implement generic `Queue<T>`, `Stack<T>`, or similar data structures
-- ❌ Cannot implement `Option<T>.unwrap()` method (same issue)
-- ✅ Can implement methods that don't extract T from Option: `is_some()`, `is_none()`
-- ✅ Non-generic collections work fine
+- ✅ Can now use `panic()` in match expressions with any return type
+- ✅ Can now use `process_exit()` in match expressions with any return type
+- ✅ Unblocks implementation of generic `Queue<T>`, `Stack<T>`, and similar data structures
+- ✅ Unblocks implementation of `Option<T>.unwrap()` and `.expect()` methods
+- ✅ Same fix applies to `Result<T, E>.unwrap()` and `.expect()`
 
-**Related**:
-- `Option<T>.unwrap()`, `.expect()` type checking added but cannot implement runtime (2025-10-10)
-- Same limitation affects `Result<T, E>.unwrap()` and `.expect()`
+**Note**: There is a separate unrelated issue with String handling in Option enums that needs investigation
 
 ---
 
@@ -657,7 +653,7 @@ Each module has a `bench` block for performance testing
 ## Status Summary
 
 **Start Date**: 2025-01-XX
-**Last Updated**: 2025-10-09
+**Last Updated**: 2025-10-10
 **Current Phase**: Phase 6 (More Modules) - IN PROGRESS!
 
 ### Progress by Phase
@@ -694,6 +690,7 @@ Each module has a `bench` block for performance testing
 - ✅ Runtime: String last_index_of method (2025-10-09)
 - ✅ Runtime: Math primitives (32 FFI functions: sqrt, pow, sin, cos, tan, ln, exp, floor, ceil, round, min, max, clamp, constants) (2025-10-09)
 - ✅ Codegen: Method dispatch for collection fields (is_list_type, is_set_type now handle MemberAccess expressions) (2025-10-09)
+- ✅ HIR: Never type implementation (panic and process_exit return Never, compatible with all types in match arms) (2025-10-10)
 
 **Maintainer**: Plat Core Team
 

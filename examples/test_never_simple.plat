@@ -1,0 +1,23 @@
+// Simple test for Never type
+// Test that panic() returns Never and is compatible with Int32 in match
+
+fn main() -> Int32 {
+  print(value = "Test 1: Match with Int32 and panic");
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+  let val: Int32 = match opt {
+    Option::Some(n: Int32) -> n,
+    Option::None -> panic(message = "no value")
+  };
+  print(value = "Value: ${val}");
+
+  print(value = "\nTest 2: Match with String and panic");
+  let opt_str: Option<String> = Option::Some(field0 = "hello");
+  let str_val: String = match opt_str {
+    Option::Some(s: String) -> s,
+    Option::None -> panic(message = "no string")
+  };
+  print(value = "String: ${str_val}");
+
+  print(value = "\nAll tests passed!");
+  return 0;
+}

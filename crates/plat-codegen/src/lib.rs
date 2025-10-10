@@ -612,6 +612,7 @@ impl CodeGenerator {
             HirType::Task(_) => I64, // Task handles are pointers
             HirType::Channel(_) => I64, // Channels are pointers
             HirType::Unit => I64, // Unit type is represented as i64 0
+            HirType::Never => I64, // Never type (functions that don't return) - value is never used
         }
     }
 

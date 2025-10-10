@@ -205,6 +205,7 @@ pub enum HirType {
     Task(Box<HirType>), // Task<T> for concurrent spawn expressions
     Channel(Box<HirType>), // Channel<T> for message passing between tasks
     Unit, // For functions that don't return anything
+    Never, // For functions that never return (panic, process_exit)
 }
 
 #[derive(Debug, Clone)]
@@ -2989,7 +2990,7 @@ impl TypeChecker {
 
                 // Handle built-in process_exit function
                 if function == "process_exit" {
-                    // process_exit(code: Int32) -> Never (doesn't return, but we use Bool as a placeholder)
+                    // process_exit(code: Int32) -> Never (doesn't return)
                     if args.len() != 1 {
                         return Err(DiagnosticError::Type(
                             "process_exit requires exactly 1 argument: 'code'".to_string()
@@ -3007,12 +3008,12 @@ impl TypeChecker {
                         ));
                     }
 
-                    return Ok(HirType::Bool);
+                    return Ok(HirType::Never);
                 }
 
                 // Handle built-in panic function
                 if function == "panic" {
-                    // panic(message: String) -> Never (doesn't return, but we use Bool as a placeholder)
+                    // panic(message: String) -> Never (doesn't return)
                     if args.len() != 1 {
                         return Err(DiagnosticError::Type(
                             "panic requires exactly 1 argument: 'message'".to_string()
@@ -3030,7 +3031,7 @@ impl TypeChecker {
                         ));
                     }
 
-                    return Ok(HirType::Bool);
+                    return Ok(HirType::Never);
                 }
 
                 // Handle built-in process_args function
@@ -4683,10 +4684,22 @@ impl TypeChecker {
                     match &result_type {
                         None => result_type = Some(arm_type),
                         Some(expected) => {
-                            if arm_type != *expected {
+                            // Never is compatible with any type (can appear in any match arm)
+                            // If current arm is Never, accept it regardless of expected type
+                            // If expected type is Never, accept current arm (first arm wins type)
+                            let is_compatible = arm_type == *expected
+                                || arm_type == HirType::Never
+                                || *expected == HirType::Never;
+
+                            if !is_compatible {
                                 return Err(DiagnosticError::Type(
                                     format!("Match arm returns type {:?}, expected {:?}", arm_type, expected)
                                 ));
+                            }
+
+                            // Update result type if current was Never but we have a concrete type
+                            if *expected == HirType::Never && arm_type != HirType::Never {
+                                result_type = Some(arm_type);
                             }
                         }
                     }
@@ -5962,7 +5975,7 @@ impl TypeSubstitutable for HirType {
                 HirType::Channel(Box::new(inner_type.substitute_types(substitution)))
             }
             // Primitive types and newtypes don't need substitution
-            HirType::Bool | HirType::Int8 | HirType::Int16 | HirType::Int32 | HirType::Int64 | HirType::Float8 | HirType::Float16 | HirType::Float32 | HirType::Float64 | HirType::String | HirType::Unit | HirType::Newtype(_) => {
+            HirType::Bool | HirType::Int8 | HirType::Int16 | HirType::Int32 | HirType::Int64 | HirType::Float8 | HirType::Float16 | HirType::Float32 | HirType::Float64 | HirType::String | HirType::Unit | HirType::Never | HirType::Newtype(_) => {
                 self.clone()
             }
         }

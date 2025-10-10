@@ -1,0 +1,47 @@
+// Test Never type with Int32 only (no String)
+
+fn get_or_panic(opt: Option<Int32>) -> Int32 {
+  let result: Int32 = match opt {
+    Option::Some(val: Int32) -> val,
+    Option::None -> panic(message = "Expected an Int32 value")
+  };
+  return result;
+}
+
+fn divide(a: Int32, b: Int32) -> Int32 {
+  if (b == 0) {
+    panic(message = "Division by zero!");
+  }
+  return a / b;
+}
+
+fn main() -> Int32 {
+  print(value = "Test 1: Extracting Int32 from Option with panic");
+  let some_int: Option<Int32> = Option::Some(field0 = 42);
+  let val: Int32 = get_or_panic(opt = some_int);
+  print(value = "Extracted value: ${val}");
+
+  print(value = "\nTest 2: Division with panic guard");
+  let result: Int32 = divide(a = 10, b = 2);
+  print(value = "10 / 2 = ${result}");
+
+  print(value = "\nTest 3: Inline match with panic");
+  let opt: Option<Int32> = Option::Some(field0 = 100);
+  let value: Int32 = match opt {
+    Option::Some(n: Int32) -> n * 2,
+    Option::None -> panic(message = "no value")
+  };
+  print(value = "Doubled value: ${value}");
+
+  print(value = "\nTest 4: process_exit in match");
+  let opt2: Option<Int32> = Option::Some(field0 = 50);
+  let val2: Int32 = match opt2 {
+    Option::Some(n: Int32) -> n + 10,
+    Option::None -> process_exit(code = 1)
+  };
+  print(value = "Value with exit: ${val2}");
+
+  print(value = "\nAll tests passed! Never type works correctly with Int32.");
+
+  return 0;
+}
