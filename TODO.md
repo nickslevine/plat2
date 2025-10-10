@@ -5,6 +5,8 @@ json parser syntax issue.
  The JSON parser is 99% complete but has a syntax issue with mutable generic collections
   (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
 
+  all collections should be generic
+
 ## stdlib
 
 * pathlib

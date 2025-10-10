@@ -1,0 +1,12 @@
+// Test panic() primitive
+
+fn test_panic_with_message() {
+  print(value = "About to panic!");
+  panic(message = "This is a test panic");
+  print(value = "This should never print");
+}
+
+fn main() -> Int32 {
+  test_panic_with_message();
+  return 0;
+}

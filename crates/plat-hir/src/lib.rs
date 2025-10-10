@@ -3010,6 +3010,29 @@ impl TypeChecker {
                     return Ok(HirType::Bool);
                 }
 
+                // Handle built-in panic function
+                if function == "panic" {
+                    // panic(message: String) -> Never (doesn't return, but we use Bool as a placeholder)
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "panic requires exactly 1 argument: 'message'".to_string()
+                        ));
+                    }
+
+                    let message_arg = args.iter().find(|arg| arg.name == "message")
+                        .ok_or_else(|| DiagnosticError::Type("panic requires a 'message' parameter".to_string()))?;
+
+                    let message_type = self.check_expression(&message_arg.value, None)?;
+
+                    if message_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("panic 'message' parameter must be String, got {:?}", message_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
                 // Handle built-in process_args function
                 if function == "process_args" {
                     // process_args() -> String
@@ -4388,6 +4411,79 @@ impl TypeChecker {
                             ));
                         }
                         Ok(HirType::Unit)
+                    }
+                    // Option<T> methods
+                    (HirType::Enum(name, type_params), "unwrap") if name == "Option" => {
+                        if !args.is_empty() {
+                            return Err(DiagnosticError::Type(
+                                "unwrap() method takes no arguments".to_string()
+                            ));
+                        }
+                        if type_params.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "Option must have exactly one type parameter".to_string()
+                            ));
+                        }
+                        // unwrap() returns T from Option<T>
+                        Ok(type_params[0].clone())
+                    }
+                    (HirType::Enum(name, type_params), "expect") if name == "Option" => {
+                        if args.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "expect() method takes exactly one argument".to_string()
+                            ));
+                        }
+                        if type_params.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "Option must have exactly one type parameter".to_string()
+                            ));
+                        }
+                        // Check that argument is a String
+                        let arg_type = self.check_expression(&args[0].value, None)?;
+                        if arg_type != HirType::String {
+                            return Err(DiagnosticError::Type(
+                                format!("expect() expects a String message, got {:?}", arg_type)
+                            ));
+                        }
+                        // expect() returns T from Option<T>
+                        Ok(type_params[0].clone())
+                    }
+                    (HirType::Enum(name, type_params), "unwrap_or") if name == "Option" => {
+                        if args.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "unwrap_or() method takes exactly one argument".to_string()
+                            ));
+                        }
+                        if type_params.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "Option must have exactly one type parameter".to_string()
+                            ));
+                        }
+                        // Check that argument type matches T
+                        let arg_type = self.check_expression(&args[0].value, None)?;
+                        if arg_type != type_params[0] {
+                            return Err(DiagnosticError::Type(
+                                format!("unwrap_or() expects type {:?}, got {:?}", type_params[0], arg_type)
+                            ));
+                        }
+                        // unwrap_or() returns T from Option<T>
+                        Ok(type_params[0].clone())
+                    }
+                    (HirType::Enum(name, _), "is_some") if name == "Option" => {
+                        if !args.is_empty() {
+                            return Err(DiagnosticError::Type(
+                                "is_some() method takes no arguments".to_string()
+                            ));
+                        }
+                        Ok(HirType::Bool)
+                    }
+                    (HirType::Enum(name, _), "is_none") if name == "Option" => {
+                        if !args.is_empty() {
+                            return Err(DiagnosticError::Type(
+                                "is_none() method takes no arguments".to_string()
+                            ));
+                        }
+                        Ok(HirType::Bool)
                     }
                     _ => Err(DiagnosticError::Type(
                         format!("Type {:?} has no method '{}'", object_type, method)

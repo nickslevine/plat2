@@ -458,10 +458,70 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 **Unblocked Modules** (compiler bug fixed!):
 - **std::collections** - NOW READY FOR IMPLEMENTATION! (bug fixed 2025-10-09)
 
+**std::collections Status** (2025-10-10):
+- ✅ Non-generic implementations complete: IntQueue, StringQueue, IntStack, StringStack
+- ❌ Generic Queue<T>, Stack<T> blocked by language limitation (see below)
+- Workaround: Use type-specific versions (IntQueue, StringQueue, etc.)
+
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
+
+---
+
+## Language Limitations Discovered
+
+### Generic Collections with Option<T> (2025-10-10) ❌ BLOCKER
+
+**Issue**: Cannot implement generic `Queue<T>.dequeue() -> Option<T>` due to Never type handling
+
+**Root Cause**:
+1. Extracting `T` from `Option<T>` in match expressions requires handling both `Some(v)` and `None` cases
+2. The `None` case needs a fallback value of type `T`, but generic `T` cannot be constructed
+3. Using `panic(message: String)` in the None branch fails type checking:
+   - `panic()` returns `Bool` (placeholder for Never type)
+   - Match arm expects return type `T`
+   - Type checker error: "Match arm returns type Bool, expected T"
+
+**Example Failure**:
+```plat
+pub fn dequeue() -> Option<T> {
+  let second: Option<T> = self.items[1];
+
+  // This fails type checking:
+  let fallback: T = match second {
+    Option::Some(v: T) -> v,
+    Option::None -> panic(message = "unreachable")  // ❌ Type error!
+  };
+}
+```
+
+**Why It Fails**:
+- `panic()` has return type `Bool` (placeholder for Never)
+- Never type is not represented in `HirType` enum
+- Type checker doesn't recognize that Never is compatible with any type
+- Match arm type checking rejects Bool where T is expected
+
+**Solution Required**:
+1. Add `Never` variant to `HirType` enum in plat-hir
+2. Update `panic()` and `process_exit()` to return `HirType::Never`
+3. Update match arm type checking to accept Never in any position
+4. Update codegen to handle Never type (no actual code generation needed)
+
+**Workaround**:
+- Use non-generic type-specific implementations (IntQueue, StringQueue, IntStack, StringStack)
+- For these, use literal fallback values: `0` for Int32, `""` for String
+
+**Impact**:
+- ❌ Cannot implement generic `Queue<T>`, `Stack<T>`, or similar data structures
+- ❌ Cannot implement `Option<T>.unwrap()` method (same issue)
+- ✅ Can implement methods that don't extract T from Option: `is_some()`, `is_none()`
+- ✅ Non-generic collections work fine
+
+**Related**:
+- `Option<T>.unwrap()`, `.expect()` type checking added but cannot implement runtime (2025-10-10)
+- Same limitation affects `Result<T, E>.unwrap()` and `.expect()`
 
 ---
 

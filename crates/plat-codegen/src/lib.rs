@@ -3629,6 +3629,31 @@ impl CodeGenerator {
                     return Ok(builder.ins().iconst(I32, 0));
                 }
 
+                // Handle built-in panic function
+                if function == "panic" {
+                    // panic(message: String) -> Never
+                    let message_arg = args.iter().find(|arg| arg.name == "message")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("panic missing 'message' parameter".to_string()))?;
+
+                    let message_val = Self::generate_expression_helper(builder, &message_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_panic", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    builder.ins().call(func_ref, &[message_val]);
+                    // This function doesn't return, but we need to return something for the type checker
+                    // Bool is represented as i32
+                    return Ok(builder.ins().iconst(I32, 0));
+                }
+
                 // Handle built-in process_args function
                 if function == "process_args" {
                     // process_args() -> String

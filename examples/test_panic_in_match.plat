@@ -1,0 +1,21 @@
+// Test using panic() in match arms
+
+fn get_value_or_panic(opt: Option<Int32>) -> Int32 {
+  let value: Int32 = match opt {
+    Option::Some(v: Int32) -> v,
+    Option::None -> panic(message = "Expected Some, got None")
+  };
+  return value;
+}
+
+fn main() -> Int32 {
+  let some_val: Option<Int32> = Option::Some(field0 = 42);
+  let result: Int32 = get_value_or_panic(opt = some_val);
+  print(value = "Got value: ${result}");
+
+  // This would panic:
+  // let none_val: Option<Int32> = Option::None;
+  // let result2: Int32 = get_value_or_panic(opt = none_val);
+
+  return 0;
+}

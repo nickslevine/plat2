@@ -98,6 +98,31 @@ pub extern "C" fn plat_test_reset() {
     TEST_FAILED.store(false, Ordering::Relaxed);
 }
 
+/// Panic with a message and abort the program
+///
+/// # Arguments
+/// * `message_ptr` - Pointer to panic message string
+///
+/// # Safety
+/// This function is unsafe because it dereferences raw pointers.
+/// This function never returns.
+#[no_mangle]
+pub extern "C" fn plat_panic(message_ptr: *const c_char) -> ! {
+    let message = if message_ptr.is_null() {
+        "explicit panic".to_string()
+    } else {
+        unsafe {
+            CStr::from_ptr(message_ptr)
+                .to_str()
+                .unwrap_or("panic (invalid UTF-8 in message)")
+                .to_string()
+        }
+    };
+
+    eprintln!("thread 'main' panicked at '{}'", message);
+    std::process::exit(1);
+}
+
 /// Check if the current test has failed
 ///
 /// # Returns

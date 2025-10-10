@@ -264,11 +264,12 @@ plat2/
   - Thread-safe task handles with condition variables (no busy-wait)
 
 **📋 TODO (Stretch Goals):**
+- [ ] Add Never type to HIR and make it compatible with all types in match arms
 - [ ] Generic constraints (`T: Display`)
 - [ ] Complete `?` operator implementation with proper early returns
 - [ ] `if let` pattern matching
 - [ ] Main function Result/Option return types (codegen support)
-- [ ] unwrap(), unwrap_or(), expect() methods for Result/Option
+- [ ] unwrap(), unwrap_or(), expect() methods for Result/Option (type checking done, runtime blocked by Never type)
 
 ---
 
