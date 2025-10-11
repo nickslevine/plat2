@@ -529,13 +529,21 @@ fn get_or_panic(opt: Option<Int32>) -> Int32 {
 }
 ```
 
-**Root Cause 2 - Generic Class Methods (❌ NOT RESOLVED)**:
-After implementing the Never type fix, discovered a deeper limitation:
-- **The Plat compiler does not support type parameter substitution for generic class methods**
-- When calling methods on `Box<Int32>`, the compiler doesn't substitute `T` with `Int32`
-- Method return types remain `TypeParameter("T")` instead of being monomorphized to `Int32`
+**Root Cause 2 - Generic Type System (⚠️ PARTIALLY RESOLVED - 2025-10-11)**:
 
-**Testing Generic Class Methods (FAILS)**:
+**What Was Fixed (HIR Type Checker)**:
+- ✅ Implemented type parameter substitution for generic class methods in HIR
+- ✅ Implemented type parameter substitution for generic functions in HIR
+- ✅ Type checking now passes for generic instantiations like `Box<Int32>.get()`
+- ✅ Type checking now passes for generic function calls like `identity<Int32>(42)`
+
+**What Still Needs Work (Codegen Monomorphization)**:
+After fixing the HIR type checker, discovered that **codegen doesn't monomorphize** generic functions/methods:
+- **Problem**: Generic code uses type erasure (all types become I64 pointers)
+- **Impact**: Value types (Int32, Bool, Float64) don't work correctly with generics
+- **Example**: `Box<Int32>` stores Int32 as I64, but codegen can't convert it back
+
+**Testing Generic Class Methods (HIR passes, Codegen fails)**:
 ```plat
 class Box<T> {
   var value: T;
@@ -547,28 +555,40 @@ class Box<T> {
 
 fn main() -> Int32 {
   let b: Box<Int32> = Box.init(value = 42);
-  let val: Int32 = b.get();  // ❌ Error: expected Int32, found TypeParameter("T")
+  let val: Int32 = b.get();  // ✅ HIR passes, ❌ Codegen fails: type mismatch
   return 0;
 }
 ```
 
+**Root Cause Analysis**:
+1. **HIR**: Now correctly substitutes `T` with `Int32` during type checking ✅
+2. **Codegen**: Generates `Box__get` that returns I64 (type erasure)
+3. **Runtime**: Tries to assign I64 to Int32 variable → Cranelift error
+
 **Impact**:
 - ✅ Can now use `panic()` and `process_exit()` in match expressions with any return type
-- ❌ Generic `Queue<T>`, `Stack<T>` still BLOCKED by lack of generic class method support
-- ❌ `Option<T>.unwrap()` and `.expect()` methods still BLOCKED (require generic methods)
-- ❌ `Result<T, E>.unwrap()` and `.expect()` still BLOCKED (require generic methods)
-- ✅ Type-specific collections (IntQueue, StringQueue, IntStack, StringStack) work correctly
+- ⚠️ Generic `Queue<T>`, `Stack<T>` BLOCKED by lack of codegen monomorphization
+- ⚠️ `Option<T>.unwrap()` and `.expect()` methods BLOCKED (require monomorphization)
+- ⚠️ `Result<T, E>.unwrap()` and `.expect()` methods BLOCKED (require monomorphization)
+- ✅ Type-specific collections (IntQueue, StringQueue, IntStack, StringStack) would work
 
 **Workaround**:
 - Use type-specific collection classes (IntQueue, StringQueue, IntStack, StringStack)
-- Generic functions (not methods) work correctly with monomorphization
-- Generic class methods require compiler support that doesn't exist yet
+- Limit generics to pointer types (String, classes, enums) - these work with type erasure
+- Avoid using value types (Int32, Bool, Float64) with generics until monomorphization is implemented
 
-**Future Work**:
-Implementing generic class method monomorphization requires significant compiler changes:
-1. Type checker must substitute type parameters when checking method calls on generic instances
-2. Codegen must generate specialized method implementations for each type instantiation
-3. Method dispatch must handle monomorphized method names
+**Future Work - Full Monomorphization**:
+Implementing generic monomorphization requires significant codegen changes:
+1. **Type Inference**: Collect all generic instantiations during HIR phase
+2. **Codegen**: Generate specialized functions for each instantiation:
+   - `Box_Int32__get` for `Box<Int32>`
+   - `Box_String__get` for `Box<String>`
+   - `identity_Int32` for `identity<Int32>(42)`
+   - `identity_String` for `identity<String>("hello")`
+3. **Call Site**: Call the correct monomorphized function based on type arguments
+4. **Name Mangling**: Encode type arguments in function names to avoid collisions
+
+This is similar to how C++ templates and Rust generics work - generating specialized code for each instantiation.
 
 ---
 
@@ -743,6 +763,8 @@ Each module has a `bench` block for performance testing
 - ✅ Runtime: Math primitives (32 FFI functions: sqrt, pow, sin, cos, tan, ln, exp, floor, ceil, round, min, max, clamp, constants) (2025-10-09)
 - ✅ Codegen: Method dispatch for collection fields (is_list_type, is_set_type now handle MemberAccess expressions) (2025-10-09)
 - ✅ HIR: Never type implementation (panic and process_exit return Never, compatible with all types in match arms) (2025-10-10)
+- ✅ HIR: Type parameter substitution for generic class methods (2025-10-11)
+- ✅ HIR: Type parameter substitution for generic functions (2025-10-11)
 
 **Maintainer**: Plat Core Team
 

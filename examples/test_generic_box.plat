@@ -1,0 +1,23 @@
+class Box<T> {
+  var value: T;
+
+  pub fn get() -> T {
+    return self.value;
+  }
+
+  pub fn set(new_value: T) {
+    self.value = new_value;
+  }
+}
+
+fn main() -> Int32 {
+  let b: Box<Int32> = Box.init(value = 42);
+  let val: Int32 = b.get();
+  print(value = "Value: ${val}");
+
+  b.set(new_value = 100);
+  let val2: Int32 = b.get();
+  print(value = "New value: ${val2}");
+
+  return 0;
+}

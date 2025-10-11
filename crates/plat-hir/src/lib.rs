@@ -3393,6 +3393,27 @@ impl TypeChecker {
                     return Err(DiagnosticError::Type(format!("Unknown function '{}'", function)));
                 };
 
+                // Build type substitution map for generic functions
+                let substitution: TypeSubstitution = if !signature.type_params.is_empty() {
+                    // Infer type arguments from actual arguments
+                    let mut sub_map = HashMap::new();
+
+                    for arg in args {
+                        if let Some((_, param_type)) = signature.params.iter().find(|(param_name, _)| param_name == &arg.name) {
+                            let arg_type = self.check_expression(&arg.value, None)?;
+
+                            // If parameter type is a TypeParameter, infer its concrete type
+                            if let HirType::TypeParameter(param_name) = param_type {
+                                sub_map.insert(param_name.clone(), arg_type);
+                            }
+                        }
+                    }
+
+                    sub_map
+                } else {
+                    HashMap::new()
+                };
+
                 // Count required parameters (those without defaults)
                 let required_params = signature.default_values.iter().take_while(|d| d.is_none()).count();
 
@@ -3408,7 +3429,7 @@ impl TypeChecker {
                     ));
                 }
 
-                // Validate named arguments match parameter names and types
+                // Validate named arguments match parameter names and types (with type substitution for generics)
                 for arg in args {
                     let param = signature.params.iter()
                         .find(|(param_name, _)| param_name == &arg.name)
@@ -3417,14 +3438,16 @@ impl TypeChecker {
                         ))?;
 
                     let arg_type = self.check_expression(&arg.value, None)?;
-                    if arg_type != param.1 {
+                    let expected_type = param.1.substitute_types(&substitution);
+                    if arg_type != expected_type {
                         return Err(DiagnosticError::Type(
-                            format!("Function '{}' parameter '{}' expects type {:?}, got {:?}", function, arg.name, param.1, arg_type)
+                            format!("Function '{}' parameter '{}' expects type {:?}, got {:?}", function, arg.name, expected_type, arg_type)
                         ));
                     }
                 }
 
-                Ok(signature.return_type)
+                // Return type with type substitution for generics
+                Ok(signature.return_type.substitute_types(&substitution))
             }
             Expression::Assignment { target, value, .. } => {
                 let value_type = self.check_expression(value, None)?;
@@ -4319,7 +4342,7 @@ impl TypeChecker {
                         }
                     }
                     // Class methods
-                    (HirType::Class(class_name, _), method_name) => {
+                    (HirType::Class(class_name, type_args), method_name) => {
                         // Check if method exists in class
                         let class_info = self.classes.get(class_name)
                             .ok_or_else(|| DiagnosticError::Type(
@@ -4334,6 +4357,16 @@ impl TypeChecker {
                                            method_name, class_name)
                                 ));
                             }
+
+                            // Build type substitution map for generic classes
+                            let substitution: TypeSubstitution = if !class_info.type_params.is_empty() && !type_args.is_empty() {
+                                class_info.type_params.iter()
+                                    .zip(type_args.iter())
+                                    .map(|(param, concrete)| (param.clone(), concrete.clone()))
+                                    .collect()
+                            } else {
+                                HashMap::new()
+                            };
 
                             // Count required parameters (those without defaults) - exclude implicit self parameter
                             let required_params = method_signature.default_values.iter().take_while(|d| d.is_none()).count();
@@ -4352,18 +4385,20 @@ impl TypeChecker {
                                 ));
                             }
 
-                            // Check argument types
+                            // Check argument types (with type substitution for generics)
                             for (i, (arg, (param_name, expected_type))) in args.iter().zip(method_signature.params.iter()).enumerate() {
                                 let arg_type = self.check_expression(&arg.value, None)?;
-                                if arg_type != *expected_type {
+                                let expected_type_substituted = expected_type.substitute_types(&substitution);
+                                if arg_type != expected_type_substituted {
                                     return Err(DiagnosticError::Type(
                                         format!("Argument {} of method '{}::{}' has type {:?}, expected {:?}",
-                                               i + 1, class_name, method_name, arg_type, expected_type)
+                                               i + 1, class_name, method_name, arg_type, expected_type_substituted)
                                     ));
                                 }
                             }
 
-                            Ok(method_signature.return_type.clone())
+                            // Return type with type substitution for generics
+                            Ok(method_signature.return_type.substitute_types(&substitution))
                         } else {
                             Err(DiagnosticError::Type(
                                 format!("Class '{}' has no method '{}'", class_name, method_name)
