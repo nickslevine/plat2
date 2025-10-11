@@ -455,55 +455,39 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - Option handling with pattern matching
 - var mutability for accumulator patterns
 
-#### std::collections - Type-Specific Data Structures ✅ COMPLETE (2025-10-11)
+#### std::collections - Additional Data Structures ❌ NOT IMPLEMENTED (2025-10-11)
 
 **Module**: `stdlib/std/collections.plat`
 
-**What Was Implemented**:
-1. ✅ `IntQueue` class - FIFO queue for Int32
-   - `enqueue(item)` - Add item to back
-   - `dequeue() -> Option<Int32>` - Remove and return front item
-   - `peek() -> Option<Int32>` - View front without removing
-   - `size() -> Int32`, `is_empty() -> Bool`, `clear()`
-2. ✅ `IntStack` class - LIFO stack for Int32
-   - `push(item)` - Add item to top
-   - `pop() -> Option<Int32>` - Remove and return top item
-   - `peek() -> Option<Int32>` - View top without removing
-   - `size() -> Int32`, `is_empty() -> Bool`, `clear()`
-3. ✅ `StringQueue` class - FIFO queue for String
-   - Same API as IntQueue
-4. ✅ `StringStack` class - LIFO stack for String
-   - Same API as IntStack
-5. ✅ Factory functions: `int_queue_new()`, `int_stack_new()`, `string_queue_new()`, `string_stack_new()`
-6. ✅ Comprehensive test suite with 18 test functions
+**Status**: Module placeholder exists but contains no implementations
 
-**Key Features**:
-- FIFO (Queue) and LIFO (Stack) semantics
-- Option-based safe API (no panics on empty collections)
-- Type-specific implementations (IntQueue, StringQueue, etc.)
-- Pure Plat implementation using List[T] under the hood
+**What Was Attempted**:
+1. ❌ Type-specific implementations (IntQueue, StringQueue, IntStack, StringStack)
+   - Implemented but had persistent test failures
+   - Removed due to bugs with mutable collection field semantics
+2. ❌ Generic implementations (Queue<T>, Stack<T>)
+   - Cannot be implemented due to language limitation
 
-**Testing**:
-- ✅ `test_int_queue_creation`, `test_int_queue_enqueue`, `test_int_queue_dequeue`, `test_int_queue_fifo_order`
-- ✅ `test_int_stack_creation`, `test_int_stack_push`, `test_int_stack_pop`, `test_int_stack_lifo_order`
-- ✅ `test_string_queue_basic`, `test_string_stack_basic`
-
-**Language Limitation Discovered**:
+**Language Limitation**:
 - ❌ Generic `Queue<T>` and `Stack<T>` cannot be implemented
 - **Root Cause**: Plat compiler doesn't support type parameter substitution for generic class methods
 - **Impact**: Methods on generic classes retain `TypeParameter("T")` instead of being monomorphized
-- **Workaround**: Type-specific implementations (IntQueue, StringQueue, etc.) work correctly
-- **Future**: Requires significant compiler changes for generic class method support
+- **Example**: Calling `Box<Int32>.get()` that returns `T` causes type error (expects Int32, found TypeParameter("T"))
 
-**Unblocked Modules** (compiler bug fixed!):
-- **std::collections** - Type-specific implementations complete! Generic versions blocked by language limitation
+**Type-Specific Implementation Issues**:
+- Type-specific classes (IntQueue, StringQueue, etc.) had persistent bugs
+- Issue: Methods modifying collection fields don't always persist changes correctly
+- Root cause: Mutable collection field semantics not fully resolved in compiler
+
+**Future Work**:
+- Requires significant compiler changes for generic class method monomorphization
+- After generic methods work, implement Queue<T>, Stack<T>, and other structures
 
 **std::collections Status** (2025-10-11):
-- ✅ Non-generic implementations: IntQueue, StringQueue, IntStack, StringStack
-- ⚠️ Known issues: IntStack tests failing (pre-existing bug with mutable collection fields)
-- ❌ Generic Queue<T>, Stack<T> blocked by lack of generic class method support (see Language Limitations)
-- Workaround: Use type-specific versions when compiler bug is resolved
-- **Status: BLOCKED** - Requires further compiler fixes for mutable collection field semantics
+- ❌ Module exists but is empty (placeholder only)
+- ❌ Generic implementations blocked by lack of generic class method support
+- ❌ Type-specific implementations removed due to persistent bugs
+- **Status: NOT IMPLEMENTED** - Blocked by fundamental language limitations
 
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
@@ -736,7 +720,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
-  - ⚠️ **std::collections**: BLOCKED - Type-specific implementations exist but have test failures (mutable field semantics issue)
+  - ❌ **std::collections**: NOT IMPLEMENTED - Blocked by generic class method limitation
   - ⏳ **std::http**: NEXT - HTTP client/server functionality
 
 ### Compiler Fixes Completed
