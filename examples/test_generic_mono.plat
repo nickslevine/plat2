@@ -1,0 +1,16 @@
+// Test monomorphization infrastructure
+// This tests that generic instantiations are tracked
+
+fn identity<T>(value: T) -> T {
+  return value;
+}
+
+fn main() -> Int32 {
+  let x: Int32 = identity(value = 42);
+  let s: String = identity(value = "hello");
+
+  print(value = "x = ${x}");
+  print(value = "s = ${s}");
+
+  return 0;
+}

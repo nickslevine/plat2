@@ -817,7 +817,7 @@ impl TypeChecker {
         self.enums.insert("Result".to_string(), result_info);
     }
 
-    pub fn check_program(mut self, program: &mut Program) -> Result<(), DiagnosticError> {
+    pub fn check_program(mut self, program: &mut Program) -> Result<Self, DiagnosticError> {
         // Process module declaration (if present)
         if let Some(module_decl) = &program.module_decl {
             // Validate module path components follow snake_case
@@ -987,7 +987,7 @@ impl TypeChecker {
             }
         }
 
-        Ok(())
+        Ok(self)
     }
 
     fn collect_type_alias(&mut self, type_alias: &TypeAlias) -> Result<(), DiagnosticError> {
@@ -6258,6 +6258,9 @@ impl Monomorphizer {
 
     /// Get or create a specialized version of a generic function
     pub fn specialize_function(&mut self, func_sig: &FunctionSignature, func_name: &str, type_args: &[HirType]) -> Result<String, DiagnosticError> {
+        eprintln!("DEBUG specialize_function: func_name={}, type_params={}, type_args={}",
+                  func_name, func_sig.type_params.len(), type_args.len());
+
         // If not generic, return original name
         if func_sig.type_params.is_empty() {
             return Ok(func_name.to_string());
@@ -6266,6 +6269,7 @@ impl Monomorphizer {
         // Check if we already specialized this combination
         let key = (func_name.to_string(), type_args.to_vec());
         if let Some(specialized_name) = self.instantiations.get(&key) {
+            eprintln!("DEBUG specialize_function: Returning cached specialization: {}", specialized_name);
             return Ok(specialized_name.clone());
         }
 
@@ -6304,7 +6308,10 @@ impl Monomorphizer {
 
         // Store the specialized function
         self.specialized_functions.insert(specialized_name.clone(), specialized_func);
-        self.instantiations.insert(key, specialized_name.clone());
+        self.instantiations.insert(key.clone(), specialized_name.clone());
+
+        eprintln!("DEBUG specialize_function: Created new specialization: {} with type args: {:?}",
+                  specialized_name, type_args);
 
         Ok(specialized_name)
     }
@@ -6326,14 +6333,18 @@ impl Monomorphizer {
 
     /// Get generic instantiations grouped by base name
     pub fn get_instantiations_by_name(&self) -> HashMap<String, Vec<Vec<HirType>>> {
+        eprintln!("DEBUG get_instantiations_by_name: instantiations.len()={}", self.instantiations.len());
+
         let mut result: HashMap<String, Vec<Vec<HirType>>> = HashMap::new();
 
         for ((base_name, type_args), _specialized_name) in &self.instantiations {
+            eprintln!("DEBUG get_instantiations_by_name: base_name={}, type_args={:?}", base_name, type_args);
             result.entry(base_name.clone())
                 .or_insert_with(Vec::new)
                 .push(type_args.clone());
         }
 
+        eprintln!("DEBUG get_instantiations_by_name: result.len()={}", result.len());
         result
     }
 }

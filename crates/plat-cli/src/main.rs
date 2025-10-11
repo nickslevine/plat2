@@ -165,14 +165,18 @@ fn build_single_file(file: PathBuf) -> Result<()> {
     println!("  {} Type checking...", "→".cyan());
     let type_checker = plat_hir::TypeChecker::new()
         .with_filename(filename.as_ref());
-    type_checker.check_program(&mut program)
+    let type_checker = type_checker.check_program(&mut program)
         .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
 
     println!("  {} Generating code...", "→".cyan());
 
+    // Extract monomorphization data
+    let generic_instantiations = type_checker.get_generic_instantiations();
+
     // Generate native code using Cranelift
     let codegen = plat_codegen::CodeGenerator::new()
-        .with_context(|| "Failed to initialize code generator")?;
+        .with_context(|| "Failed to initialize code generator")?
+        .with_generic_instantiations(generic_instantiations);
     match codegen.generate_code(&program) {
         Ok(object_bytes) => {
             println!("  {} Linking...", "→".cyan());
@@ -343,10 +347,14 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
 
         let type_checker = plat_hir::TypeChecker::with_symbols(module_symbols);
 
-        if let Err(e) = type_checker.check_program(program) {
-            println!("Type checking error in {}: {:?}", file_path.display(), e);
-            anyhow::bail!("Type checking failed in {}: {:?}", file_path.display(), e);
-        }
+        let _type_checker = match type_checker.check_program(program) {
+            Ok(tc) => tc,
+            Err(e) => {
+                println!("Type checking error in {}: {:?}", file_path.display(), e);
+                anyhow::bail!("Type checking failed in {}: {:?}", file_path.display(), e);
+            }
+        };
+        // TODO: Extract and store monomorphization data per module if needed
     }
 
     // Phase 4: Generate object files for all modules (with caching for stdlib)
@@ -986,14 +994,19 @@ fn generate_test_main_with_hooks(test_blocks: &[TestBlockInfo]) -> String {
 fn compile_test_program(program: &mut plat_ast::Program, output_path: &Path) -> Result<()> {
     // Type check with test mode enabled
     let type_checker = plat_hir::TypeChecker::new().with_test_mode();
-    if let Err(e) = type_checker.check_program(program) {
-        anyhow::bail!("Type checking failed: {:?}", e);
-    }
+    let type_checker = match type_checker.check_program(program) {
+        Ok(tc) => tc,
+        Err(e) => anyhow::bail!("Type checking failed: {:?}", e),
+    };
+
+    // Extract monomorphization data
+    let generic_instantiations = type_checker.get_generic_instantiations();
 
     // Generate code with test mode enabled
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
-        .with_test_mode();
+        .with_test_mode()
+        .with_generic_instantiations(generic_instantiations);
 
     let object_bytes = codegen
         .generate_code(program)
@@ -1379,14 +1392,19 @@ fn generate_bench_main(bench_functions: &[(String, String)]) -> String {
 fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) -> Result<()> {
     // Type check with bench mode enabled
     let type_checker = plat_hir::TypeChecker::new().with_bench_mode();
-    if let Err(e) = type_checker.check_program(program) {
-        anyhow::bail!("Type checking failed: {:?}", e);
-    }
+    let type_checker = match type_checker.check_program(program) {
+        Ok(tc) => tc,
+        Err(e) => anyhow::bail!("Type checking failed: {:?}", e),
+    };
+
+    // Extract monomorphization data
+    let generic_instantiations = type_checker.get_generic_instantiations();
 
     // Generate code with bench mode enabled
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
-        .with_bench_mode();
+        .with_bench_mode()
+        .with_generic_instantiations(generic_instantiations);
 
     let object_bytes = codegen
         .generate_code(program)

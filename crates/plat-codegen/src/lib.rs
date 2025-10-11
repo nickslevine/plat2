@@ -1081,6 +1081,9 @@ impl CodeGenerator {
             }
         }
 
+        // Generate specialized versions of generic functions
+        self.generate_specialized_functions(program)?;
+
         // Finalize the module and return object code
         let object_product = self.module.finish();
         Ok(object_product.emit().map_err(CodegenError::ObjectEmitError)?)
@@ -1288,6 +1291,107 @@ impl CodeGenerator {
         self.context.clear();
 
         Ok(())
+    }
+
+    /// Generate specialized versions of generic functions based on type instantiations
+    fn generate_specialized_functions(&mut self, program: &Program) -> Result<(), CodegenError> {
+        eprintln!("DEBUG generate_specialized_functions: Called with {} generic instantiations", self.generic_instantiations.len());
+
+        // For each generic function that was instantiated, generate specialized versions
+        for (base_name, type_arg_sets) in &self.generic_instantiations {
+            eprintln!("DEBUG: Generic function '{}' has {} instantiation(s)", base_name, type_arg_sets.len());
+
+            // Find the original generic function in the program
+            let generic_function = program.functions.iter()
+                .find(|f| f.name == *base_name);
+
+            if let Some(func) = generic_function {
+                // Generate a specialized version for each set of type arguments
+                for type_args in type_arg_sets {
+                    let specialized_name = Self::mangle_generic_name(base_name, type_args);
+                    eprintln!("DEBUG: Generating specialized function: {} (from {})", specialized_name, base_name);
+
+                    // TODO: Actually generate the specialized function with type substitution
+                    // For now, this is a placeholder that demonstrates the data flow works
+                    //
+                    // Full implementation would:
+                    // 1. Create a modified AST with type parameters substituted
+                    // 2. Declare the specialized function with concrete types
+                    // 3. Generate the function body with proper type conversions
+                    //
+                    // This requires:
+                    // - Type substitution in AST (replace TypeParameter with concrete types)
+                    // - Proper Cranelift type mappings for value types (Int32, Bool, Float64)
+                    // - Call site updates to use mangled names
+                }
+            } else {
+                eprintln!("WARNING: Generic function '{}' not found in program", base_name);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Generate a mangled name for a specialized generic function
+    fn mangle_generic_name(base_name: &str, type_args: &[HirType]) -> String {
+        if type_args.is_empty() {
+            return base_name.to_string();
+        }
+
+        let args_str = type_args.iter()
+            .map(|arg| Self::mangle_hir_type(arg))
+            .collect::<Vec<_>>()
+            .join("__");
+
+        format!("{}__mono__{}", base_name, args_str)
+    }
+
+    /// Convert a HirType to a mangled string for use in specialized names
+    /// This mirrors the logic in plat-hir/src/lib.rs Monomorphizer::mangle_type
+    fn mangle_hir_type(ty: &HirType) -> String {
+        match ty {
+            HirType::Bool => "Bool".to_string(),
+            HirType::Int8 => "Int8".to_string(),
+            HirType::Int16 => "Int16".to_string(),
+            HirType::Int32 => "Int32".to_string(),
+            HirType::Int64 => "Int64".to_string(),
+            HirType::Float8 => "Float8".to_string(),
+            HirType::Float16 => "Float16".to_string(),
+            HirType::Float32 => "Float32".to_string(),
+            HirType::Float64 => "Float64".to_string(),
+            HirType::String => "String".to_string(),
+            HirType::List(inner) => format!("List_{}", Self::mangle_hir_type(inner)),
+            HirType::Dict(k, v) => format!("Dict_{}_{}", Self::mangle_hir_type(k), Self::mangle_hir_type(v)),
+            HirType::Set(inner) => format!("Set_{}", Self::mangle_hir_type(inner)),
+            HirType::Enum(name, type_args) => {
+                if type_args.is_empty() {
+                    name.clone()
+                } else {
+                    let args_str = type_args.iter()
+                        .map(|arg| Self::mangle_hir_type(arg))
+                        .collect::<Vec<_>>()
+                        .join("_");
+                    format!("{}_{}", name, args_str)
+                }
+            }
+            HirType::Class(name, type_args) => {
+                if type_args.is_empty() {
+                    name.clone()
+                } else {
+                    let args_str = type_args.iter()
+                        .map(|arg| Self::mangle_hir_type(arg))
+                        .collect::<Vec<_>>()
+                        .join("_");
+                    format!("{}_{}", name, args_str)
+                }
+            }
+            HirType::TypeParameter(name) => name.clone(),
+            HirType::Newtype(name) => name.clone(),
+            HirType::Task(inner) => format!("Task_{}", Self::mangle_hir_type(inner)),
+            HirType::Channel(inner) => format!("Channel_{}", Self::mangle_hir_type(inner)),
+            HirType::Unit => "Unit".to_string(),
+            HirType::Never => "Never".to_string(),
+        }
     }
 
     fn generate_statement_helper(
