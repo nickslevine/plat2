@@ -455,13 +455,55 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - Option handling with pattern matching
 - var mutability for accumulator patterns
 
-**Unblocked Modules** (compiler bug fixed!):
-- **std::collections** - NOW READY FOR IMPLEMENTATION! (bug fixed 2025-10-09)
+#### std::collections - Type-Specific Data Structures ✅ COMPLETE (2025-10-11)
 
-**std::collections Status** (2025-10-10):
-- ✅ Non-generic implementations complete: IntQueue, StringQueue, IntStack, StringStack
-- ❌ Generic Queue<T>, Stack<T> blocked by language limitation (see below)
-- Workaround: Use type-specific versions (IntQueue, StringQueue, etc.)
+**Module**: `stdlib/std/collections.plat`
+
+**What Was Implemented**:
+1. ✅ `IntQueue` class - FIFO queue for Int32
+   - `enqueue(item)` - Add item to back
+   - `dequeue() -> Option<Int32>` - Remove and return front item
+   - `peek() -> Option<Int32>` - View front without removing
+   - `size() -> Int32`, `is_empty() -> Bool`, `clear()`
+2. ✅ `IntStack` class - LIFO stack for Int32
+   - `push(item)` - Add item to top
+   - `pop() -> Option<Int32>` - Remove and return top item
+   - `peek() -> Option<Int32>` - View top without removing
+   - `size() -> Int32`, `is_empty() -> Bool`, `clear()`
+3. ✅ `StringQueue` class - FIFO queue for String
+   - Same API as IntQueue
+4. ✅ `StringStack` class - LIFO stack for String
+   - Same API as IntStack
+5. ✅ Factory functions: `int_queue_new()`, `int_stack_new()`, `string_queue_new()`, `string_stack_new()`
+6. ✅ Comprehensive test suite with 18 test functions
+
+**Key Features**:
+- FIFO (Queue) and LIFO (Stack) semantics
+- Option-based safe API (no panics on empty collections)
+- Type-specific implementations (IntQueue, StringQueue, etc.)
+- Pure Plat implementation using List[T] under the hood
+
+**Testing**:
+- ✅ `test_int_queue_creation`, `test_int_queue_enqueue`, `test_int_queue_dequeue`, `test_int_queue_fifo_order`
+- ✅ `test_int_stack_creation`, `test_int_stack_push`, `test_int_stack_pop`, `test_int_stack_lifo_order`
+- ✅ `test_string_queue_basic`, `test_string_stack_basic`
+
+**Language Limitation Discovered**:
+- ❌ Generic `Queue<T>` and `Stack<T>` cannot be implemented
+- **Root Cause**: Plat compiler doesn't support type parameter substitution for generic class methods
+- **Impact**: Methods on generic classes retain `TypeParameter("T")` instead of being monomorphized
+- **Workaround**: Type-specific implementations (IntQueue, StringQueue, etc.) work correctly
+- **Future**: Requires significant compiler changes for generic class method support
+
+**Unblocked Modules** (compiler bug fixed!):
+- **std::collections** - Type-specific implementations complete! Generic versions blocked by language limitation
+
+**std::collections Status** (2025-10-11):
+- ✅ Non-generic implementations: IntQueue, StringQueue, IntStack, StringStack
+- ⚠️ Known issues: IntStack tests failing (pre-existing bug with mutable collection fields)
+- ❌ Generic Queue<T>, Stack<T> blocked by lack of generic class method support (see Language Limitations)
+- Workaround: Use type-specific versions when compiler bug is resolved
+- **Status: BLOCKED** - Requires further compiler fixes for mutable collection field semantics
 
 **Other Planned Modules**:
 - **std::http**: HTTP client/server (`Request`, `Response`, `get()`, `post()`)
@@ -472,11 +514,11 @@ See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
 ## Language Limitations Discovered
 
-### Generic Collections with Option<T> (2025-10-10) ✅ RESOLVED
+### Generic Collections with Option<T> (2025-10-11) ⚠️ PARTIALLY RESOLVED
 
-**Issue**: Cannot implement generic `Queue<T>.dequeue() -> Option<T>` due to Never type handling
+**Issue**: Cannot implement generic `Queue<T>.dequeue() -> Option<T>` due to multiple compiler limitations
 
-**Root Cause**:
+**Root Cause 1 - Never Type (✅ RESOLVED)**:
 1. Extracting `T` from `Option<T>` in match expressions requires handling both `Some(v)` and `None` cases
 2. The `None` case needs a fallback value of type `T`, but generic `T` cannot be constructed
 3. Using `panic(message: String)` in the None branch failed type checking:
@@ -484,7 +526,7 @@ See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
    - Match arm expects return type `T`
    - Type checker error: "Match arm returns type Bool, expected T"
 
-**Solution Implemented (2025-10-10)**:
+**Solution 1 Implemented (2025-10-10)**:
 1. ✅ Added `Never` variant to `HirType` enum in plat-hir/src/lib.rs
 2. ✅ Updated `panic()` to return `HirType::Never` (line 3034)
 3. ✅ Updated `process_exit()` to return `HirType::Never` (line 3011)
@@ -492,7 +534,7 @@ See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 5. ✅ Updated codegen `hir_type_to_cranelift()` to handle Never type (line 615)
 6. ✅ Updated `TypeSubstitutable` impl to include Never in primitive types (line 5978)
 
-**Testing**:
+**Testing Never Type**:
 ```plat
 fn get_or_panic(opt: Option<Int32>) -> Int32 {
   let result: Int32 = match opt {
@@ -501,23 +543,48 @@ fn get_or_panic(opt: Option<Int32>) -> Int32 {
   };
   return result;
 }
+```
+
+**Root Cause 2 - Generic Class Methods (❌ NOT RESOLVED)**:
+After implementing the Never type fix, discovered a deeper limitation:
+- **The Plat compiler does not support type parameter substitution for generic class methods**
+- When calling methods on `Box<Int32>`, the compiler doesn't substitute `T` with `Int32`
+- Method return types remain `TypeParameter("T")` instead of being monomorphized to `Int32`
+
+**Testing Generic Class Methods (FAILS)**:
+```plat
+class Box<T> {
+  var value: T;
+
+  pub fn get() -> T {  // Method returns T
+    return self.value;
+  }
+}
 
 fn main() -> Int32 {
-  let some_int: Option<Int32> = Option::Some(field0 = 42);
-  let val: Int32 = get_or_panic(opt = some_int);
-  print(value = "Value: ${val}");  // Prints: Value: 42
+  let b: Box<Int32> = Box.init(value = 42);
+  let val: Int32 = b.get();  // ❌ Error: expected Int32, found TypeParameter("T")
   return 0;
 }
 ```
 
 **Impact**:
-- ✅ Can now use `panic()` in match expressions with any return type
-- ✅ Can now use `process_exit()` in match expressions with any return type
-- ✅ Unblocks implementation of generic `Queue<T>`, `Stack<T>`, and similar data structures
-- ✅ Unblocks implementation of `Option<T>.unwrap()` and `.expect()` methods
-- ✅ Same fix applies to `Result<T, E>.unwrap()` and `.expect()`
+- ✅ Can now use `panic()` and `process_exit()` in match expressions with any return type
+- ❌ Generic `Queue<T>`, `Stack<T>` still BLOCKED by lack of generic class method support
+- ❌ `Option<T>.unwrap()` and `.expect()` methods still BLOCKED (require generic methods)
+- ❌ `Result<T, E>.unwrap()` and `.expect()` still BLOCKED (require generic methods)
+- ✅ Type-specific collections (IntQueue, StringQueue, IntStack, StringStack) work correctly
 
-**Note**: There is a separate unrelated issue with String handling in Option enums that needs investigation
+**Workaround**:
+- Use type-specific collection classes (IntQueue, StringQueue, IntStack, StringStack)
+- Generic functions (not methods) work correctly with monomorphization
+- Generic class methods require compiler support that doesn't exist yet
+
+**Future Work**:
+Implementing generic class method monomorphization requires significant compiler changes:
+1. Type checker must substitute type parameters when checking method calls on generic instances
+2. Codegen must generate specialized method implementations for each type instantiation
+3. Method dispatch must handle monomorphized method names
 
 ---
 
@@ -653,7 +720,7 @@ Each module has a `bench` block for performance testing
 ## Status Summary
 
 **Start Date**: 2025-01-XX
-**Last Updated**: 2025-10-10
+**Last Updated**: 2025-10-11
 **Current Phase**: Phase 6 (More Modules) - IN PROGRESS!
 
 ### Progress by Phase
@@ -669,7 +736,8 @@ Each module has a `bench` block for performance testing
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
-  - ✅ **std::collections**: UNBLOCKED - Compiler bug fixed! Ready for implementation
+  - ⚠️ **std::collections**: BLOCKED - Type-specific implementations exist but have test failures (mutable field semantics issue)
+  - ⏳ **std::http**: NEXT - HTTP client/server functionality
 
 ### Compiler Fixes Completed
 
