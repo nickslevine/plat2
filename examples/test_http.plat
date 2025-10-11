@@ -1,0 +1,30 @@
+use std::http;
+
+fn main() -> Int32 {
+  // Test HTTP helper functions
+  print(value = "Testing HTTP module...");
+
+  // Test HTTP GET request
+  let result: Result<String, String> = http::http_get(
+    host = "example.com",
+    port = 80,
+    path = "/"
+  );
+
+  let is_ok: Bool = match result {
+    Result::Ok(data: String) -> true,
+    Result::Err(msg: String) -> false
+  };
+
+  if (is_ok) {
+    print(value = "HTTP GET succeeded");
+  } else {
+    let error_msg: String = match result {
+      Result::Ok(data: String) -> "",
+      Result::Err(msg: String) -> msg
+    };
+    print(value = "HTTP GET failed: ${error_msg}");
+  }
+
+  return 0;
+}
