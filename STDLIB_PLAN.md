@@ -577,18 +577,53 @@ fn main() -> Int32 {
 - Limit generics to pointer types (String, classes, enums) - these work with type erasure
 - Avoid using value types (Int32, Bool, Float64) with generics until monomorphization is implemented
 
-**Future Work - Full Monomorphization**:
-Implementing generic monomorphization requires significant codegen changes:
-1. **Type Inference**: Collect all generic instantiations during HIR phase
-2. **Codegen**: Generate specialized functions for each instantiation:
-   - `Box_Int32__get` for `Box<Int32>`
-   - `Box_String__get` for `Box<String>`
-   - `identity_Int32` for `identity<Int32>(42)`
-   - `identity_String` for `identity<String>("hello")`
-3. **Call Site**: Call the correct monomorphized function based on type arguments
-4. **Name Mangling**: Encode type arguments in function names to avoid collisions
+**Partial Implementation Progress (2025-10-11)**:
+Significant progress has been made on monomorphization infrastructure:
 
+**✅ Completed**:
+1. **Predictable Name Mangling** (plat-hir/src/lib.rs:6069-6128):
+   - Added `mangle_type()` function to convert `HirType` to mangled string
+   - Added `generate_specialized_name()` to create predictable names like `Box__mono__Int32`
+   - Updated `specialize_class`, `specialize_enum`, `specialize_function` to use predictable names
+   - Example: `Box<Int32>` → `Box__mono__Int32`, `identity<Int32>` → `identity__mono__Int32`
+
+2. **Instantiation Tracking** (plat-hir/src/lib.rs:3412-3421, 4374-4375):
+   - Generic function calls now track instantiations via `monomorphizer.specialize_function()`
+   - Generic class method calls now track instantiations via `monomorphizer.specialize_class()`
+   - Monomorphizer stores all instantiations in `instantiations` HashMap
+
+3. **Codegen Infrastructure** (plat-codegen/src/lib.rs:86, 688, 710-714):
+   - Added `generic_instantiations` field to `CodeGenerator` struct
+   - Added `with_generic_instantiations()` method for passing data from HIR
+   - Added helper methods to Monomorphizer to export instantiation data
+
+**🚧 Remaining Work**:
+The following steps are needed to complete monomorphization:
+
+1. **Pass HIR Data to Codegen**: Update CLI to extract instantiation data after type checking and pass to codegen
+   - Challenge: `check_program` consumes the TypeChecker, need to extract data before drop
+   - Solution: Either return TypeChecker from `check_program` or use a different mechanism
+
+2. **Generate Specialized Functions**: For each generic function/method, generate N specialized versions in codegen
+   - For each instantiation in `generic_instantiations`, generate a specialized function
+   - Use type substitution map to convert `TypeParameter` to concrete Cranelift types
+   - Example: Generate both `identity__mono__Int32` and `identity__mono__String` from generic `identity<T>`
+
+3. **Update Call Sites**: Modify function call codegen to use mangled names
+   - At generic function call sites, compute the mangled name based on type arguments
+   - Call the specialized version instead of the generic one
+   - Example: `identity<Int32>(42)` → call `identity__mono__Int32` instead of `identity`
+
+4. **Handle Generic Class Methods**: Similar to functions but also account for class type parameters
+   - Example: `Box<Int32>.get()` → call `Box__mono__Int32__get`
+
+**Future Work - Full Monomorphization**:
 This is similar to how C++ templates and Rust generics work - generating specialized code for each instantiation.
+
+The infrastructure is largely in place, but completing the implementation requires:
+- Careful integration of HIR data into CLI → codegen flow
+- Codegen changes to generate multiple function versions
+- Call site transformation to use specialized names
 
 ---
 
@@ -765,6 +800,8 @@ Each module has a `bench` block for performance testing
 - ✅ HIR: Never type implementation (panic and process_exit return Never, compatible with all types in match arms) (2025-10-10)
 - ✅ HIR: Type parameter substitution for generic class methods (2025-10-11)
 - ✅ HIR: Type parameter substitution for generic functions (2025-10-11)
+- 🚧 HIR: Monomorphization infrastructure - predictable name mangling and instantiation tracking (2025-10-11, partial)
+- 🚧 Codegen: Monomorphization infrastructure - generic_instantiations field and helper methods (2025-10-11, partial)
 
 **Maintainer**: Plat Core Team
 

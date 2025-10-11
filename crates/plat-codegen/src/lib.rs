@@ -83,6 +83,7 @@ pub struct CodeGenerator {
     bench_mode: bool, // Whether we're in bench mode
     method_names: HashSet<String>, // Track which functions are enum/class methods (need implicit self)
     symbol_table: Option<plat_hir::ModuleSymbolTable>, // Global symbol table for cross-module function lookups
+    generic_instantiations: HashMap<String, Vec<Vec<HirType>>>, // Maps generic function name to list of type arg vectors
 }
 
 impl CodeGenerator {
@@ -684,6 +685,7 @@ impl CodeGenerator {
             bench_mode: false,
             method_names: HashSet::new(),
             symbol_table: None,
+            generic_instantiations: HashMap::new(),
         })
     }
 
@@ -702,6 +704,12 @@ impl CodeGenerator {
     /// Set the global symbol table for cross-module function lookups
     pub fn with_symbol_table(mut self, symbol_table: plat_hir::ModuleSymbolTable) -> Self {
         self.symbol_table = Some(symbol_table);
+        self
+    }
+
+    /// Set the generic instantiations map from monomorphization
+    pub fn with_generic_instantiations(mut self, instantiations: HashMap<String, Vec<Vec<HirType>>>) -> Self {
+        self.generic_instantiations = instantiations;
         self
     }
 

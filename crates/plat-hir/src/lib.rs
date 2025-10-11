@@ -3409,6 +3409,17 @@ impl TypeChecker {
                         }
                     }
 
+                    // Track the instantiation for monomorphization
+                    if !sub_map.is_empty() {
+                        // Convert substitution map to ordered type args based on type_params
+                        let type_args: Vec<HirType> = signature.type_params.iter()
+                            .map(|param| sub_map.get(param).cloned().unwrap_or(HirType::Unit))
+                            .collect();
+
+                        // Register the specialization
+                        let _specialized_name = self.monomorphizer.specialize_function(&signature, &resolved_name, &type_args)?;
+                    }
+
                     sub_map
                 } else {
                     HashMap::new()
@@ -4360,6 +4371,9 @@ impl TypeChecker {
 
                             // Build type substitution map for generic classes
                             let substitution: TypeSubstitution = if !class_info.type_params.is_empty() && !type_args.is_empty() {
+                                // Track the instantiation for monomorphization
+                                let _specialized_class_name = self.monomorphizer.specialize_class(&class_info, type_args)?;
+
                                 class_info.type_params.iter()
                                     .zip(type_args.iter())
                                     .map(|(param, concrete)| (param.clone(), concrete.clone()))
@@ -6066,6 +6080,67 @@ impl Monomorphizer {
         }
     }
 
+    /// Convert a HirType to a mangled string for use in specialized names
+    fn mangle_type(ty: &HirType) -> String {
+        match ty {
+            HirType::Bool => "Bool".to_string(),
+            HirType::Int8 => "Int8".to_string(),
+            HirType::Int16 => "Int16".to_string(),
+            HirType::Int32 => "Int32".to_string(),
+            HirType::Int64 => "Int64".to_string(),
+            HirType::Float8 => "Float8".to_string(),
+            HirType::Float16 => "Float16".to_string(),
+            HirType::Float32 => "Float32".to_string(),
+            HirType::Float64 => "Float64".to_string(),
+            HirType::String => "String".to_string(),
+            HirType::List(inner) => format!("List_{}", Self::mangle_type(inner)),
+            HirType::Dict(k, v) => format!("Dict_{}_{}", Self::mangle_type(k), Self::mangle_type(v)),
+            HirType::Set(inner) => format!("Set_{}", Self::mangle_type(inner)),
+            HirType::Enum(name, type_args) => {
+                if type_args.is_empty() {
+                    name.clone()
+                } else {
+                    let args_str = type_args.iter()
+                        .map(|arg| Self::mangle_type(arg))
+                        .collect::<Vec<_>>()
+                        .join("_");
+                    format!("{}_{}", name, args_str)
+                }
+            }
+            HirType::Class(name, type_args) => {
+                if type_args.is_empty() {
+                    name.clone()
+                } else {
+                    let args_str = type_args.iter()
+                        .map(|arg| Self::mangle_type(arg))
+                        .collect::<Vec<_>>()
+                        .join("_");
+                    format!("{}_{}", name, args_str)
+                }
+            }
+            HirType::TypeParameter(name) => name.clone(),
+            HirType::Newtype(name) => name.clone(),
+            HirType::Task(inner) => format!("Task_{}", Self::mangle_type(inner)),
+            HirType::Channel(inner) => format!("Channel_{}", Self::mangle_type(inner)),
+            HirType::Unit => "Unit".to_string(),
+            HirType::Never => "Never".to_string(),
+        }
+    }
+
+    /// Generate a mangled name for a specialized type/function
+    fn generate_specialized_name(base_name: &str, type_args: &[HirType]) -> String {
+        if type_args.is_empty() {
+            return base_name.to_string();
+        }
+
+        let args_str = type_args.iter()
+            .map(|arg| Self::mangle_type(arg))
+            .collect::<Vec<_>>()
+            .join("__");
+
+        format!("{}__mono__{}", base_name, args_str)
+    }
+
     /// Get or create a specialized version of a generic class
     pub fn specialize_class(&mut self, class_info: &ClassInfo, type_args: &[HirType]) -> Result<String, DiagnosticError> {
         // If not generic, return original name
@@ -6093,9 +6168,8 @@ impl Monomorphizer {
             substitution.insert(param_name.clone(), concrete_type.clone());
         }
 
-        // Generate specialized name
-        let specialized_name = format!("{}$specialized${}", class_info.name, self.specialization_counter);
-        self.specialization_counter += 1;
+        // Generate specialized name using predictable mangling
+        let specialized_name = Self::generate_specialized_name(&class_info.name, type_args);
 
         // Create specialized class info
         let specialized_fields: HashMap<String, FieldInfo> = class_info.fields.iter()
@@ -6150,9 +6224,8 @@ impl Monomorphizer {
             substitution.insert(param_name.clone(), concrete_type.clone());
         }
 
-        // Generate specialized name
-        let specialized_name = format!("{}$specialized${}", enum_info.name, self.specialization_counter);
-        self.specialization_counter += 1;
+        // Generate specialized name using predictable mangling
+        let specialized_name = Self::generate_specialized_name(&enum_info.name, type_args);
 
         // Create specialized enum info
         let specialized_variants: HashMap<String, Vec<HirType>> = enum_info.variants.iter()
@@ -6210,9 +6283,8 @@ impl Monomorphizer {
             substitution.insert(param_name.clone(), concrete_type.clone());
         }
 
-        // Generate specialized name
-        let specialized_name = format!("{}$specialized${}", func_name, self.specialization_counter);
-        self.specialization_counter += 1;
+        // Generate specialized name using predictable mangling
+        let specialized_name = Self::generate_specialized_name(func_name, type_args);
 
         // Create specialized function signature
         let specialized_params: Vec<(String, HirType)> = func_sig.params.iter()
@@ -6251,6 +6323,19 @@ impl Monomorphizer {
     pub fn get_specialized_functions(&self) -> &HashMap<String, FunctionSignature> {
         &self.specialized_functions
     }
+
+    /// Get generic instantiations grouped by base name
+    pub fn get_instantiations_by_name(&self) -> HashMap<String, Vec<Vec<HirType>>> {
+        let mut result: HashMap<String, Vec<Vec<HirType>>> = HashMap::new();
+
+        for ((base_name, type_args), _specialized_name) in &self.instantiations {
+            result.entry(base_name.clone())
+                .or_insert_with(Vec::new)
+                .push(type_args.clone());
+        }
+
+        result
+    }
 }
 
 impl TypeChecker {
@@ -6262,6 +6347,11 @@ impl TypeChecker {
     /// Get a reference to the monomorphizer for debugging
     pub fn get_monomorphizer(&self) -> &Monomorphizer {
         &self.monomorphizer
+    }
+
+    /// Get generic instantiations for codegen
+    pub fn get_generic_instantiations(&self) -> HashMap<String, Vec<Vec<HirType>>> {
+        self.monomorphizer.get_instantiations_by_name()
     }
 
     /// Fill in default arguments for all function, method, and constructor calls in the program
