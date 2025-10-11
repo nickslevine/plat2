@@ -17,6 +17,7 @@ object.workspace = true
 plat-hir = { path = "../plat-hir" }
 plat-ast = { path = "../plat-ast" }
 plat-runtime = { path = "../plat-runtime" }
+plat-diags = { path = "../plat-diags" }
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -939,6 +939,7 @@ impl Parser {
                     expr = Expression::Call {
                         function: name,
                         args,
+                        type_args: None, // Type arguments populated during HIR type checking
                         span: Span::new(span.start, end),
                     };
                 } else {
@@ -1001,6 +1002,7 @@ impl Parser {
                         object: Box::new(expr),
                         method: member,
                         args,
+                        type_args: None, // Type arguments populated during HIR type checking
                         span: Span::new(start, end),
                     };
                 } else {

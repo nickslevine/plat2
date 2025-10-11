@@ -4,6 +4,7 @@
 use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, Pattern, Program, Statement, UnaryOp, FloatType};
 use plat_ast::Type as AstType;
 use plat_hir::HirType;
+use plat_diags::Span;
 use cranelift_codegen::ir::types::*;
 use std::os::raw::c_char;
 use cranelift_codegen::ir::{
@@ -84,6 +85,7 @@ pub struct CodeGenerator {
     method_names: HashSet<String>, // Track which functions are enum/class methods (need implicit self)
     symbol_table: Option<plat_hir::ModuleSymbolTable>, // Global symbol table for cross-module function lookups
     generic_instantiations: HashMap<String, Vec<Vec<HirType>>>, // Maps generic function name to list of type arg vectors
+    call_site_type_args: HashMap<Span, Vec<HirType>>, // Maps call site spans to their type arguments
 }
 
 impl CodeGenerator {
@@ -686,6 +688,7 @@ impl CodeGenerator {
             method_names: HashSet::new(),
             symbol_table: None,
             generic_instantiations: HashMap::new(),
+            call_site_type_args: HashMap::new(),
         })
     }
 
@@ -710,6 +713,12 @@ impl CodeGenerator {
     /// Set the generic instantiations map from monomorphization
     pub fn with_generic_instantiations(mut self, instantiations: HashMap<String, Vec<Vec<HirType>>>) -> Self {
         self.generic_instantiations = instantiations;
+        self
+    }
+
+    /// Set the call site type arguments map (maps call site spans to type arguments)
+    pub fn with_call_site_type_args(mut self, call_site_type_args: HashMap<Span, Vec<HirType>>) -> Self {
+        self.call_site_type_args = call_site_type_args;
         self
     }
 

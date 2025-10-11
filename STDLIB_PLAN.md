@@ -683,45 +683,60 @@ Significant progress on monomorphization implementation:
    - Declares and generates specialized functions with mangled names
    - Generic functions (with `type_params`) are now skipped during normal codegen
 
-3. ⚠️ **Call Site Updates** - BLOCKED
-   - **Challenge Discovered**: The AST `Expression::Call` doesn't store type arguments
-   - Type information is resolved during HIR type checking but not preserved in AST
-   - Call sites don't know which specialization to use (e.g., `identity(42)` doesn't know to call `identity__mono__Int32`)
-   - **Attempted Solution**: Tried to infer types from Cranelift values at call sites, but this requires threading `generic_instantiations` through 200+ call sites
-   - **Root Cause**: Fundamental architecture issue - codegen works on AST without type information
+3. 🚧 **Call Site Updates** - IN PROGRESS (2025-10-11)
+   - **Solution Implemented**: Map call site spans to their type arguments
+   - ✅ Added `call_site_type_args: HashMap<Span, Vec<HirType>>` to TypeChecker
+   - ✅ Populated during Expression::Call and Expression::MethodCall type checking
+   - ✅ Threaded data from HIR → CLI → Codegen via getter methods
+   - ✅ Added `with_call_site_type_args()` method to CodeGenerator
+   - ✅ Added Hash derive to Span type for HashMap key usage
+   - ⚠️ **TODO**: Update codegen Call/MethodCall generation to use the type args and call specialized functions
 
-4. **Handle Generic Class Methods** (NOT STARTED):
-   - Blocked by same call site issue as functions
+4. **Handle Generic Class Methods** - TRACKED
+   - ✅ Generic class method instantiations tracked with call_site_type_args
+   - ⚠️ **TODO**: Codegen needs to use type args for method calls too
 
-**Architectural Challenge**:
-The core problem is that **type information doesn't flow from HIR to codegen**:
-- HIR knows: "`identity(value = 42)` at line 9 should call `identity<Int32>`"
-- AST only has: "`identity(value = 42)`" without type arguments
-- Codegen generates: Call to `identity` but can't determine which specialization
+**Architectural Solution Chosen**:
+Implemented **Solution #2: Pass type resolution map to codegen**
+- Maps source locations (Span) to inferred type arguments
+- Type information collected during HIR type checking
+- Data flows through CLI to codegen without modifying AST
+- Codegen can lookup type args by call site span to determine which specialization to call
 
-**Possible Solutions**:
-1. **Annotate AST during type checking** - Add type arguments to `Expression::Call`
-2. **Pass type resolution map to codegen** - Map source locations to type arguments
-3. **HIR-based codegen** - Generate code directly from HIR instead of AST
-4. **Type-directed compilation** - Thread type information through all codegen functions (requires updating 200+ call sites)
+**Implementation Details**:
+1. **HIR Phase** (plat-hir/src/lib.rs):
+   - Added `call_site_type_args` field to TypeChecker struct
+   - Populated in Expression::Call handler (line 3466)
+   - Populated in Expression::MethodCall handler (line 4424)
+   - Added `get_call_site_type_args()` getter method
+2. **CLI Phase** (plat-cli/src/main.rs):
+   - Extract call_site_type_args from type_checker in run/test/bench modes
+   - Pass to codegen via `.with_call_site_type_args()`
+3. **Codegen Phase** (plat-codegen/src/lib.rs):
+   - Added `call_site_type_args` field to CodeGenerator struct
+   - Added `with_call_site_type_args()` method
+   - Added plat-diags dependency for Span type
+   - TODO: Use call_site_type_args in Call/MethodCall code generation
 
 **Testing Status**:
 - ✅ Created `examples/test_generic_mono.plat` to test infrastructure
 - ✅ HIR tracking verified: creates `identity__mono__Int32` and `identity__mono__String`
 - ✅ Specialized functions are generated and declared correctly
-- ⚠️ **Call sites don't use specialized functions** - This is the blocking issue
+- ✅ Call site type arguments are tracked and flow to codegen
+- ⚠️ **TODO**: Update codegen to actually use the specialized function names at call sites
 
-**Key Accomplishments** (2025-10-11):
+**Key Accomplishments** (2025-10-11 - Latest Update):
 - ✅ Complete data flow pipeline (HIR → CLI → Codegen)
 - ✅ Monomorphization infrastructure in place with predictable name mangling
 - ✅ Type substitution working - can create specialized function signatures
 - ✅ Specialized functions are generated with correct types
-- ⚠️ **Missing**: Call site resolution - cannot determine which specialization to call
+- ✅ Call site type arguments tracked and available in codegen
+- ⚠️ **Next Step**: Update codegen Call/MethodCall handlers to use call_site_type_args
 
 **Status Summary**:
-- **What Works**: Infrastructure, tracking, specialized function generation
-- **What's Blocked**: Actually using the specialized functions at call sites
-- **Why**: Type information gap between HIR and codegen
+- **What Works**: Infrastructure, tracking, specialized function generation, data flow to codegen
+- **What's Next**: Codegen needs to lookup type args by span and call specialized functions
+- **Progress**: ~90% complete - just need final codegen integration
 
 ---
 

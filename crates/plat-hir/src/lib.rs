@@ -173,6 +173,7 @@ pub struct TypeChecker {
     current_method_is_init: bool, // Track if we're currently in an init method
     type_parameters: Vec<String>, // Track current type parameters in scope (like T, U)
     monomorphizer: Monomorphizer, // For generic type specialization
+    call_site_type_args: HashMap<Span, Vec<HirType>>, // Map call site spans to their inferred type arguments
     module_table: ModuleSymbolTable, // Module-aware symbol table
     require_main: bool, // Whether to require a main function (false for library modules)
     test_mode: bool, // Whether we're in test mode (compiling tests)
@@ -271,6 +272,7 @@ impl TypeChecker {
             current_method_is_init: false,
             type_parameters: Vec::new(),
             monomorphizer: Monomorphizer::new(),
+            call_site_type_args: HashMap::new(),
             module_table: ModuleSymbolTable::new(module_path),
             require_main: true, // Default: require main function
             test_mode: false, // Default: not in test mode
@@ -304,6 +306,7 @@ impl TypeChecker {
             current_method_is_init: false,
             type_parameters: Vec::new(),
             monomorphizer: Monomorphizer::new(),
+            call_site_type_args: HashMap::new(),
             module_table,
             require_main: false, // Multi-module: don't require main in every module
             test_mode: false, // Default: not in test mode
@@ -1940,7 +1943,7 @@ impl TypeChecker {
                 let operand_type = self.check_expression(operand, None)?;
                 self.check_unary_op(op, &operand_type)
             }
-            Expression::Call { function, args, .. } => {
+            Expression::Call { function, args, span, .. } => {
                 // Handle built-in assert function
                 if function == "assert" {
                     // assert(condition = expr) or assert(condition = expr, message = "...")
@@ -3459,6 +3462,9 @@ impl TypeChecker {
 
                         // Register the specialization
                         let _specialized_name = self.monomorphizer.specialize_function(&signature, &resolved_name, &type_args)?;
+
+                        // Store type arguments for this call site (for codegen)
+                        self.call_site_type_args.insert(*span, type_args);
                     }
 
                     sub_map
@@ -3597,7 +3603,7 @@ impl TypeChecker {
                     ))
                 }
             }
-            Expression::MethodCall { object, method, args, .. } => {
+            Expression::MethodCall { object, method, args, span, .. } => {
                 let object_type = self.check_expression(object, None)?;
 
                 match (&object_type, method.as_str()) {
@@ -4414,6 +4420,9 @@ impl TypeChecker {
                             let substitution: TypeSubstitution = if !class_info.type_params.is_empty() && !type_args.is_empty() {
                                 // Track the instantiation for monomorphization
                                 let _specialized_class_name = self.monomorphizer.specialize_class(&class_info, type_args)?;
+
+                                // Store type arguments for this method call site (for codegen)
+                                self.call_site_type_args.insert(*span, type_args.clone());
 
                                 class_info.type_params.iter()
                                     .zip(type_args.iter())
@@ -6406,6 +6415,11 @@ impl TypeChecker {
         self.monomorphizer.get_instantiations_by_name()
     }
 
+    /// Get call site type arguments for codegen (maps span to type args)
+    pub fn get_call_site_type_args(&self) -> &HashMap<Span, Vec<HirType>> {
+        &self.call_site_type_args
+    }
+
     /// Fill in default arguments for all function, method, and constructor calls in the program
     pub fn fill_default_arguments(&mut self, program: &mut Program) {
         // Transform all functions
@@ -6519,7 +6533,7 @@ impl TypeChecker {
 
     fn fill_defaults_in_expression(&mut self, expr: &mut Expression, var_types: &HashMap<String, String>) {
         match expr {
-            Expression::Call { function, args, span } => {
+            Expression::Call { function, args, type_args, span } => {
                 // First, recursively process all argument expressions
                 for arg in args.iter_mut() {
                     self.fill_defaults_in_expression(&mut arg.value, var_types);
@@ -6548,7 +6562,7 @@ impl TypeChecker {
                     }
                 }
             }
-            Expression::MethodCall { object, method, args, span } => {
+            Expression::MethodCall { object, method, args, type_args, span } => {
                 // Process object and arguments
                 self.fill_defaults_in_expression(object, var_types);
                 for arg in args.iter_mut() {

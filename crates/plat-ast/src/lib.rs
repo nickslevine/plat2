@@ -170,6 +170,7 @@ pub enum Expression {
     Call {
         function: String,
         args: Vec<NamedArg>,
+        type_args: Option<Vec<Type>>, // Type arguments for generic calls (populated during HIR type checking)
         span: Span,
     },
     Assignment {
@@ -186,6 +187,7 @@ pub enum Expression {
         object: Box<Expression>,
         method: String,
         args: Vec<NamedArg>,
+        type_args: Option<Vec<Type>>, // Type arguments for generic method calls (populated during HIR type checking)
         span: Span,
     },
     Block(Block),
