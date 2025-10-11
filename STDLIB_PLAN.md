@@ -612,52 +612,60 @@ Significant progress has been made on monomorphization infrastructure:
    - Added `get_monomorphizer()` for debugging access
    - Added `get_generic_instantiations()` for CLI to extract data
 
-**🚧 Remaining Work**:
-The following steps are needed to complete monomorphization:
+**✅ Progress Update (2025-10-11 - Later Session):**
 
-1. ✅ ~~Pass HIR Data to Codegen~~ **COMPLETED**
-   - ✅ Modified `check_program` to return `TypeChecker` instead of consuming it
-   - ✅ CLI extracts instantiation data after type checking
-   - ✅ Data passed to codegen via `with_generic_instantiations()`
+Significant progress on monomorphization implementation:
 
-2. **Generate Specialized Functions** (IN PROGRESS - Placeholder implemented):
-   - ⚠️ Current: Placeholder in `generate_specialized_functions()` finds generic functions
-   - **TODO**: Implement actual code generation for specialized versions
-   - For each instantiation in `generic_instantiations`, generate a specialized function
-   - Use type substitution map to convert `TypeParameter` to concrete Cranelift types
-   - Example: Generate both `identity__mono__Int32` and `identity__mono__String` from generic `identity<T>`
-   - **Challenge**: Need AST-level type substitution or HIR-based code generation
+1. ✅ **Type Substitution in AST** - COMPLETED
+   - Implemented `hir_type_to_ast_type()` to convert HirType → AstType
+   - Implemented `substitute_type_in_ast_type()` for recursive type substitution
+   - Implemented `specialize_function()` to create specialized function AST with substituted types
 
-3. **Update Call Sites** (NOT STARTED):
-   - Modify function call codegen to use mangled names
-   - At generic function call sites, compute the mangled name based on type arguments
-   - Call the specialized version instead of the generic one
-   - Example: `identity<Int32>(42)` → call `identity__mono__Int32` instead of `identity`
+2. ✅ **Specialized Function Generation** - COMPLETED
+   - Updated `generate_specialized_functions()` to actually generate code
+   - For each instantiation, creates specialized function with concrete types
+   - Declares and generates specialized functions with mangled names
+   - Generic functions (with `type_params`) are now skipped during normal codegen
+
+3. ⚠️ **Call Site Updates** - BLOCKED
+   - **Challenge Discovered**: The AST `Expression::Call` doesn't store type arguments
+   - Type information is resolved during HIR type checking but not preserved in AST
+   - Call sites don't know which specialization to use (e.g., `identity(42)` doesn't know to call `identity__mono__Int32`)
+   - **Attempted Solution**: Tried to infer types from Cranelift values at call sites, but this requires threading `generic_instantiations` through 200+ call sites
+   - **Root Cause**: Fundamental architecture issue - codegen works on AST without type information
 
 4. **Handle Generic Class Methods** (NOT STARTED):
-   - Similar to functions but also account for class type parameters
-   - Example: `Box<Int32>.get()` → call `Box__mono__Int32__get`
+   - Blocked by same call site issue as functions
+
+**Architectural Challenge**:
+The core problem is that **type information doesn't flow from HIR to codegen**:
+- HIR knows: "`identity(value = 42)` at line 9 should call `identity<Int32>`"
+- AST only has: "`identity(value = 42)`" without type arguments
+- Codegen generates: Call to `identity` but can't determine which specialization
+
+**Possible Solutions**:
+1. **Annotate AST during type checking** - Add type arguments to `Expression::Call`
+2. **Pass type resolution map to codegen** - Map source locations to type arguments
+3. **HIR-based codegen** - Generate code directly from HIR instead of AST
+4. **Type-directed compilation** - Thread type information through all codegen functions (requires updating 200+ call sites)
 
 **Testing Status**:
 - ✅ Created `examples/test_generic_mono.plat` to test infrastructure
 - ✅ HIR tracking verified: creates `identity__mono__Int32` and `identity__mono__String`
-- ✅ Data export verified: `get_instantiations_by_name()` returns correct data
-- ⚠️ Codegen placeholder confirmed but not generating actual code yet
-
-**Future Work - Full Monomorphization**:
-This is similar to how C++ templates and Rust generics work - generating specialized code for each instantiation.
+- ✅ Specialized functions are generated and declared correctly
+- ⚠️ **Call sites don't use specialized functions** - This is the blocking issue
 
 **Key Accomplishments** (2025-10-11):
-- Data flow pipeline is complete (HIR → CLI → Codegen)
-- Monomorphization infrastructure is in place
-- Need to complete actual specialized function generation
-- Need to update call sites to use specialized names
+- ✅ Complete data flow pipeline (HIR → CLI → Codegen)
+- ✅ Monomorphization infrastructure in place with predictable name mangling
+- ✅ Type substitution working - can create specialized function signatures
+- ✅ Specialized functions are generated with correct types
+- ⚠️ **Missing**: Call site resolution - cannot determine which specialization to call
 
-**Remaining Implementation**:
-The core infrastructure is complete. The remaining work requires:
-- AST-level type parameter substitution OR HIR-based specialized code generation
-- Call site transformation to use mangled names at invocation points
-- Testing with value types (Int32, Bool, Float64) in generics
+**Status Summary**:
+- **What Works**: Infrastructure, tracking, specialized function generation
+- **What's Blocked**: Actually using the specialized functions at call sites
+- **Why**: Type information gap between HIR and codegen
 
 ---
 
