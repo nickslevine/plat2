@@ -1,0 +1,12 @@
+use user;
+use post;
+
+fn create_user() -> user::User {
+  return user::User.init(name = "Bob", age = 30);
+}
+
+fn main() -> Int32 {
+  let u: user::User = create_user();
+  print(value = "User created: ${u.name}");
+  return 0;
+}

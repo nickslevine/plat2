@@ -1,7 +1,14 @@
-use math;
+use user;
+use post;
 
 fn main() -> Int32 {
-  print(math::greet("World"));
-  print(math::farewell("Friend"));
+  let u: user::User = user::User.init(name = "Bob", age = 30);
+  let p: post::Post = post::Post.init(title = "Hello World", author = u);
+
+  print(value = "Post title: ${p.title}");
+
+  let post_author: user::User = p.get_author();
+  print(value = "Author: ${post_author.get_name()}");
+
   return 0;
 }

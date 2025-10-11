@@ -508,6 +508,20 @@ impl TypeChecker {
         global_symbols.current_module = module_path.to_string();
         self.module_table.current_module = module_path.to_string();
 
+        // IMPORTANT: Import all previously registered symbols from global_symbols
+        // so that this module can reference types from other modules
+        for (name, symbol) in &global_symbols.global_symbols {
+            match symbol {
+                Symbol::Class(class_info) => {
+                    self.classes.insert(name.clone(), class_info.clone());
+                }
+                Symbol::Enum(enum_info) => {
+                    self.enums.insert(name.clone(), enum_info.clone());
+                }
+                _ => {}
+            }
+        }
+
         // IMPORTANT: Collect enums FIRST (with two-phase registration) so functions/classes can reference them
         // Phase 1: Register enum names with empty variants
         for enum_decl in &program.enums {
@@ -671,7 +685,8 @@ impl TypeChecker {
             }
         }
 
-        // Collect all class declarations
+        // Collect all class declarations using two-phase approach
+        // Phase 1: Register all class names with empty fields/methods (so they can reference each other)
         for class_decl in &program.classes {
             // Use fully qualified name for class storage
             let qualified_class_name = if global_symbols.current_module.is_empty() {
@@ -680,7 +695,34 @@ impl TypeChecker {
                 format!("{}::{}", global_symbols.current_module, class_decl.name)
             };
 
-            // Build class info (simplified for now)
+            // Register class with empty info for now (use fully qualified name)
+            let class_info = ClassInfo {
+                name: qualified_class_name.clone(),  // Use fully qualified name
+                type_params: class_decl.type_params.clone(),
+                parent_class: class_decl.parent_class.clone(),
+                fields: HashMap::new(), // Will be populated in phase 2
+                methods: HashMap::new(), // Will be populated in phase 2
+                virtual_methods: HashMap::new(),
+                is_public: class_decl.is_public,
+            };
+
+            // Store in local classes with FULLY qualified name for type resolution
+            self.classes.insert(qualified_class_name, class_info);
+        }
+
+        // Phase 2: Now resolve field types and method signatures (classes are registered, so refs work)
+        for class_decl in &program.classes {
+            let qualified_class_name = if global_symbols.current_module.is_empty() {
+                class_decl.name.clone()
+            } else {
+                format!("{}::{}", global_symbols.current_module, class_decl.name)
+            };
+
+            // Add type parameters to scope for this class
+            let old_type_params = self.type_parameters.clone();
+            self.type_parameters.extend(class_decl.type_params.iter().cloned());
+
+            // Collect field information
             let mut fields = HashMap::new();
             for field in &class_decl.fields {
                 let field_info = FieldInfo {
@@ -691,29 +733,10 @@ impl TypeChecker {
                 fields.insert(field.name.clone(), field_info);
             }
 
-            let class_info = ClassInfo {
-                name: qualified_class_name.clone(),  // Use fully qualified name
-                type_params: class_decl.type_params.clone(),
-                parent_class: class_decl.parent_class.clone(),
-                fields,
-                methods: HashMap::new(), // Methods will be populated later
-                virtual_methods: HashMap::new(),
-                is_public: class_decl.is_public,
-            };
-
-            // Register in global_symbols with unqualified name (will be qualified by register())
-            global_symbols.register(&class_decl.name, Symbol::Class(class_info.clone()));
-            // Store in local classes with FULLY qualified name for type resolution
-            self.classes.insert(qualified_class_name, class_info);
-        }
-
-        // Collect class methods (including auto-generated init methods)
-        for class_decl in &program.classes {
-            let qualified_class_name = if global_symbols.current_module.is_empty() {
-                class_decl.name.clone()
-            } else {
-                format!("{}::{}", global_symbols.current_module, class_decl.name)
-            };
+            // Update the class with resolved fields
+            if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
+                class_info.fields = fields;
+            }
 
             // Collect method signatures
             for method in &class_decl.methods {
@@ -775,6 +798,24 @@ impl TypeChecker {
                 if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
                     class_info.methods.insert("init".to_string(), default_init_signature);
                 }
+            }
+
+            // Restore type parameters after processing this class
+            self.type_parameters = old_type_params;
+        }
+
+        // Phase 3: Register all classes in global_symbols (after all fields/methods are resolved)
+        for class_decl in &program.classes {
+            let qualified_class_name = if global_symbols.current_module.is_empty() {
+                class_decl.name.clone()
+            } else {
+                format!("{}::{}", global_symbols.current_module, class_decl.name)
+            };
+
+            // Get the fully resolved class info
+            if let Some(class_info) = self.classes.get(&qualified_class_name) {
+                // Register in global_symbols with unqualified name (will be qualified by register())
+                global_symbols.register(&class_decl.name, Symbol::Class(class_info.clone()));
             }
         }
 

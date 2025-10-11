@@ -483,16 +483,19 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - Connection: close strategy for simple request/response pattern
 - Safe error handling with Result types throughout
 
-**Compiler Limitations Encountered**:
-1. ❌ **Self-referential types in class methods** - Classes cannot reference themselves in method return types
-   - Example: `Response::new() -> Response` causes "Undefined symbol 'Response'" error
-   - Workaround: Removed static factory methods, use direct `.init()` calls instead
-2. ❌ **Cross-class type references in same module** - Methods cannot return other class types from the same module
-   - Example: `Client::get() -> Result<Response, String>` fails to resolve `Response`
-   - Workaround: Use simple types (String, Int32) instead of class types in public APIs
-3. ❌ **Cross-module class field types** - Cannot use classes from other modules as field types
-   - Example: `let listener: net::TcpListener` fails to resolve
-   - Workaround: Store file descriptors (Int32) instead of class instances
+**Compiler Limitations Encountered** (2025-10-11):
+1. ✅ **Self-referential types in class methods** - RESOLVED (2025-10-11)
+   - Classes can now reference themselves in method return types
+   - Example: `Response::new() -> Response` now works correctly
+   - Fix: Two-phase class registration in `collect_symbols_from_program`
+2. ✅ **Cross-class type references in same module** - RESOLVED (2025-10-11)
+   - Methods can now return other class types from the same module
+   - Example: `Client::get() -> Result<Response, String>` now resolves correctly
+   - Fix: Two-phase class registration allows forward references
+3. ✅ **Cross-module class field types** - RESOLVED (2025-10-11)
+   - Classes can now use classes from other modules as field types
+   - Example: `let listener: net::TcpListener` now resolves correctly
+   - Fix: Import all previously registered symbols from global_symbols before processing each module
 
 **API Design**:
 - Simple function-based client API returning raw strings
@@ -871,7 +874,7 @@ Each module has a `bench` block for performance testing
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
-  - ❌ **std::collections**: NOT IMPLEMENTED - Blocked by generic class method limitation and self-referential type issues
+  - ❌ **std::collections**: NOT IMPLEMENTED - Blocked by generic class method monomorphization limitation
 
 ### Compiler Fixes Completed
 
@@ -900,6 +903,8 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Monomorphization infrastructure - generic_instantiations field and helper methods (2025-10-11)
 - ✅ CLI: Complete data flow pipeline from HIR through CLI to Codegen for monomorphization (2025-10-11)
 - 🚧 Codegen: Specialized function generation (placeholder implemented, needs AST type substitution) (2025-10-11)
+- ✅ HIR: Two-phase class registration for self-referential and cross-class type references (2025-10-11)
+- ✅ HIR: Import previously registered symbols for cross-module class field types (2025-10-11)
 
 **Maintainer**: Plat Core Team
 

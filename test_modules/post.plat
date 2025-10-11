@@ -1,0 +1,12 @@
+mod post;
+
+use user;
+
+pub class Post {
+  pub let title: String;
+  pub let author: user::User;
+
+  pub fn get_author() -> user::User {
+    return self.author;
+  }
+}

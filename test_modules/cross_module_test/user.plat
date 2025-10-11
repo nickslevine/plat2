@@ -1,0 +1,10 @@
+mod user;
+
+pub class User {
+  pub let name: String;
+  pub let age: Int32;
+
+  pub fn get_name() -> String {
+    return self.name;
+  }
+}
