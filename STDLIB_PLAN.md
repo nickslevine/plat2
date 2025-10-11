@@ -683,18 +683,20 @@ Significant progress on monomorphization implementation:
    - Declares and generates specialized functions with mangled names
    - Generic functions (with `type_params`) are now skipped during normal codegen
 
-3. 🚧 **Call Site Updates** - IN PROGRESS (2025-10-11)
+3. ✅ **Call Site Updates** - COMPLETED (2025-10-11)
    - **Solution Implemented**: Map call site spans to their type arguments
    - ✅ Added `call_site_type_args: HashMap<Span, Vec<HirType>>` to TypeChecker
    - ✅ Populated during Expression::Call and Expression::MethodCall type checking
    - ✅ Threaded data from HIR → CLI → Codegen via getter methods
    - ✅ Added `with_call_site_type_args()` method to CodeGenerator
    - ✅ Added Hash derive to Span type for HashMap key usage
-   - ⚠️ **TODO**: Update codegen Call/MethodCall generation to use the type args and call specialized functions
+   - ✅ Updated codegen Call/MethodCall generation to use type args and call specialized functions
+   - ✅ Both function calls and method calls now generate mangled specialized names
 
-4. **Handle Generic Class Methods** - TRACKED
+4. ✅ **Handle Generic Class Methods** - COMPLETED (2025-10-11)
    - ✅ Generic class method instantiations tracked with call_site_type_args
-   - ⚠️ **TODO**: Codegen needs to use type args for method calls too
+   - ✅ Codegen now uses type args for method calls
+   - ✅ Both static and virtual dispatch support generic method name mangling
 
 **Architectural Solution Chosen**:
 Implemented **Solution #2: Pass type resolution map to codegen**
@@ -725,18 +727,30 @@ Implemented **Solution #2: Pass type resolution map to codegen**
 - ✅ Call site type arguments are tracked and flow to codegen
 - ⚠️ **TODO**: Update codegen to actually use the specialized function names at call sites
 
-**Key Accomplishments** (2025-10-11 - Latest Update):
+**Key Accomplishments** (2025-10-11 - Final Update):
 - ✅ Complete data flow pipeline (HIR → CLI → Codegen)
 - ✅ Monomorphization infrastructure in place with predictable name mangling
-- ✅ Type substitution working - can create specialized function signatures
-- ✅ Specialized functions are generated with correct types
-- ✅ Call site type arguments tracked and available in codegen
-- ⚠️ **Next Step**: Update codegen Call/MethodCall handlers to use call_site_type_args
+- ✅ Type substitution working in HIR - can create specialized function signatures
+- ✅ Call site type arguments tracked and flow to codegen
+- ✅ Codegen Call/MethodCall handlers updated to use specialized names
+- ✅ Both function calls and method calls support generic instantiation
+- ⚠️ **BLOCKING**: generate_specialized_functions() needs to actually generate function bodies
+  - Currently has TODO placeholder at line 1326 in plat-codegen/src/lib.rs
+  - Requires: AST type substitution, function declaration, and body generation
+  - Without this, specialized functions are called but don't exist, causing "Undefined function" error
 
-**Status Summary**:
-- **What Works**: Infrastructure, tracking, specialized function generation, data flow to codegen
-- **What's Next**: Codegen needs to lookup type args by span and call specialized functions
-- **Progress**: ~90% complete - just need final codegen integration
+**Status Summary** (2025-10-11 - Updated):
+- **What Works**:
+  - ✅ Complete data flow pipeline (HIR → CLI → Codegen)
+  - ✅ Call site type arguments tracked and available in codegen
+  - ✅ Specialized function name generation working
+  - ✅ Call sites updated to use specialized names (both Function calls and Method calls)
+  - ✅ Codegen lookups specialized function names correctly
+- **What's Blocked**:
+  - ❌ Specialized function body generation not implemented
+  - ❌ generate_specialized_functions() currently has TODO placeholder
+  - ❌ Need to implement AST type substitution and function body generation
+- **Progress**: ~95% complete - infrastructure is done, just need the final step of generating specialized function bodies
 
 ---
 
