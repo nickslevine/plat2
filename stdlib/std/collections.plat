@@ -620,8 +620,10 @@ test collections_tests {
     assert(condition = unwrapped == "second");
   }
 
-  // NOTE: Generic Queue<T> and Stack<T> tests are commented out due to
-  // type inference limitations when mixing multiple generic instantiations
-  // (Queue<Int32> and Queue<String>) in the same test block.
-  // The generic implementations work correctly for single instantiations.
+  // NOTE: Generic Queue<T> and Stack<T> are implemented but cannot be tested
+  // here due to a compiler limitation: cross-module generic classes don't work
+  // when imported from stdlib (the caching system loses the generic AST).
+  // Generic classes work fine when defined in the same file as their usage.
+  // Until this is fixed, users should use the type-specific versions:
+  // Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack
 }

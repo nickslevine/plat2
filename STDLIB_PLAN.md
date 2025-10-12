@@ -554,7 +554,12 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
   - Impact: Option<Int64> from List[Int64] class fields now works correctly
 
 **Known Limitations**:
-1. ✅ **RESOLVED** Generic Constructor Type Inference - Now correctly infers type parameters from variable annotations!
+1. ⚠️ **PARTIALLY RESOLVED** Generic Constructor Type Inference
+   - ✅ Works for generic classes defined in the same file (e.g., `let b: Box<Int32> = Box.init(value = 42)`)
+   - ✅ Works for generic functions across modules (e.g., `identity<Int32>(value = 42)`)
+   - ❌ Cross-module generic classes from stdlib don't work yet (caching loses generic AST)
+   - **Impact**: Cannot use `Queue<T>` or `Stack<T>` from `std::collections` - must use type-specific versions
+   - **Workaround**: Using type-specific classes (Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack)
 
 **Compiler Fixes Required** (2025-10-12):
 1. ✅ **Option<Int64> and Option<Float64> support in array indexing**
@@ -973,10 +978,10 @@ Each module has a `bench` block for performance testing
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
-  - ✅ **std::collections**: COMPLETE - Generic and type-specific Queue/Stack implementations (2025-10-12)
-    - Generic `Queue<T>`, `Stack<T>` implemented with monomorphization
-    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Stack`, `StringStack`
-    - All 12 tests passing
+  - ✅ **std::collections**: COMPLETE - Type-specific Queue/Stack implementations (2025-10-12)
+    - Generic `Queue<T>`, `Stack<T>` implemented but not usable from stdlib (cross-module limitation)
+    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Stack`, `StringStack` (working public API)
+    - All 12 tests passing (using type-specific versions)
   - ✅ **std::env**: COMPLETE - Environment variable utilities (2025-10-12)
     - `get(name) -> Option<String>` - Get environment variable
     - `set(name, value) -> Bool` - Set environment variable

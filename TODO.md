@@ -7,6 +7,21 @@ json parser syntax issue.
 
   all collections should be generic
 
+  Compiler Limitations Discovered:
+
+  1. Self-referential types - Classes can't
+  reference themselves in method return types
+  (workaround: use .init() directly)
+  2. Cross-class references - Methods can't return
+  other same-module classes (workaround: use simple
+  types like String)
+  3. Cross-module class fields - Can't use other
+  modules' classes as fields (workaround: store
+  primitives like Int32)
+
+
+cross-module generic classes. 
+
 ## stdlib
 
 * pathlib
