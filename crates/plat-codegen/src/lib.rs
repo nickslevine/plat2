@@ -7495,9 +7495,20 @@ impl CodeGenerator {
                     Err(CodegenError::UndefinedVariable("self".to_string()))
                 }
             }
-            Expression::Block(_block) => {
-                // For now, return an error since we need to implement block expressions
-                Err(CodegenError::UnsupportedFeature("Block expressions not yet implemented".to_string()))
+            Expression::Block(block) => {
+                // Block expressions: for now, only support empty blocks (unit type)
+                // Empty blocks return unit (represented as 0)
+                if block.statements.is_empty() {
+                    // Empty block: return unit (0)
+                    Ok(builder.ins().iconst(I32, 0))
+                } else {
+                    // TODO: Support non-empty block expressions
+                    // This requires access to type_aliases, function_name, and function_return_type
+                    // which are not available in generate_expression_helper context
+                    Err(CodegenError::UnsupportedFeature(
+                        "Non-empty block expressions not yet implemented".to_string()
+                    ))
+                }
             }
             Expression::If { condition, then_branch, else_branch, .. } => {
                 // Create blocks for the branches

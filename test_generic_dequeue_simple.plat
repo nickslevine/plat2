@@ -1,0 +1,15 @@
+fn main() -> Int32 {
+  // Test empty block in match expression
+  let test_opt: Option<Int32> = Option::Some(field0 = 42);
+
+  print(value = "Testing match with empty block...");
+
+  match test_opt {
+    Option::Some(v: Int32) -> print(value = "Got value: ${v}"),
+    Option::None -> {}
+  };
+
+  print(value = "Match completed!");
+
+  return 0;
+}

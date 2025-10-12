@@ -166,9 +166,37 @@ for (i: Int32 in 1..len) {
 
 ## Cross-Module Generics
 
+**Status**: ⚠️ PARTIALLY WORKING - Parser/Codegen issues with empty blocks in match expressions
+
 Generic classes from stdlib modules (e.g., `std::collections::Queue`) work with:
 - Generic definition caching in `.plat.cache` files
 - Qualified name resolution: `collections::Queue` → `std::collections::Queue`
 - Specialized method generation: `std::collections::Queue__enqueue__mono__Int32`
 
-The system correctly loads cached generic definitions and generates specialized methods for cross-module usage.
+### Recent Investigation (2025-01-12)
+
+**Issue Found**: Cross-module generics were failing with error: "Cannot infer type of empty dict literal"
+
+**Root Cause**: Parser's `is_dict_literal()` function (plat-parser/src/lib.rs:1812-1816) treated ALL empty braces `{}` as dict literals, including empty blocks in match expressions like:
+```plat
+match elem {
+  Option::Some(v: T) -> new_items.push(item = v),
+  Option::None -> {}  // This was parsed as empty dict, not empty block!
+};
+```
+
+**Fixes Applied**:
+1. **Parser Fix** (plat-parser/src/lib.rs:1816): Changed `is_dict_literal()` to return `false` for empty braces, treating them as empty blocks (unit type) instead of dicts. Empty dicts now require explicit type annotations.
+
+2. **Codegen Support** (plat-codegen/src/lib.rs:7498-7512): Implemented basic `Expression::Block` handling for empty blocks, returning unit (represented as i32 0).
+
+**Current Status**:
+- ✅ Non-generic type-specific collections work (Int32Queue, Int64Queue, etc.)
+- ✅ Parser now correctly identifies empty blocks vs dicts
+- ⚠️ Parser token stream handling issue when parsing empty blocks in expressions
+- ⚠️ Generic Queue<T>.dequeue() still hangs during execution (unresolved)
+
+**Next Steps**:
+1. Fix parser token stream management for empty block expressions
+2. Investigate why generic Queue<T> operations hang with multiple elements
+3. Add comprehensive tests for cross-module generic usage

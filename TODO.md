@@ -1,20 +1,10 @@
 ## Next
 GENERICS:
-Note: There appears to be a separate issue where
-  generic Queue methods aren't storing/retrieving
-  values correctly (returning 0 instead of the
-  expected values), but this is a bug in the Queue
-  implementation itself, not related to the method
-  resolution issue that was requested to be fixed.
-
-Found the root cause! The issue is with List[T]
-  indexing inside generic class methods. When
-  accessing self.items[0] where items: List[T], it
-  returns the wrong value.
 
 cross module generics. 
 get rid of type-specific collections
 
+get rid of list and dict literals? 
 
 -------
 module caching - see todos
