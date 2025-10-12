@@ -1,0 +1,53 @@
+// Test internal collection field mutations
+class Container {
+  pub var items: List[Int32];
+
+  pub fn add(item: Int32) {
+    self.items.push(item = item);
+  }
+
+  pub fn remove_last() {
+    self.items.pop();
+  }
+
+  pub fn clear() {
+    var len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      self.items.pop();
+    }
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn replace(new_items: List[Int32]) {
+    self.items = new_items;
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let c: Container = Container.init(items = empty);
+
+  // Test push (should work)
+  c.add(item = 10);
+  c.add(item = 20);
+  c.add(item = 30);
+  print(value = "After adding 3 items: ${c.size()}");
+
+  // Test pop (check if this persists)
+  c.remove_last();
+  print(value = "After removing last: ${c.size()}");
+
+  // Test clear (check if this works)
+  c.clear();
+  print(value = "After clear: ${c.size()}");
+
+  // Test assignment
+  let new_list: List[Int32] = [100, 200];
+  c.replace(new_items = new_list);
+  print(value = "After replace: ${c.size()}");
+
+  return 0;
+}

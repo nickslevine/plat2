@@ -1,0 +1,61 @@
+// Test Queue implementation from stdlib
+class IntQueue {
+  pub var items: List[Int32];
+
+  pub fn enqueue(item: Int32) {
+    self.items.push(item = item);
+  }
+
+  pub fn dequeue() -> Int32 {
+    let opt: Option<Int32> = self.items[0];
+    let result: Int32 = match opt {
+      Option::Some(v: Int32) -> v,
+      Option::None -> 0
+    };
+    // Remove first element by shifting all elements left
+    var new_list: List[Int32] = [];
+    var len: Int32 = self.items.length();
+    for (i: Int32 in 1..len) {
+      let opt2: Option<Int32> = self.items[i];
+      let val: Int32 = match opt2 {
+        Option::Some(v: Int32) -> v,
+        Option::None -> 0
+      };
+      new_list.push(item = val);
+    }
+    self.items = new_list;
+    return result;
+  }
+
+  pub fn clear() {
+    var len: Int32 = self.items.length();
+    for (i: Int32 in 0..len) {
+      self.items.pop();
+    }
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let q: IntQueue = IntQueue.init(items = empty);
+
+  // Enqueue some values
+  q.enqueue(item = 10);
+  q.enqueue(item = 20);
+  q.enqueue(item = 30);
+  print(value = "After enqueue (10, 20, 30): size = ${q.size()}");
+
+  // Dequeue one
+  let val: Int32 = q.dequeue();
+  print(value = "Dequeued: ${val}, size now: ${q.size()}");
+
+  // Clear the queue
+  q.clear();
+  print(value = "After clear: size = ${q.size()}");
+
+  return 0;
+}

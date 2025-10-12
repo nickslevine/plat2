@@ -85,6 +85,7 @@ pub struct CodeGenerator {
     method_names: HashSet<String>, // Track which functions are enum/class methods (need implicit self)
     symbol_table: Option<plat_hir::ModuleSymbolTable>, // Global symbol table for cross-module function lookups
     generic_instantiations: HashMap<String, Vec<Vec<HirType>>>, // Maps generic function name to list of type arg vectors
+    specialized_classes: HashMap<String, plat_hir::ClassInfo>, // Maps specialized class name to ClassInfo
     call_site_type_args: HashMap<Span, Vec<HirType>>, // Maps call site spans to their type arguments
 }
 
@@ -688,6 +689,7 @@ impl CodeGenerator {
             method_names: HashSet::new(),
             symbol_table: None,
             generic_instantiations: HashMap::new(),
+            specialized_classes: HashMap::new(),
             call_site_type_args: HashMap::new(),
         })
     }
@@ -713,6 +715,12 @@ impl CodeGenerator {
     /// Set the generic instantiations map from monomorphization
     pub fn with_generic_instantiations(mut self, instantiations: HashMap<String, Vec<Vec<HirType>>>) -> Self {
         self.generic_instantiations = instantiations;
+        self
+    }
+
+    /// Set the specialized classes map (maps specialized class name to ClassInfo)
+    pub fn with_specialized_classes(mut self, classes: HashMap<String, plat_hir::ClassInfo>) -> Self {
+        self.specialized_classes = classes;
         self
     }
 
@@ -1052,6 +1060,9 @@ impl CodeGenerator {
         // (so that calls to specialized functions can be resolved)
         self.generate_specialized_functions(program)?;
 
+        // Generate specialized versions of generic class methods BEFORE generating function bodies
+        self.generate_specialized_class_methods(program)?;
+
         // Generate vtables for classes with virtual methods
         self.generate_vtables(program)?;
 
@@ -1350,6 +1361,124 @@ impl CodeGenerator {
         }
 
         Ok(())
+    }
+
+    /// Generate specialized versions of generic class methods based on specialized classes
+    fn generate_specialized_class_methods(&mut self, program: &Program) -> Result<(), CodegenError> {
+        eprintln!("DEBUG generate_specialized_class_methods: Called with {} specialized classes", self.specialized_classes.len());
+
+        // Clone the specialized_classes to avoid borrow checker issues
+        let specialized_classes = self.specialized_classes.clone();
+
+        // For each specialized class, generate specialized versions of its methods
+        for (specialized_name, specialized_class_info) in &specialized_classes {
+            eprintln!("DEBUG: Processing specialized class: {}", specialized_name);
+
+            // Extract the base class name from the specialized name (e.g., "Box__mono__Int32" -> "Box")
+            let base_name = if let Some(pos) = specialized_name.find("__mono__") {
+                &specialized_name[..pos]
+            } else {
+                specialized_name.as_str()
+            };
+
+            // Find the original generic class in the program
+            let generic_class = program.classes.iter()
+                .find(|c| c.name == base_name);
+
+            if let Some(class) = generic_class {
+                eprintln!("DEBUG: Found generic class '{}' with {} methods", base_name, class.methods.len());
+
+                // Extract type arguments from specialized class name
+                // For "Box__mono__Int32", we need to extract [Int32]
+                let type_args = self.extract_type_args_from_specialized_name(specialized_name, &class.type_params)?;
+
+                // Create type substitution map (type param name -> concrete HirType)
+                let mut type_subst: HashMap<String, HirType> = HashMap::new();
+                for (i, type_param) in class.type_params.iter().enumerate() {
+                    if i < type_args.len() {
+                        type_subst.insert(type_param.clone(), type_args[i].clone());
+                    }
+                }
+
+                // Generate specialized versions of each method
+                for method in &class.methods {
+                    // Skip the init method for now (constructor is handled separately)
+                    if method.name == "init" {
+                        continue;
+                    }
+
+                    // Create specialized method name to match call site pattern
+                    // Call site generates: "Box__get" -> "Box__get__mono__Int32"
+                    // So we need to generate the same pattern
+                    let base_method_name = format!("{}__{}", base_name, method.name);
+                    let specialized_method_name = Self::mangle_generic_name(&base_method_name, &type_args);
+                    eprintln!("DEBUG: Generating specialized method: {} (from {}.{})", specialized_method_name, base_name, method.name);
+
+                    // Create specialized method AST with type substitution
+                    let specialized_method = self.specialize_function_ast(method, &type_subst)?;
+
+                    // Track as method (needs implicit self)
+                    self.method_names.insert(specialized_method_name.clone());
+
+                    // Declare the specialized method
+                    self.declare_function_with_name(&specialized_method_name, &specialized_method)?;
+
+                    // Generate the specialized method body
+                    self.generate_function_with_name(&specialized_method_name, &specialized_method)?;
+                }
+            } else {
+                eprintln!("WARNING: Generic class '{}' not found in program", base_name);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Extract type arguments from a specialized class name
+    /// For example: "Box__mono__Int32" with type_params ["T"] -> [HirType::Int32]
+    fn extract_type_args_from_specialized_name(&self, specialized_name: &str, type_params: &[String]) -> Result<Vec<HirType>, CodegenError> {
+        // Find the "__mono__" marker
+        if let Some(pos) = specialized_name.find("__mono__") {
+            let type_args_str = &specialized_name[pos + 8..]; // Skip "__mono__"
+            let type_arg_parts: Vec<&str> = type_args_str.split("__").collect();
+
+            // Convert each part to HirType
+            let mut type_args = Vec::new();
+            for part in type_arg_parts {
+                let hir_type = self.string_to_hir_type(part)?;
+                type_args.push(hir_type);
+            }
+
+            Ok(type_args)
+        } else {
+            // Not a specialized name, return empty vec
+            Ok(vec![])
+        }
+    }
+
+    /// Convert a mangled type string back to HirType
+    fn string_to_hir_type(&self, s: &str) -> Result<HirType, CodegenError> {
+        match s {
+            "Bool" => Ok(HirType::Bool),
+            "Int8" => Ok(HirType::Int8),
+            "Int16" => Ok(HirType::Int16),
+            "Int32" => Ok(HirType::Int32),
+            "Int64" => Ok(HirType::Int64),
+            "Float8" => Ok(HirType::Float8),
+            "Float16" => Ok(HirType::Float16),
+            "Float32" => Ok(HirType::Float32),
+            "Float64" => Ok(HirType::Float64),
+            "String" => Ok(HirType::String),
+            _ if s.starts_with("List_") => {
+                let inner_str = &s[5..];
+                let inner = self.string_to_hir_type(inner_str)?;
+                Ok(HirType::List(Box::new(inner)))
+            }
+            _ => {
+                // Assume it's a class name
+                Ok(HirType::Class(s.to_string(), vec![]))
+            }
+        }
     }
 
     /// Generate a mangled name for a specialized generic function
@@ -4570,8 +4699,117 @@ impl CodeGenerator {
             }
             Expression::MethodCall { object, method, args, span, .. } => {
                 eprintln!("DEBUG MethodCall: method='{}', object={:?}", method, object);
-                match method.as_str() {
-                    "len" => {
+
+                // Check if this is a class method call FIRST (before built-in methods)
+                if Self::is_class_type(object, variable_types) {
+                    // Handle class methods
+                    let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
+
+                    // Check if this is a virtual method call that needs dynamic dispatch
+                    let metadata = class_metadata.get(&class_name);
+                    let is_virtual = metadata.map_or(false, |m| {
+                        m.virtual_methods.iter().any(|vm| vm.name == *method)
+                    });
+
+                    // Generate arguments first (needed for both static and dynamic calls)
+                    let mut call_args = vec![object_val]; // Start with self
+                    for (i, arg) in args.iter().enumerate() {
+                        eprintln!("DEBUG: Processing argument {} of type {:?}", i, arg);
+                        let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        call_args.push(arg_val);
+                    }
+
+                    if is_virtual && metadata.unwrap().has_vtable {
+                        // Dynamic dispatch through vtable
+                        eprintln!("DEBUG: Using dynamic dispatch for virtual method '{}' on class '{}'", method, class_name);
+
+                        // Find the vtable index for this method
+                        let vtable_index = metadata.unwrap()
+                            .virtual_methods.iter()
+                            .find(|vm| vm.name == *method)
+                            .map(|vm| vm.vtable_index)
+                            .ok_or_else(|| CodegenError::UnsupportedFeature(
+                                format!("Virtual method '{}' not found in vtable", method)
+                            ))?;
+
+                        // Load vtable pointer from object at offset 0
+                        let vtable_ptr = builder.ins().load(I64, MemFlags::new(), object_val, 0);
+
+                        // Calculate offset in vtable: index * 8 (size of function pointer)
+                        let vtable_offset = (vtable_index * 8) as i32;
+
+                        // Load function pointer from vtable
+                        let func_ptr = builder.ins().load(I64, MemFlags::new(), vtable_ptr, vtable_offset);
+
+                        // Create signature for the indirect call
+                        let func_name = format!("{}__{}", class_name, method);
+                        let func_id = *functions.get(&func_name)
+                            .ok_or_else(|| CodegenError::UnsupportedFeature(
+                                format!("Method function '{}' not found", func_name)
+                            ))?;
+                        let sig_ref = module.declarations().get_function_decl(func_id).signature.clone();
+                        let sig = builder.import_signature(sig_ref);
+
+                        // Perform indirect call through function pointer
+                        let call = builder.ins().call_indirect(sig, func_ptr, &call_args);
+
+                        // Check if the method has a return value
+                        let results = builder.inst_results(call);
+                        if results.is_empty() {
+                            // Void method - return unit (0) as I32
+                            Ok(builder.ins().iconst(I32, 0))
+                        } else {
+                            // Method with return value - return as-is
+                            Ok(results[0])
+                        }
+                    } else {
+                        // Static dispatch (compile-time resolution)
+                        eprintln!("DEBUG: Using static dispatch for method '{}' on class '{}'", method, class_name);
+
+                        let base_func_name = format!("{}__{}", class_name, method);
+
+                        // Check if this is a generic method call with type arguments
+                        let func_name = if let Some(type_args) = call_site_type_args.get(span) {
+                            if !type_args.is_empty() {
+                                // Generate mangled specialized method name
+                                let specialized_name = Self::mangle_generic_name(&base_func_name, type_args);
+                                eprintln!("DEBUG: Generic method call to '{}' with type args {:?} → specialized name '{}'", base_func_name, type_args, specialized_name);
+                                specialized_name
+                            } else {
+                                base_func_name
+                            }
+                        } else {
+                            base_func_name
+                        };
+
+                        let func_id = *functions.get(&func_name)
+                            .ok_or_else(|| CodegenError::UnsupportedFeature(
+                                format!("Method function '{}' not found", func_name)
+                            ))?;
+                        let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                        // Get function signature to check parameter count and return type
+                        let sig_ref = module.declarations().get_function_decl(func_id).signature.clone();
+                        eprintln!("DEBUG: Function signature has {} params", sig_ref.params.len());
+
+                        // Generate call
+                        eprintln!("DEBUG: About to call with {} call_args", call_args.len());
+                        let call = builder.ins().call(func_ref, &call_args);
+                        let results = builder.inst_results(call);
+
+                        if results.is_empty() {
+                            // Void method - return unit (0) as I32
+                            Ok(builder.ins().iconst(I32, 0))
+                        } else {
+                            // Method with return value
+                            Ok(results[0])
+                        }
+                    }
+                } else {
+                    // Not a class method, check built-in methods
+                    match method.as_str() {
+                        "len" => {
                         if !args.is_empty() {
                             return Err(CodegenError::UnsupportedFeature("len() method takes no arguments".to_string()));
                         }
@@ -6002,116 +6240,8 @@ impl CodeGenerator {
 
                         Ok(result)
                     }
-                    // Class methods
-                    method_name if Self::is_class_type(object, variable_types) => {
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
-
-                        // Check if this is a virtual method call that needs dynamic dispatch
-                        let metadata = class_metadata.get(&class_name);
-                        let is_virtual = metadata.map_or(false, |m| {
-                            m.virtual_methods.iter().any(|vm| vm.name == method_name)
-                        });
-
-                        // Generate arguments first (needed for both static and dynamic calls)
-                        let mut call_args = vec![object_val]; // Start with self
-                        for (i, arg) in args.iter().enumerate() {
-                            eprintln!("DEBUG: Processing argument {} of type {:?}", i, arg);
-                            let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                            call_args.push(arg_val);
-                        }
-
-                        if is_virtual && metadata.unwrap().has_vtable {
-                            // Dynamic dispatch through vtable
-                            eprintln!("DEBUG: Using dynamic dispatch for virtual method '{}' on class '{}'", method_name, class_name);
-
-                            // Find the vtable index for this method
-                            let vtable_index = metadata.unwrap()
-                                .virtual_methods.iter()
-                                .find(|vm| vm.name == method_name)
-                                .map(|vm| vm.vtable_index)
-                                .ok_or_else(|| CodegenError::UnsupportedFeature(
-                                    format!("Virtual method '{}' not found in vtable", method_name)
-                                ))?;
-
-                            // Load vtable pointer from object at offset 0
-                            let vtable_ptr = builder.ins().load(I64, MemFlags::new(), object_val, 0);
-
-                            // Calculate offset in vtable: index * 8 (size of function pointer)
-                            let vtable_offset = (vtable_index * 8) as i32;
-
-                            // Load function pointer from vtable
-                            let func_ptr = builder.ins().load(I64, MemFlags::new(), vtable_ptr, vtable_offset);
-
-                            // Create signature for the indirect call
-                            // Get the signature from a representative method
-                            let func_name = format!("{}__{}", class_name, method_name);
-                            let func_id = *functions.get(&func_name)
-                                .ok_or_else(|| CodegenError::UnsupportedFeature(
-                                    format!("Method function '{}' not found", func_name)
-                                ))?;
-                            let sig_ref = module.declarations().get_function_decl(func_id).signature.clone();
-
-                            // Import the signature into the current function
-                            let sig = builder.import_signature(sig_ref);
-
-                            // Perform indirect call through function pointer
-                            let call = builder.ins().call_indirect(sig, func_ptr, &call_args);
-
-                            // Check if the method has a return value
-                            let results = builder.inst_results(call);
-                            if results.is_empty() {
-                                // Void method - return unit (0) as I32
-                                Ok(builder.ins().iconst(I32, 0))
-                            } else {
-                                // Method with return value - return as-is
-                                Ok(results[0])
-                            }
-                        } else {
-                            // Static dispatch (compile-time resolution)
-                            eprintln!("DEBUG: Using static dispatch for method '{}' on class '{}'", method_name, class_name);
-
-                            let base_func_name = format!("{}__{}", class_name, method_name);
-
-                            // Check if this is a generic method call with type arguments
-                            let func_name = if let Some(type_args) = call_site_type_args.get(span) {
-                                if !type_args.is_empty() {
-                                    // Generate mangled specialized method name
-                                    let specialized_name = Self::mangle_generic_name(&base_func_name, type_args);
-                                    eprintln!("DEBUG: Generic method call to '{}' with type args {:?} → specialized name '{}'", base_func_name, type_args, specialized_name);
-                                    specialized_name
-                                } else {
-                                    base_func_name
-                                }
-                            } else {
-                                base_func_name
-                            };
-
-                            let func_id = *functions.get(&func_name)
-                                .ok_or_else(|| CodegenError::UnsupportedFeature(
-                                    format!("Method function '{}' not found", func_name)
-                                ))?;
-                            let func_ref = module.declare_func_in_func(func_id, builder.func);
-
-                            let sig = module.declarations().get_function_decl(func_id).signature.clone();
-                            eprintln!("DEBUG: Function signature has {} params", sig.params.len());
-                            eprintln!("DEBUG: About to call with {} call_args", call_args.len());
-
-                            // Call the method directly
-                            let call = builder.ins().call(func_ref, &call_args);
-
-                            // Check if the method has a return value
-                            let results = builder.inst_results(call);
-                            if results.is_empty() {
-                                // Void method - return unit (0) as I32
-                                Ok(builder.ins().iconst(I32, 0))
-                            } else {
-                                // Method with return value - return as-is
-                                Ok(results[0])
-                            }
-                        }
-                    }
                     _ => Err(CodegenError::UnsupportedFeature(format!("Method '{}' not implemented", method)))
+                    }
                 }
             }
             Expression::EnumConstructor { enum_name, variant, args, .. } => {

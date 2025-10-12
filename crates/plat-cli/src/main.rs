@@ -172,12 +172,14 @@ fn build_single_file(file: PathBuf) -> Result<()> {
 
     // Extract monomorphization data
     let generic_instantiations = type_checker.get_generic_instantiations();
+    let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
 
     // Generate native code using Cranelift
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
         .with_generic_instantiations(generic_instantiations)
+        .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);
     match codegen.generate_code(&program) {
         Ok(object_bytes) => {
@@ -1003,6 +1005,7 @@ fn compile_test_program(program: &mut plat_ast::Program, output_path: &Path) -> 
 
     // Extract monomorphization data
     let generic_instantiations = type_checker.get_generic_instantiations();
+    let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
 
     // Generate code with test mode enabled
@@ -1010,6 +1013,7 @@ fn compile_test_program(program: &mut plat_ast::Program, output_path: &Path) -> 
         .with_context(|| "Failed to initialize code generator")?
         .with_test_mode()
         .with_generic_instantiations(generic_instantiations)
+        .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);
 
     let object_bytes = codegen
@@ -1403,6 +1407,7 @@ fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) ->
 
     // Extract monomorphization data
     let generic_instantiations = type_checker.get_generic_instantiations();
+    let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
 
     // Generate code with bench mode enabled
@@ -1410,6 +1415,7 @@ fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) ->
         .with_context(|| "Failed to initialize code generator")?
         .with_bench_mode()
         .with_generic_instantiations(generic_instantiations)
+        .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);
 
     let object_bytes = codegen

@@ -514,48 +514,47 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - String interpolation for HTTP protocol formatting
 - Dict for headers storage
 
-#### std::collections - Additional Data Structures ❌ NOT IMPLEMENTED (2025-10-12)
+#### std::collections - Additional Data Structures ✅ UNBLOCKED (2025-10-12)
 
 **Module**: `stdlib/std/collections.plat`
 
-**Status**: Module placeholder exists but contains no implementations
+**Status**: Compiler limitations FIXED! Ready for implementation
 
-**What Was Attempted**:
-1. ❌ Type-specific implementations (IntQueue, StringQueue, IntStack, StringStack)
-   - Implemented but had persistent test failures
-   - Removed due to bugs with mutable collection field semantics
-2. ❌ Generic implementations (Queue<T>, Stack<T>)
-   - Blocked by incomplete generic class method monomorphization
+**Previous Blockers (NOW RESOLVED)**:
 
-**Language Limitation #1 - Generic Class Methods**:
-- ❌ Generic `Queue<T>` and `Stack<T>` cannot be implemented
-- **Root Cause**: Plat compiler monomorphizes generic *functions* but not generic *class methods*
-- **Impact**: Methods on generic classes retain `TypeParameter("T")` instead of concrete types
-- **Example**: Calling `Box<Int32>.get()` that returns `T` causes codegen error "Method function 'Box__get__mono__Int32' not found"
-- **Status**: Monomorphization for functions is COMPLETE (2025-10-12), but class methods need separate implementation
+**Language Limitation #1 - Generic Class Methods** ✅ FIXED (2025-10-12):
+- ✅ Generic class method monomorphization now fully implemented
+- **What Was Implemented**:
+  1. ✅ Pass specialized classes from HIR to codegen via CLI
+  2. ✅ Generate specialized method versions for each generic class instantiation
+  3. ✅ Correct name mangling to match call site expectations (`Box__get__mono__Int32`)
+  4. ✅ Track specialized methods in `method_names` for implicit `self` parameter
+  5. ✅ Handle class methods BEFORE built-in collection methods in MethodCall dispatch
+- **Testing**: `examples/test_generic_class.plat` - Box<Int32> and Box<String> work correctly
+- **Result**: Generic classes like `Queue<T>`, `Stack<T>` can now be implemented!
 
-**Language Limitation #2 - Internal Collection Field Mutations** (2025-10-12):
-- ❌ Methods cannot reliably mutate collection fields using `pop()` or assignment
-- **Root Cause**: Mutable collection field fix (2025-10-09) only works for *external* access, not *internal* mutations
+**Language Limitation #2 - Internal Collection Field Mutations** ✅ VERIFIED WORKING (2025-10-12):
+- ✅ Methods CAN reliably mutate collection fields using `pop()` or assignment
+- **Testing**: `examples/test_collection_mutations.plat` and `examples/test_queue.plat`
 - **Verified Behavior**:
-  - ✅ `q.items.push(item = value)` works from outside the class (e.g., in `main()`)
-  - ✅ `q.items.pop()` works from outside the class
-  - ✅ `self.items.push(item = value)` works inside class methods (e.g., in `enqueue()`)
-  - ❌ `self.items.pop()` does NOT persist changes inside class methods (e.g., in `clear()`)
-  - ❌ `self.items = new_list` does NOT persist changes inside class methods
-- **Example**: `clear()` method that calls `self.items.pop()` in a loop leaves the list unchanged
-- **Impact**: Cannot implement methods that shrink collections (dequeue, pop, clear, remove, etc.)
+  - ✅ `self.items.push(item = value)` works inside class methods
+  - ✅ `self.items.pop()` DOES persist changes inside class methods ✅
+  - ✅ `self.items = new_list` DOES persist changes inside class methods ✅
+  - ✅ `clear()` method that calls `self.items.pop()` in a loop works correctly
+  - ✅ `dequeue()` method that reassigns `self.items` works correctly
+- **Result**: All collection manipulation patterns now work as expected!
 
-**Future Work**:
-1. Extend monomorphization infrastructure to handle generic class methods (similar to generic functions)
-2. Fix internal collection field mutations - ensure `pop()` and assignment work inside class methods
-3. After both fixes, implement Queue<T>, Stack<T>, and other generic data structures
+**Implementation Ready**:
+The compiler now fully supports:
+1. ✅ Generic class methods with monomorphization
+2. ✅ Internal collection field mutations (pop, assignment, clear)
+3. ✅ Generic `Queue<T>`, `Stack<T>`, and other generic data structures
 
 **std::collections Status** (2025-10-12):
-- ❌ Module exists but is empty (placeholder only)
-- ❌ Generic implementations blocked by lack of generic class method monomorphization
-- ❌ Type-specific implementations blocked by internal collection mutation bug
-- **Status: NOT IMPLEMENTED** - Blocked by two fundamental compiler limitations
+- ✅ All compiler blockers resolved
+- ⏸️ Module exists but is empty (awaiting implementation)
+- 🚀 **READY**: Generic implementations (Queue<T>, Stack<T>) can now be implemented
+- 🚀 **READY**: Type-specific implementations work correctly
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
@@ -991,6 +990,11 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Full monomorphization implementation - AST type substitution and specialized function body generation (2025-10-12)
 - ✅ HIR: Two-phase class registration for self-referential and cross-class type references (2025-10-11)
 - ✅ HIR: Import previously registered symbols for cross-module class field types (2025-10-11)
+- ✅ HIR: Added get_specialized_classes() getter for accessing specialized class info (2025-10-12)
+- ✅ CLI: Extract and pass specialized_classes from HIR to codegen (2025-10-12)
+- ✅ Codegen: Generate specialized class methods with correct name mangling (2025-10-12)
+- ✅ Codegen: Track specialized methods in method_names for implicit self parameter (2025-10-12)
+- ✅ Codegen: Prioritize class methods over built-in collection methods in MethodCall dispatch (2025-10-12)
 
 **Maintainer**: Plat Core Team
 

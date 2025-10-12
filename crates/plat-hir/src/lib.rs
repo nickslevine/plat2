@@ -6415,6 +6415,10 @@ impl TypeChecker {
         self.monomorphizer.get_instantiations_by_name()
     }
 
+    pub fn get_specialized_classes(&self) -> &HashMap<String, ClassInfo> {
+        self.monomorphizer.get_specialized_classes()
+    }
+
     /// Get call site type arguments for codegen (maps span to type args)
     pub fn get_call_site_type_args(&self) -> &HashMap<Span, Vec<HirType>> {
         &self.call_site_type_args
