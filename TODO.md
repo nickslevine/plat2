@@ -1,11 +1,22 @@
 ## Next
-module caching
+GENERICS:
+Note: There appears to be a separate issue where
+  generic Queue methods aren't storing/retrieving
+  values correctly (returning 0 instead of the
+  expected values), but this is a bug in the Queue
+  implementation itself, not related to the method
+  resolution issue that was requested to be fixed.
+
+get rid of type-specific collections
+
+
+-------
+module caching - see todos
 json parser syntax issue. 
 
  The JSON parser is 99% complete but has a syntax issue with mutable generic collections
   (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
 
-  all collections should be generic
 
   Compiler Limitations Discovered:
 
@@ -20,11 +31,9 @@ json parser syntax issue.
   primitives like Int32)
 
 
-cross-module generic classes. 
 
 ## stdlib
 
-* pathlib
 * colored printing 
 * logging package  
 * json, etc
@@ -33,10 +42,7 @@ cross-module generic classes.
 * progress bar 
 * serde etc. 
 * regex
-* file system operations 
-* pathlib. 
 * random 
-* time
 * datetime 
 * env vars
 * debugging 

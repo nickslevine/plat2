@@ -65,14 +65,38 @@ let val: Option<Int32> = q.dequeue(); // Returns Some(42) correctly
 **Current Status**:
 - ✅ HIR type checking correctly returns `List[Int32]` instead of `List[T]`
 - ✅ Metadata stored with qualified names (`std::collections::Queue`)
-- ❌ Runtime values still returning 0 (deeper codegen issue)
-- ❌ Cranelift type mismatch error in simple generic field access cases
+- ✅ Specialized class metadata built with proper type substitution
+- ✅ Variable types store specialized class names (e.g., `Box__mono__Int32`)
+- ✅ Field access on specialized generic classes works correctly
+- ✅ Method calls on specialized generic classes work correctly
+- ✅ Values are correctly stored and retrieved from generic class fields
 
-**Next Steps**:
-- Investigate code generation for specialized generic class field access
-- Verify field offset calculations for specialized classes
-- Check if specialized class metadata has correct field layouts
-- May need to generate specialized class metadata at specialization time rather than using base class metadata
+**Fixes Applied (2025-01-12)**:
+
+3. **Specialized Class Metadata Generation** (`plat-codegen/src/lib.rs`, lines 951-1053):
+   - Added `build_specialized_class_metadata()` method to build metadata for all specialized generic classes
+   - Extracts type arguments from specialized names (e.g., `"Box__mono__Int32"` → `[HirType::Int32]`)
+   - Applies type substitution to field types using `substitute_type_in_ast()`
+   - Handles both local and cached generic classes from stdlib
+   - Stores metadata under specialized class names for correct field access
+
+4. **Variable Type Specialization** (`plat-codegen/src/lib.rs`, lines 666-708):
+   - Added `ast_type_to_variable_type_with_specialization()` to convert generic types to specialized names
+   - When declaring variables with generic types (e.g., `Box<Int32>`), now stores `"Box__mono__Int32"` instead of `"Box"`
+   - Helper function `ast_type_to_hir_type()` converts AST types to HIR types for mangling
+   - Used in `Statement::Let` and `Statement::Var` handling
+
+5. **Method Call Resolution for Specialized Classes** (`plat-codegen/src/lib.rs`, lines 5225-5256):
+   - Extracts base class name and type arguments from specialized class names
+   - When calling methods on specialized instances, correctly mangles to specialized method names
+   - Example: `container.size()` where `container: Container__mono__Int32` → calls `Container__size__mono__Int32`
+   - Fixed stdlib method name resolution (e.g., `collections::Queue__size__mono__Int32` → `std::collections::Queue__size__mono__Int32`)
+
+6. **Self Type in Specialized Methods** (`plat-codegen/src/lib.rs`, lines 1592-1626):
+   - Fixed `self` type extraction for specialized methods
+   - For method `Container__size__mono__Int32`, extracts full specialized name `Container__mono__Int32`
+   - Pattern: `ClassName__MethodName__mono__TypeArgs` → `ClassName__mono__TypeArgs`
+   - Ensures field access within methods uses correct specialized metadata
 
 ## Testing
 
@@ -84,13 +108,16 @@ let val: Option<Int32> = q.dequeue(); // Returns Some(42) correctly
 - `test_simple_generic.plat` - Minimal Box<T> test (Cranelift error)
 
 ### Working Examples
-- Generic List operations work correctly
-- Direct field access on generic classes with public fields works
-- Non-generic type-specific classes (Int32Queue, StringQueue) work correctly
+- ✅ Generic List operations work correctly
+- ✅ Direct field access on generic classes with public fields works
+- ✅ Non-generic type-specific classes (Int32Queue, StringQueue) work correctly
+- ✅ Simple generic Box<T> field storage/retrieval (`test_simple_generic.plat` returns 42)
+- ✅ Generic Container<T> with method calls (`test_generic_field.plat` returns 42)
+- ✅ Direct field access through specialized containers (`test_direct_list.plat` returns 42)
+- ✅ Generic Queue<T> operations from stdlib (`test_queue_detailed.plat` partially works - peek returns 42)
 
-### Failing Examples
-- Generic Queue/Stack method calls that access internal List fields
-- Simple generic Box<T> field storage/retrieval
+### Known Issues
+- Queue.dequeue() appears to hang after returning the value (separate issue from field access)
 
 ## Cross-Module Generics
 

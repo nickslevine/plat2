@@ -1,0 +1,39 @@
+class Container<T> {
+  var items: List[T];
+
+  pub fn add(value: T) {
+    self.items.push(item = value);
+  }
+
+  pub fn get_first() -> Option<T> {
+    return self.items[0];
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Container<Int32> ===");
+
+  let empty: List[Int32] = [];
+  let c: Container<Int32> = Container.init(items = empty);
+
+  print(value = "Initial size: ${c.size()}");
+
+  c.add(value = 42);
+  print(value = "After add(42), size: ${c.size()}");
+
+  c.add(value = 84);
+  print(value = "After add(84), size: ${c.size()}");
+
+  let first: Option<Int32> = c.get_first();
+  let val: Int32 = match first {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "First value: ${val}");
+
+  return 0;
+}

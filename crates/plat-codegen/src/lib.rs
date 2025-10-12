@@ -663,6 +663,50 @@ impl CodeGenerator {
     }
 
     /// Static version of ast_type_to_variable_type for use in helper methods
+    fn ast_type_to_variable_type_with_specialization(type_aliases: &HashMap<String, AstType>, ty: &AstType) -> VariableType {
+        let resolved_ty = Self::resolve_type_alias_static(type_aliases, ty);
+        match &resolved_ty {
+            AstType::Named(type_name, type_args) if !type_args.is_empty() => {
+                // Check if this is a generic class instantiation (has type arguments)
+                // Convert type args to HirType format for mangling
+                let hir_type_args: Vec<HirType> = type_args.iter().map(|arg| {
+                    // Convert AstType to HirType for mangling
+                    Self::ast_type_to_hir_type(arg)
+                }).collect();
+
+                // Generate specialized name using the same mangling as HIR
+                let specialized_name = Self::mangle_generic_name(type_name, &hir_type_args);
+                VariableType::Class(specialized_name)
+            }
+            _ => Self::ast_type_to_variable_type_static(type_aliases, &resolved_ty)
+        }
+    }
+
+    fn ast_type_to_hir_type(ast_ty: &AstType) -> HirType {
+        match ast_ty {
+            AstType::Bool => HirType::Bool,
+            AstType::Int8 => HirType::Int8,
+            AstType::Int16 => HirType::Int16,
+            AstType::Int32 => HirType::Int32,
+            AstType::Int64 => HirType::Int64,
+            AstType::Float8 => HirType::Float8,
+            AstType::Float16 => HirType::Float16,
+            AstType::Float32 => HirType::Float32,
+            AstType::Float64 => HirType::Float64,
+            AstType::String => HirType::String,
+            AstType::List(inner) => HirType::List(Box::new(Self::ast_type_to_hir_type(inner))),
+            AstType::Dict(k, v) => HirType::Dict(
+                Box::new(Self::ast_type_to_hir_type(k)),
+                Box::new(Self::ast_type_to_hir_type(v))
+            ),
+            AstType::Set(inner) => HirType::Set(Box::new(Self::ast_type_to_hir_type(inner))),
+            AstType::Named(name, args) => {
+                let hir_args = args.iter().map(|arg| Self::ast_type_to_hir_type(arg)).collect();
+                HirType::Class(name.clone(), hir_args)
+            }
+        }
+    }
+
     fn ast_type_to_variable_type_static(type_aliases: &HashMap<String, AstType>, ast_type: &AstType) -> VariableType {
         let resolved_ty = Self::resolve_type_alias_static(type_aliases, ast_type);
         match resolved_ty {
@@ -902,6 +946,117 @@ impl CodeGenerator {
         }
 
         Ok(sig)
+    }
+
+    fn build_specialized_class_metadata(&mut self, program: &Program) -> Result<(), CodegenError> {
+        eprintln!("DEBUG build_specialized_class_metadata: Processing {} specialized classes", self.specialized_classes.len());
+
+        for (specialized_name, _class_info) in &self.specialized_classes.clone() {
+            eprintln!("DEBUG: Building metadata for specialized class: {}", specialized_name);
+
+            // Extract base class name from specialized name (e.g., "Box__mono__Int32" -> "Box")
+            let base_name = if let Some(pos) = specialized_name.find("__mono__") {
+                &specialized_name[..pos]
+            } else {
+                continue;
+            };
+
+            // Extract simple class name from qualified base name (e.g., "std::collections::Queue" -> "Queue")
+            let simple_base_name = if let Some(pos) = base_name.rfind("::") {
+                &base_name[pos + 2..]
+            } else {
+                base_name
+            };
+
+            // Find the base class declaration
+            let base_class = program.classes.iter()
+                .find(|c| c.name == base_name || c.name == simple_base_name)
+                .or_else(|| {
+                    // Check cached generics - they store simple names
+                    self.cached_generics.iter()
+                        .find_map(|cached| cached.classes.iter().find(|c| c.name == simple_base_name))
+                });
+
+            if let Some(base_class) = base_class {
+                // Extract type arguments from specialized name
+                let type_args = self.extract_type_args_from_specialized_name(specialized_name, &base_class.type_params)?;
+
+                // Build type substitution map
+                let mut type_subst: HashMap<String, HirType> = HashMap::new();
+                for (i, type_param) in base_class.type_params.iter().enumerate() {
+                    if i < type_args.len() {
+                        type_subst.insert(type_param.clone(), type_args[i].clone());
+                    }
+                }
+
+                // Build fields with type substitution
+                let mut fields = Vec::new();
+                let mut current_offset = 0i32;
+
+                // Check if this class has a vtable (for now, assume no vtable for generic classes)
+                let has_vtable = false;
+
+                for field in &base_class.fields {
+                    // Substitute type parameters in field type
+                    let substituted_type = Self::substitute_type_in_ast(&field.ty, &type_subst);
+
+                    // Determine Cranelift type and size for this field
+                    let (cranelift_type, size, alignment) = match &substituted_type {
+                        AstType::String => (I64, 8, 8),
+                        AstType::Int64 => (I64, 8, 8),
+                        AstType::Float64 => (F64, 8, 8),
+                        AstType::List(_) => (I64, 8, 8),
+                        AstType::Dict(_, _) => (I64, 8, 8),
+                        AstType::Set(_) => (I64, 8, 8),
+                        AstType::Named(_, _) => (I64, 8, 8), // Custom types are pointers
+                        AstType::Int8 => (I8, 1, 1),
+                        AstType::Int16 => (I16, 2, 2),
+                        AstType::Int32 => (I32, 4, 4),
+                        AstType::Float8 => (F32, 4, 4),
+                        AstType::Float16 => (F32, 4, 4),
+                        AstType::Float32 => (F32, 4, 4),
+                        AstType::Bool => (I32, 4, 4),
+                    };
+
+                    // Align the offset
+                    if current_offset % alignment != 0 {
+                        current_offset = ((current_offset / alignment) + 1) * alignment;
+                    }
+
+                    fields.push(ClassField {
+                        name: field.name.clone(),
+                        ty: substituted_type,
+                        offset: current_offset,
+                        cranelift_type,
+                    });
+
+                    current_offset += size;
+                }
+
+                // Align total size to 8 bytes
+                let size = if current_offset % 8 != 0 {
+                    ((current_offset / 8) + 1) * 8
+                } else {
+                    current_offset
+                };
+
+                let metadata = ClassMetadata {
+                    name: specialized_name.clone(),
+                    fields,
+                    size,
+                    parent_class: None, // Generic classes don't support inheritance yet
+                    virtual_methods: Vec::new(),
+                    has_vtable,
+                };
+
+                self.class_metadata.insert(specialized_name.clone(), metadata);
+                eprintln!("DEBUG: Built metadata for specialized class '{}' with {} fields", specialized_name, self.class_metadata.get(specialized_name).unwrap().fields.len());
+            } else {
+                eprintln!("WARNING: Base class '{}' not found for specialized class '{}'", base_name, specialized_name);
+            }
+        }
+
+        Ok(())
     }
 
     fn build_class_metadata(&mut self, class_decl: &ast::ClassDecl) -> Result<(), CodegenError> {
@@ -1232,6 +1387,9 @@ impl CodeGenerator {
         }
         eprintln!("DEBUG: Built metadata for {} classes", self.class_metadata.len());
 
+        // Build metadata for specialized generic classes
+        self.build_specialized_class_metadata(program)?;
+
         // First pass: declare all functions (including enum methods and test functions)
         for function in &program.functions {
             self.declare_function(function)?;
@@ -1440,8 +1598,34 @@ impl CodeGenerator {
 
             // Track self type - for class methods, extract the class name from the method name
             if name.contains("__") {
-                let class_name = name.split("__").next().unwrap_or("Unknown");
-                variable_types.insert("self".to_string(), VariableType::Class(class_name.to_string()));
+                // Check if this is a specialized method (contains __mono__)
+                let class_name = if name.contains("__mono__") {
+                    // For specialized methods like "Container__size__mono__Int32",
+                    // extract everything before the method name (which comes before __mono__)
+                    // The pattern is: ClassName__MethodName__mono__TypeArgs
+                    // We need to extract: ClassName__mono__TypeArgs
+
+                    // Find the __mono__ position
+                    if let Some(mono_pos) = name.find("__mono__") {
+                        // Find the last __ before __mono__ (that's where the method name starts)
+                        let before_mono = &name[..mono_pos];
+                        if let Some(last_sep) = before_mono.rfind("__") {
+                            // Extract class name and mono suffix
+                            let class_base = &name[..last_sep];
+                            let mono_suffix = &name[mono_pos..]; // Includes __mono__TypeArgs
+                            format!("{}{}", class_base, mono_suffix)
+                        } else {
+                            // Fallback: just take the first part
+                            name.split("__").next().unwrap_or("Unknown").to_string()
+                        }
+                    } else {
+                        name.split("__").next().unwrap_or("Unknown").to_string()
+                    }
+                } else {
+                    // Non-specialized method - just get the base class name
+                    name.split("__").next().unwrap_or("Unknown").to_string()
+                };
+                variable_types.insert("self".to_string(), VariableType::Class(class_name));
             } else {
                 // For enum methods
                 let enum_name = name.split("::").next().unwrap_or("Unknown");
@@ -2000,7 +2184,8 @@ impl CodeGenerator {
                 *variable_counter += 1;
 
                 // Type annotation is now mandatory
-                let plat_type = Self::ast_type_to_variable_type_static(type_aliases, ty);
+                // For generic classes with type arguments, use specialized name
+                let plat_type = Self::ast_type_to_variable_type_with_specialization(type_aliases, ty);
                 let cranelift_type = Self::variable_type_to_cranelift_type(&plat_type);
 
                 builder.declare_var(var, cranelift_type);
@@ -2015,7 +2200,8 @@ impl CodeGenerator {
                 *variable_counter += 1;
 
                 // Type annotation is now mandatory
-                let plat_type = Self::ast_type_to_variable_type_static(type_aliases, ty);
+                // For generic classes with type arguments, use specialized name
+                let plat_type = Self::ast_type_to_variable_type_with_specialization(type_aliases, ty);
                 let cranelift_type = Self::variable_type_to_cranelift_type(&plat_type);
 
                 builder.declare_var(var, cranelift_type);
@@ -5069,10 +5255,39 @@ impl CodeGenerator {
                         // Static dispatch (compile-time resolution)
                         eprintln!("DEBUG: Using static dispatch for method '{}' on class '{}'", method, class_name);
 
-                        let base_func_name = format!("{}__{}", class_name, method);
+                        // If class_name is already a specialized name (contains __mono__), extract base name
+                        let (base_class_name, extracted_type_args) = if let Some(pos) = class_name.find("__mono__") {
+                            let base = &class_name[..pos];
+                            // Extract type args from the specialized name
+                            let type_args_str = &class_name[pos + 8..];
+                            let type_arg_parts: Vec<&str> = type_args_str.split("__").collect();
+                            let mut type_args = Vec::new();
+                            for part in type_arg_parts {
+                                // Simple conversion - might need enhancement
+                                let hir_type = match part {
+                                    "Int32" => HirType::Int32,
+                                    "Int64" => HirType::Int64,
+                                    "String" => HirType::String,
+                                    "Bool" => HirType::Bool,
+                                    _ => HirType::Int32, // Fallback
+                                };
+                                type_args.push(hir_type);
+                            }
+                            (base.to_string(), Some(type_args))
+                        } else {
+                            (class_name.clone(), None)
+                        };
+
+                        let base_func_name = format!("{}__{}", base_class_name, method);
 
                         // Check if this is a method call on self within a specialized context
-                        let func_name = if matches!(object.as_ref(), Expression::Self_ { .. }) {
+                        let func_name = if extracted_type_args.is_some() {
+                            // class_name was already specialized, use the extracted type args
+                            let type_args = extracted_type_args.as_ref().unwrap();
+                            let specialized_name = Self::mangle_generic_name(&base_func_name, type_args);
+                            eprintln!("DEBUG: Method call on specialized class '{}' → specialized name '{}'", class_name, specialized_name);
+                            specialized_name
+                        } else if matches!(object.as_ref(), Expression::Self_ { .. }) {
                             if let Some((base_class, type_args)) = current_specialized_context {
                                 // We're inside a specialized method calling another method on self
                                 // Use the specialized name for the target method too
@@ -5104,7 +5319,7 @@ impl CodeGenerator {
                         } else {
                             // Span lookup failed - try to find a specialized version in the functions HashMap
                             // This handles cases like string interpolation where spans don't match
-                            let pattern = format!("{}__{}", class_name, method);
+                            let pattern = format!("{}__{}", base_class_name, method);
                             let specialized_matches: Vec<_> = functions.keys()
                                 .filter(|k| k.starts_with(&pattern) && k.contains("__mono__"))
                                 .collect();
@@ -5125,18 +5340,21 @@ impl CodeGenerator {
                         // Try to find the function, with fallback to stdlib-prefixed names
                         let func_id = functions.get(&func_name).or_else(|| {
                             // If not found, try with std:: prefix for stdlib modules
-                            if unresolved_class_name.starts_with("collections::") ||
-                               unresolved_class_name.starts_with("net::") ||
-                               unresolved_class_name.starts_with("io::") ||
-                               unresolved_class_name.starts_with("time::") ||
-                               unresolved_class_name.starts_with("file::") ||
-                               unresolved_class_name.starts_with("math::") ||
-                               unresolved_class_name.starts_with("string::") ||
-                               unresolved_class_name.starts_with("http::") ||
-                               unresolved_class_name.starts_with("env::") {
-                                // Use unresolved_class_name for the full path (e.g., collections::Queue)
-                                let stdlib_func_name = func_name.replace(&format!("{}__{}", class_name, method),
-                                                                         &format!("std::{}__{}", unresolved_class_name, method));
+                            if base_class_name.starts_with("collections::") ||
+                               base_class_name.starts_with("net::") ||
+                               base_class_name.starts_with("io::") ||
+                               base_class_name.starts_with("time::") ||
+                               base_class_name.starts_with("file::") ||
+                               base_class_name.starts_with("math::") ||
+                               base_class_name.starts_with("string::") ||
+                               base_class_name.starts_with("http::") ||
+                               base_class_name.starts_with("env::") {
+                                // Use base_class_name for the full path (e.g., collections::Queue)
+                                let stdlib_func_name = if func_name.contains("__mono__") {
+                                    format!("std::{}", func_name)
+                                } else {
+                                    format!("std::{}", base_class_name).to_string() + "__" + method
+                                };
                                 eprintln!("DEBUG: Trying stdlib name: {}", stdlib_func_name);
                                 functions.get(&stdlib_func_name)
                             } else {
