@@ -4642,10 +4642,11 @@ impl CodeGenerator {
                 builder.switch_to_block(some_block);
                 builder.seal_block(some_block);
 
-                // Check if value needs heap allocation (for pointer types)
+                // Check if value needs heap allocation (for pointer types and 64-bit values)
                 let element_type = Self::infer_element_type(object, variable_types);
                 let needs_heap = matches!(element_type,
                     VariableType::String | VariableType::Array(_) | VariableType::Class(_) | VariableType::Enum(_)
+                    | VariableType::Int64 | VariableType::Float64
                 );
 
                 let some_value = if needs_heap {
@@ -5323,11 +5324,13 @@ impl CodeGenerator {
 
                         let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
 
+                        // Call plat_array_pop which returns (found: bool, value: i64)
                         let func_sig = {
                             let mut sig = module.make_signature();
                             sig.call_conv = CallConv::SystemV;
                             sig.params.push(AbiParam::new(I64)); // array pointer (mutable)
-                            sig.returns.push(AbiParam::new(I64)); // Option<T> (pointer to Option enum)
+                            sig.returns.push(AbiParam::new(I32)); // found (bool)
+                            sig.returns.push(AbiParam::new(I64)); // value
                             sig
                         };
 
@@ -5335,8 +5338,85 @@ impl CodeGenerator {
                             .map_err(CodegenError::ModuleError)?;
                         let func_ref = module.declare_func_in_func(func_id, builder.func);
 
-                        let result = builder.ins().call(func_ref, &[object_val]);
-                        let result = builder.inst_results(result)[0];
+                        let call = builder.ins().call(func_ref, &[object_val]);
+                        let results = builder.inst_results(call);
+
+                        let found = results[0]; // i32: 0 or 1
+                        let value = results[1]; // i64
+
+                        // Compute discriminants for Option variants
+                        let none_disc = Self::variant_discriminant("Option", "None") as i64;
+                        let some_disc = Self::variant_discriminant("Option", "Some") as i64;
+
+                        // Create blocks for conditional
+                        let some_block = builder.create_block();
+                        let none_block = builder.create_block();
+                        let merge_block = builder.create_block();
+
+                        // Add parameter to merge block for the result
+                        builder.append_block_param(merge_block, I64);
+
+                        // Branch based on found
+                        builder.ins().brif(found, some_block, &[], none_block, &[]);
+
+                        // Some block: create Option::Some(value)
+                        builder.switch_to_block(some_block);
+                        builder.seal_block(some_block);
+
+                        // Check if value needs heap allocation (for pointer types and 64-bit values)
+                        let element_type = Self::infer_element_type(object, variable_types);
+                        let needs_heap = matches!(element_type,
+                            VariableType::String | VariableType::Array(_) | VariableType::Class(_) | VariableType::Enum(_)
+                            | VariableType::Int64 | VariableType::Float64
+                        );
+
+                        let some_value = if needs_heap {
+                            // Allocate: [discriminant:i32][padding:i32][value:i64]
+                            let gc_alloc_sig = {
+                                let mut sig = module.make_signature();
+                                sig.call_conv = CallConv::SystemV;
+                                sig.params.push(AbiParam::new(I64));
+                                sig.returns.push(AbiParam::new(I64));
+                                sig
+                            };
+                            let gc_alloc_id = module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
+                                .map_err(CodegenError::ModuleError)?;
+                            let gc_alloc_ref = module.declare_func_in_func(gc_alloc_id, builder.func);
+
+                            let size = builder.ins().iconst(I64, 16);
+                            let alloc_call = builder.ins().call(gc_alloc_ref, &[size]);
+                            let ptr = builder.inst_results(alloc_call)[0];
+
+                            let disc_val = builder.ins().iconst(I32, some_disc);
+                            builder.ins().store(MemFlags::new(), disc_val, ptr, 0);
+                            builder.ins().store(MemFlags::new(), value, ptr, 8);
+
+                            ptr
+                        } else {
+                            // Pack: discriminant in high 32 bits, value in low 32 bits
+                            let disc_64 = builder.ins().iconst(I64, some_disc);
+                            let disc_shifted = builder.ins().ishl_imm(disc_64, 32);
+                            let value_32 = builder.ins().ireduce(I32, value);
+                            let value_64 = builder.ins().uextend(I64, value_32);
+                            builder.ins().bor(disc_shifted, value_64)
+                        };
+
+                        builder.ins().jump(merge_block, &[some_value]);
+
+                        // None block: create Option::None
+                        builder.switch_to_block(none_block);
+                        builder.seal_block(none_block);
+
+                        let none_disc_64 = builder.ins().iconst(I64, none_disc);
+                        let none_value = builder.ins().ishl_imm(none_disc_64, 32);
+
+                        builder.ins().jump(merge_block, &[none_value]);
+
+                        // Merge block
+                        builder.switch_to_block(merge_block);
+                        builder.seal_block(merge_block);
+
+                        let result = builder.block_params(merge_block)[0];
                         Ok(result)
                     }
                     "append" => {

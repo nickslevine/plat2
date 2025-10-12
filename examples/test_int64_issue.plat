@@ -1,0 +1,34 @@
+use std::collections;
+
+fn main() -> Int32 {
+  print(value = "Creating Int64Queue...");
+  let empty: List[Int64] = [];
+  let q: collections::Int64Queue = collections::Int64Queue.init(items = empty);
+
+  print(value = "Queue created!");
+  print(value = "is_empty: ${q.is_empty()}");
+  print(value = "size: ${q.size()}");
+
+  print(value = "Enqueueing 100i64...");
+  q.enqueue(value = 100i64);
+
+  print(value = "After enqueue, size: ${q.size()}");
+
+  print(value = "Enqueueing 200i64...");
+  q.enqueue(value = 200i64);
+
+  print(value = "After second enqueue, size: ${q.size()}");
+
+  print(value = "Dequeuing...");
+  let val: Option<Int64> = q.dequeue();
+
+  print(value = "Dequeued! Matching...");
+  let unwrapped: Int64 = match val {
+    Option::Some(v: Int64) -> v,
+    Option::None -> -1i64
+  };
+
+  print(value = "Unwrapped value: ${unwrapped}");
+
+  return 0;
+}

@@ -1,0 +1,37 @@
+fn main() -> Int32 {
+  print(value = "Creating List[Int64]...");
+  let nums: List[Int64] = [];
+
+  print(value = "Pushing 100i64...");
+  nums.push(item = 100i64);
+
+  print(value = "Pushing 200i64...");
+  nums.push(item = 200i64);
+
+  print(value = "Length: ${nums.length()}");
+
+  print(value = "Accessing index 0...");
+  let first: Option<Int64> = nums[0];
+
+  print(value = "Matching first...");
+  let val: Int64 = match first {
+    Option::Some(v: Int64) -> v,
+    Option::None -> -1i64
+  };
+
+  print(value = "First value: ${val}");
+
+  print(value = "Popping...");
+  let popped: Option<Int64> = nums.pop();
+
+  print(value = "Matching popped...");
+  let popped_val: Int64 = match popped {
+    Option::Some(v: Int64) -> v,
+    Option::None -> -1i64
+  };
+
+  print(value = "Popped value: ${popped_val}");
+  print(value = "Final length: ${nums.length()}");
+
+  return 0;
+}

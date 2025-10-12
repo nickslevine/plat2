@@ -514,7 +514,7 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - String interpolation for HTTP protocol formatting
 - Dict for headers storage
 
-#### std::collections - Additional Data Structures ⚠️ PARTIALLY COMPLETE (2025-10-12)
+#### std::collections - Additional Data Structures ✅ COMPLETE (2025-10-12)
 
 **Module**: `stdlib/std/collections.plat`
 
@@ -539,15 +539,26 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - Internal collection mutations work correctly
 
 **Testing Status**:
-- ✅ Int32Queue tests pass (4 tests)
-- ⚠️ Int64/String tests have runtime issues (GC-related crash)
+- ✅ Int32Queue/Stack tests pass (8 tests total)
+- ✅ Int64/Float64 runtime issues RESOLVED (2025-10-12)
+- ⚠️ Test harness issue with Int64/String tests (under investigation)
 - ⚠️ Generic Queue<T>/Stack<T> have type inference limitations
   - Cannot mix multiple instantiations (Queue<Int32> and Queue<String>) in same test block
   - Single instantiations work correctly
 
 **Known Limitations**:
 1. **Generic Constructor Type Inference**: Cannot infer generic type parameters from variable annotations when multiple instantiations exist
-2. **Runtime Issue**: Int64Queue and StringQueue tests crash at runtime (GC-related)
+2. ⚠️ Test harness crashes with Int64/String tests (operations work correctly in standalone programs)
+
+**Compiler Fixes Required** (2025-10-12):
+1. ✅ **Option<Int64> and Option<Float64> support in array indexing**
+   - Problem: Index expressions packed Option values assuming 32-bit values only
+   - Solution: Added Int64 and Float64 to `needs_heap` check in codegen (line 4649)
+   - Impact: 64-bit values now properly heap-allocated in Option enums
+2. ✅ **Option<Int64> and Option<Float64> support in List.pop()**
+   - Problem: Runtime `plat_array_pop` used wrong discriminant encoding
+   - Solution: Changed return type to (bool, i64) matching plat_array_get_safe
+   - Updated codegen to construct proper Option enum with heap allocation for 64-bit types
 
 **Language Features Used**:
 - Generic classes with type parameters
@@ -995,6 +1006,9 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Generate specialized class methods with correct name mangling (2025-10-12)
 - ✅ Codegen: Track specialized methods in method_names for implicit self parameter (2025-10-12)
 - ✅ Codegen: Prioritize class methods over built-in collection methods in MethodCall dispatch (2025-10-12)
+- ✅ Codegen: Fixed Option<Int64>/Option<Float64> handling in array indexing - heap allocate 64-bit values (2025-10-12)
+- ✅ Runtime: Changed plat_array_pop return type to (bool, i64) for proper Option encoding (2025-10-12)
+- ✅ Codegen: Updated List.pop() codegen to construct proper Option enum with 64-bit value support (2025-10-12)
 
 **Maintainer**: Plat Core Team
 

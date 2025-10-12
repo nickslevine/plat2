@@ -403,21 +403,19 @@ pub extern "C" fn plat_array_append(array_ptr: *mut RuntimeArray, value: i64) ->
 }
 
 /// Remove and return the last element from the array
-/// Returns Option<T>: Some(value) if array is non-empty, None if empty
-/// Option encoding: discriminant in high 32 bits, value in low 32 bits (for i32/i64)
+/// Returns (found: bool, value: i64) where found=true means Some(value), found=false means None
 #[no_mangle]
-pub extern "C" fn plat_array_pop(array_ptr: *mut RuntimeArray) -> i64 {
+pub extern "C" fn plat_array_pop(array_ptr: *mut RuntimeArray) -> (bool, i64) {
     if array_ptr.is_null() {
-        // Return Option::None (discriminant = 1, shifted left by 32)
-        return 1i64 << 32;
+        return (false, 0);
     }
 
     unsafe {
         let array = &mut *array_ptr;
 
-        // If array is empty, return Option::None
+        // If array is empty, return None
         if array.length == 0 {
-            return 1i64 << 32;
+            return (false, 0);
         }
 
         // Decrease length first
@@ -449,15 +447,11 @@ pub extern "C" fn plat_array_pop(array_ptr: *mut RuntimeArray) -> i64 {
             _ => {
                 // Unsupported type, restore length and return None
                 array.length += 1;
-                return 1i64 << 32;
+                return (false, 0);
             }
         };
 
-        // Return Option::Some(value) - discriminant = 0, value in appropriate position
-        // For pointers/i64: value is the pointer itself
-        // For i32: value goes in low 32 bits, discriminant in high 32 bits
-        // Since we return i64, we return the value directly (which represents Some(value))
-        value
+        (true, value)
     }
 }
 

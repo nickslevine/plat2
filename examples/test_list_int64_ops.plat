@@ -1,0 +1,51 @@
+fn test_indexing_and_push() {
+  print(value = "Test 1: Simple push and index");
+  let nums: List[Int64] = [];
+  nums.push(item = 10i64);
+  nums.push(item = 20i64);
+
+  let first: Option<Int64> = nums[0];
+  let val: Int64 = match first {
+    Option::Some(v: Int64) -> v,
+    Option::None -> -1i64
+  };
+  print(value = "First value: ${val}");
+}
+
+fn test_dequeue_pattern() {
+  print(value = "Test 2: Dequeue pattern (create new list)");
+  let items: List[Int64] = [];
+  items.push(item = 100i64);
+  items.push(item = 200i64);
+  items.push(item = 300i64);
+
+  print(value = "Original length: ${items.length()}");
+
+  // Simulate dequeue: get first, then create new list without it
+  let first: Option<Int64> = items[0];
+  let first_val: Int64 = match first {
+    Option::Some(v: Int64) -> v,
+    Option::None -> -1i64
+  };
+  print(value = "First value: ${first_val}");
+
+  let new_items: List[Int64] = [];
+  let len: Int32 = items.length();
+  print(value = "Creating new list without first element...");
+  for (i: Int32 in 1..len) {
+    let elem: Option<Int64> = items[i];
+    let unwrapped: Int64 = match elem {
+      Option::Some(v: Int64) -> v,
+      Option::None -> 0i64
+    };
+    new_items.push(item = unwrapped);
+  }
+
+  print(value = "New list length: ${new_items.length()}");
+}
+
+fn main() -> Int32 {
+  test_indexing_and_push();
+  test_dequeue_pattern();
+  return 0;
+}
