@@ -229,6 +229,12 @@ Time: 0.007s
    - Sub-10ms compilation for cached modules
    - Incremental compilation support
 
+5. **Generic Class Support** (Fixed 2025-10-12)
+   - Generic classes like `Queue<T>` and `Stack<T>` fully functional
+   - Method calls resolve correctly with proper name mangling
+   - Works with both cached and non-cached modules
+   - String interpolation with generic methods supported
+
 ### ✅ Previously Fixed Bugs
 
 **Generic Method Name Resolution** (**FIXED** - 2025-10-12)

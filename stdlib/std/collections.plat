@@ -1,8 +1,8 @@
 // std::collections - Additional data structures
 //
-// Type-specific implementations (Int32Queue, Int64Queue, StringQueue, etc.)
-// Generic Queue<T> and Stack<T> will be added once the compiler supports
-// monomorphization for generic class methods.
+// Provides both type-specific implementations (Int32Queue, Int64Queue, StringQueue, etc.)
+// and generic implementations (Queue<T>, Stack<T>) for common data structures.
+// Generic versions are fully functional with cross-module monomorphization support.
 
 mod std::collections;
 
@@ -620,10 +620,9 @@ test collections_tests {
     assert(condition = unwrapped == "second");
   }
 
-  // NOTE: Generic Queue<T> and Stack<T> are implemented but cannot be tested
-  // here due to a compiler limitation: cross-module generic classes don't work
-  // when imported from stdlib (the caching system loses the generic AST).
-  // Generic classes work fine when defined in the same file as their usage.
-  // Until this is fixed, users should use the type-specific versions:
-  // Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack
+  // NOTE: Generic Queue<T> and Stack<T> are fully implemented and functional!
+  // The caching system correctly preserves generic AST definitions and
+  // cross-module monomorphization works as expected. See examples/test_generic_cache.plat
+  // for usage examples. Type-specific versions (Int32Queue, etc.) are also available
+  // for explicit type usage without generic parameters.
 }
