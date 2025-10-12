@@ -1,7 +1,7 @@
 /// Cranelift-based code generation for the Plat language
 /// Generates native machine code from the Plat AST
 
-use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, Pattern, Program, Statement, UnaryOp, FloatType};
+use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, Parameter, Pattern, Program, Statement, UnaryOp, FloatType};
 use plat_ast::Type as AstType;
 use plat_hir::HirType;
 use plat_diags::Span;
@@ -1048,6 +1048,10 @@ impl CodeGenerator {
             }
         }
 
+        // Generate specialized versions of generic functions BEFORE generating function bodies
+        // (so that calls to specialized functions can be resolved)
+        self.generate_specialized_functions(program)?;
+
         // Generate vtables for classes with virtual methods
         self.generate_vtables(program)?;
 
@@ -1089,9 +1093,6 @@ impl CodeGenerator {
                 }
             }
         }
-
-        // Generate specialized versions of generic functions
-        self.generate_specialized_functions(program)?;
 
         // Finalize the module and return object code
         let object_product = self.module.finish();
@@ -1309,8 +1310,11 @@ impl CodeGenerator {
     fn generate_specialized_functions(&mut self, program: &Program) -> Result<(), CodegenError> {
         eprintln!("DEBUG generate_specialized_functions: Called with {} generic instantiations", self.generic_instantiations.len());
 
+        // Clone the generic_instantiations to avoid borrow checker issues
+        let generic_instantiations = self.generic_instantiations.clone();
+
         // For each generic function that was instantiated, generate specialized versions
-        for (base_name, type_arg_sets) in &self.generic_instantiations {
+        for (base_name, type_arg_sets) in &generic_instantiations {
             eprintln!("DEBUG: Generic function '{}' has {} instantiation(s)", base_name, type_arg_sets.len());
 
             // Find the original generic function in the program
@@ -1323,18 +1327,22 @@ impl CodeGenerator {
                     let specialized_name = Self::mangle_generic_name(base_name, type_args);
                     eprintln!("DEBUG: Generating specialized function: {} (from {})", specialized_name, base_name);
 
-                    // TODO: Actually generate the specialized function with type substitution
-                    // For now, this is a placeholder that demonstrates the data flow works
-                    //
-                    // Full implementation would:
-                    // 1. Create a modified AST with type parameters substituted
-                    // 2. Declare the specialized function with concrete types
-                    // 3. Generate the function body with proper type conversions
-                    //
-                    // This requires:
-                    // - Type substitution in AST (replace TypeParameter with concrete types)
-                    // - Proper Cranelift type mappings for value types (Int32, Bool, Float64)
-                    // - Call site updates to use mangled names
+                    // Create type substitution map (type param name -> concrete HirType)
+                    let mut type_subst: HashMap<String, HirType> = HashMap::new();
+                    for (i, type_param) in func.type_params.iter().enumerate() {
+                        if i < type_args.len() {
+                            type_subst.insert(type_param.clone(), type_args[i].clone());
+                        }
+                    }
+
+                    // Create specialized function AST with type substitution
+                    let specialized_func = self.specialize_function_ast(func, &type_subst)?;
+
+                    // Declare the specialized function
+                    self.declare_function_with_name(&specialized_name, &specialized_func)?;
+
+                    // Generate the specialized function body
+                    self.generate_function_with_name(&specialized_name, &specialized_func)?;
                 }
             } else {
                 eprintln!("WARNING: Generic function '{}' not found in program", base_name);
@@ -1404,6 +1412,148 @@ impl CodeGenerator {
             HirType::Unit => "Unit".to_string(),
             HirType::Never => "Never".to_string(),
         }
+    }
+
+    /// Convert HirType to AST Type
+    fn hir_type_to_ast_type(hir_ty: &HirType) -> AstType {
+        match hir_ty {
+            HirType::Bool => AstType::Bool,
+            HirType::Int8 => AstType::Int8,
+            HirType::Int16 => AstType::Int16,
+            HirType::Int32 => AstType::Int32,
+            HirType::Int64 => AstType::Int64,
+            HirType::Float8 => AstType::Float8,
+            HirType::Float16 => AstType::Float16,
+            HirType::Float32 => AstType::Float32,
+            HirType::Float64 => AstType::Float64,
+            HirType::String => AstType::String,
+            HirType::List(inner) => AstType::List(Box::new(Self::hir_type_to_ast_type(inner))),
+            HirType::Dict(k, v) => AstType::Dict(
+                Box::new(Self::hir_type_to_ast_type(k)),
+                Box::new(Self::hir_type_to_ast_type(v))
+            ),
+            HirType::Set(inner) => AstType::Set(Box::new(Self::hir_type_to_ast_type(inner))),
+            HirType::Enum(name, type_args) => {
+                let args = type_args.iter().map(|arg| Self::hir_type_to_ast_type(arg)).collect();
+                AstType::Named(name.clone(), args)
+            }
+            HirType::Class(name, type_args) => {
+                let args = type_args.iter().map(|arg| Self::hir_type_to_ast_type(arg)).collect();
+                AstType::Named(name.clone(), args)
+            }
+            HirType::TypeParameter(name) => AstType::Named(name.clone(), vec![]),
+            HirType::Newtype(name) => AstType::Named(name.clone(), vec![]),
+            HirType::Task(inner) => {
+                let args = vec![Self::hir_type_to_ast_type(inner)];
+                AstType::Named("Task".to_string(), args)
+            }
+            HirType::Channel(inner) => {
+                let args = vec![Self::hir_type_to_ast_type(inner)];
+                AstType::Named("Channel".to_string(), args)
+            }
+            HirType::Unit => AstType::Named("Unit".to_string(), vec![]),
+            HirType::Never => AstType::Named("Never".to_string(), vec![]),
+        }
+    }
+
+    /// Substitute type parameters in AST Type
+    fn substitute_type_in_ast(ast_ty: &AstType, type_subst: &HashMap<String, HirType>) -> AstType {
+        match ast_ty {
+            // Primitive types don't need substitution
+            AstType::Bool | AstType::Int8 | AstType::Int16 | AstType::Int32 | AstType::Int64 |
+            AstType::Float8 | AstType::Float16 | AstType::Float32 | AstType::Float64 | AstType::String => ast_ty.clone(),
+
+            // Recursive types
+            AstType::List(inner) => AstType::List(Box::new(Self::substitute_type_in_ast(inner, type_subst))),
+            AstType::Dict(k, v) => AstType::Dict(
+                Box::new(Self::substitute_type_in_ast(k, type_subst)),
+                Box::new(Self::substitute_type_in_ast(v, type_subst))
+            ),
+            AstType::Set(inner) => AstType::Set(Box::new(Self::substitute_type_in_ast(inner, type_subst))),
+
+            // Named types: check if it's a type parameter that needs substitution
+            AstType::Named(name, args) => {
+                if args.is_empty() && type_subst.contains_key(name) {
+                    // This is a type parameter - substitute it
+                    Self::hir_type_to_ast_type(&type_subst[name])
+                } else {
+                    // Regular named type or generic with args - recurse on args
+                    let new_args = args.iter()
+                        .map(|arg| Self::substitute_type_in_ast(arg, type_subst))
+                        .collect();
+                    AstType::Named(name.clone(), new_args)
+                }
+            }
+        }
+    }
+
+    /// Substitute types in an expression recursively
+    /// For now, expressions don't contain explicit type annotations that need substitution,
+    /// so we just clone them. The type checker will infer the correct types.
+    fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<String, HirType>) -> Expression {
+        expr.clone()
+    }
+
+    /// Substitute types in a statement recursively
+    fn substitute_types_in_statement(stmt: &Statement, type_subst: &HashMap<String, HirType>) -> Statement {
+        match stmt {
+            Statement::Let { name, ty, value, span } => {
+                Statement::Let {
+                    name: name.clone(),
+                    ty: Self::substitute_type_in_ast(ty, type_subst),
+                    value: Self::substitute_types_in_expression(value, type_subst),
+                    span: span.clone(),
+                }
+            }
+            Statement::Var { name, ty, value, span } => {
+                Statement::Var {
+                    name: name.clone(),
+                    ty: Self::substitute_type_in_ast(ty, type_subst),
+                    value: Self::substitute_types_in_expression(value, type_subst),
+                    span: span.clone(),
+                }
+            }
+            // For other statements, just clone for now
+            _ => stmt.clone(),
+        }
+    }
+
+    /// Create a specialized version of a generic function with type substitution
+    fn specialize_function_ast(&self, func: &ast::Function, type_subst: &HashMap<String, HirType>) -> Result<ast::Function, CodegenError> {
+        // Substitute types in parameters
+        let specialized_params: Vec<Parameter> = func.params.iter().map(|param| {
+            Parameter {
+                name: param.name.clone(),
+                ty: Self::substitute_type_in_ast(&param.ty, type_subst),
+                default_value: param.default_value.as_ref().map(|expr| Self::substitute_types_in_expression(expr, type_subst)),
+                span: param.span.clone(),
+            }
+        }).collect();
+
+        // Substitute types in return type
+        let specialized_return_type = func.return_type.as_ref().map(|ty| Self::substitute_type_in_ast(ty, type_subst));
+
+        // Substitute types in function body
+        let specialized_body = Block {
+            statements: func.body.statements.iter()
+                .map(|stmt| Self::substitute_types_in_statement(stmt, type_subst))
+                .collect(),
+            span: func.body.span.clone(),
+        };
+
+        // Create specialized function (without type parameters)
+        Ok(ast::Function {
+            name: func.name.clone(), // Name will be mangled by caller
+            type_params: vec![], // Specialized functions are not generic
+            params: specialized_params,
+            return_type: specialized_return_type,
+            body: specialized_body,
+            is_mutable: func.is_mutable,
+            is_virtual: func.is_virtual,
+            is_override: func.is_override,
+            is_public: func.is_public,
+            span: func.span.clone(),
+        })
     }
 
     fn generate_statement_helper(
