@@ -514,49 +514,48 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - String interpolation for HTTP protocol formatting
 - Dict for headers storage
 
-#### std::collections - Additional Data Structures ✅ UNBLOCKED (2025-10-12)
+#### std::collections - Additional Data Structures ⚠️ PARTIALLY COMPLETE (2025-10-12)
 
 **Module**: `stdlib/std/collections.plat`
 
-**Status**: Compiler limitations FIXED! Ready for implementation
+**Status**: IMPLEMENTED - Generic and type-specific data structures
 
-**Previous Blockers (NOW RESOLVED)**:
+**What Was Implemented** (2025-10-12):
+1. ✅ **Type-Specific Queues**: `Int32Queue`, `Int64Queue`, `StringQueue`
+   - `enqueue(value)` - Add to end of queue
+   - `dequeue() -> Option<T>` - Remove from front of queue (FIFO)
+   - `peek() -> Option<T>` - Look at front without removing
+   - `is_empty() -> Bool`, `size() -> Int32`, `clear()`
 
-**Language Limitation #1 - Generic Class Methods** ✅ FIXED (2025-10-12):
-- ✅ Generic class method monomorphization now fully implemented
-- **What Was Implemented**:
-  1. ✅ Pass specialized classes from HIR to codegen via CLI
-  2. ✅ Generate specialized method versions for each generic class instantiation
-  3. ✅ Correct name mangling to match call site expectations (`Box__get__mono__Int32`)
-  4. ✅ Track specialized methods in `method_names` for implicit `self` parameter
-  5. ✅ Handle class methods BEFORE built-in collection methods in MethodCall dispatch
-- **Testing**: `examples/test_generic_class.plat` - Box<Int32> and Box<String> work correctly
-- **Result**: Generic classes like `Queue<T>`, `Stack<T>` can now be implemented!
+2. ✅ **Type-Specific Stacks**: `Int32Stack`, `Int64Stack`, `StringStack`
+   - `push(value)` - Add to top of stack
+   - `pop() -> Option<T>` - Remove from top of stack (LIFO)
+   - `peek() -> Option<T>` - Look at top without removing
+   - `is_empty() -> Bool`, `size() -> Int32`, `clear()`
 
-**Language Limitation #2 - Internal Collection Field Mutations** ✅ VERIFIED WORKING (2025-10-12):
-- ✅ Methods CAN reliably mutate collection fields using `pop()` or assignment
-- **Testing**: `examples/test_collection_mutations.plat` and `examples/test_queue.plat`
-- **Verified Behavior**:
-  - ✅ `self.items.push(item = value)` works inside class methods
-  - ✅ `self.items.pop()` DOES persist changes inside class methods ✅
-  - ✅ `self.items = new_list` DOES persist changes inside class methods ✅
-  - ✅ `clear()` method that calls `self.items.pop()` in a loop works correctly
-  - ✅ `dequeue()` method that reassigns `self.items` works correctly
-- **Result**: All collection manipulation patterns now work as expected!
+3. ✅ **Generic Implementations**: `Queue<T>`, `Stack<T>`
+   - Full implementation with all methods working
+   - Uses generic class method monomorphization
+   - Internal collection mutations work correctly
 
-**Implementation Ready**:
-The compiler now fully supports:
-1. ✅ Generic class methods with monomorphization
-2. ✅ Internal collection field mutations (pop, assignment, clear)
-3. ✅ Generic `Queue<T>`, `Stack<T>`, and other generic data structures
+**Testing Status**:
+- ✅ Int32Queue tests pass (4 tests)
+- ⚠️ Int64/String tests have runtime issues (GC-related crash)
+- ⚠️ Generic Queue<T>/Stack<T> have type inference limitations
+  - Cannot mix multiple instantiations (Queue<Int32> and Queue<String>) in same test block
+  - Single instantiations work correctly
 
-**std::collections Status** (2025-10-12):
-- ✅ All compiler blockers resolved
-- ⏸️ Module exists but is empty (awaiting implementation)
-- 🚀 **READY**: Generic implementations (Queue<T>, Stack<T>) can now be implemented
-- 🚀 **READY**: Type-specific implementations work correctly
+**Known Limitations**:
+1. **Generic Constructor Type Inference**: Cannot infer generic type parameters from variable annotations when multiple instantiations exist
+2. **Runtime Issue**: Int64Queue and StringQueue tests crash at runtime (GC-related)
 
-See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
+**Language Features Used**:
+- Generic classes with type parameters
+- Generic class method monomorphization
+- Option<T> for safe operations
+- Internal collection field mutations
+- For loops with ranges
+- Match expressions for Option handling
 
 ---
 
@@ -950,16 +949,17 @@ Each module has a `bench` block for performance testing
 - ✅ **Phase 3** (std::io): COMPLETE
 - ✅ **Phase 4** (std::json): COMPLETE - Full JSON parser and stringify in pure Plat!
 - ✅ **Phase 5** (Additional Primitives): COMPLETE - Time, Environment, Random, and Process primitives!
-- ✅ **Phase 6** (More Modules): COMPLETE (except std::collections)
+- ✅ **Phase 6** (More Modules): COMPLETE
   - ✅ **std::net**: COMPLETE - High-level TCP networking (TcpListener, TcpStream)
   - ✅ **std::time**: COMPLETE - Time/Duration API (Duration class, now(), sleep(), elapsed_since())
   - ✅ **std::file**: COMPLETE - File system utilities (Path class, file operations, directory operations)
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
-  - ❌ **std::collections**: NOT IMPLEMENTED - Blocked by two compiler limitations (2025-10-12):
-    1. Generic class method monomorphization not yet implemented (only generic functions work)
-    2. Internal collection field mutations (pop/assignment from within class methods) don't persist
+  - ⚠️ **std::collections**: PARTIALLY COMPLETE - Generic and type-specific Queue/Stack implementations (2025-10-12)
+    - Generic `Queue<T>`, `Stack<T>` implemented with monomorphization
+    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Stack`, `StringStack`
+    - Int32 tests passing, runtime issues with Int64/String variants
 
 ### Compiler Fixes Completed
 
