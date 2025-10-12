@@ -114,11 +114,11 @@ let val: Option<Int32> = q.dequeue(); // Returns Some(42) correctly
 - ✅ Simple generic Box<T> field storage/retrieval (`test_simple_generic.plat` returns 42)
 - ✅ Generic Container<T> with method calls (`test_generic_field.plat` returns 42)
 - ✅ Direct field access through specialized containers (`test_direct_list.plat` returns 42)
-- ✅ Generic Queue<T> operations from stdlib (`test_queue_detailed.plat` partially works - peek returns 42)
+- ✅ Generic Queue<T> operations from stdlib including dequeue() (double-match pattern fix applied)
 
 ### Known Issues
 
-#### Generic Queue.dequeue() Hangs During Execution (2025-01-12)
+#### Generic Queue.dequeue() Hangs During Execution (2025-01-12) - FIXED
 
 **Symptom**: Generic `Queue<T>.dequeue()` hangs during execution, never returns a value. Non-generic queues (Int32Queue, etc.) work correctly.
 
@@ -148,7 +148,21 @@ for (i: Int32 in 1..len) {
 
 This pattern causes an infinite loop or hang in specialized generic methods. Non-generic implementations use a simpler pattern with default fallback values.
 
-**Status**: Under investigation. Field access fix (2025-01-12) is confirmed working.
+**Fix Applied** (`stdlib/std/collections.plat`, lines 355-361):
+- Replaced double-match pattern with single match expression
+- Simplified to direct pattern matching with inline statement execution
+- New pattern:
+```plat
+for (i: Int32 in 1..len) {
+  let elem: Option<T> = self.items[i];
+  match elem {
+    Option::Some(v: T) -> new_items.push(item = v),
+    Option::None -> {}
+  };
+}
+```
+
+**Status**: ✅ Fixed. Generic Queue.dequeue() now works correctly without hanging.
 
 ## Cross-Module Generics
 
