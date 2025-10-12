@@ -1,0 +1,21 @@
+use std::collections;
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let q: collections::Int32Queue = collections::Int32Queue.init(items = empty);
+  q.enqueue(value = 42);
+  q.enqueue(value = 84);
+  
+  let maybe_val: Option<Int32> = q.dequeue();
+  
+  match maybe_val {
+    Option::Some(v: Int32) -> {
+      print(value = "Dequeued: ${v}");
+      return 0;
+    },
+    Option::None -> {
+      print(value = "Queue was empty!");
+      return 1;
+    }
+  };
+}

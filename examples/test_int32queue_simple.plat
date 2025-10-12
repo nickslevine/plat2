@@ -1,0 +1,17 @@
+use std::collections;
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let q: collections::Int32Queue = collections::Int32Queue.init(items = empty);
+  
+  let s1: Int32 = q.size();
+  print(value = "Initial size: ${s1}");
+  
+  q.enqueue(value = 42);
+  q.enqueue(value = 84);
+  
+  let s2: Int32 = q.size();
+  print(value = "After enqueue: ${s2}");
+  
+  return 0;
+}

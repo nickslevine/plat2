@@ -560,11 +560,15 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - ✅ Caching: Saves `.generics.json` alongside `.o` files in `target/stdlib-cache/`
    - ✅ Loading: Cached generic definitions passed to codegen for specialization
    - ✅ Monomorphization: Codegen generates specialized methods from cached generic AST
-   - ⚠️ **Remaining issue**: Method resolution in specialized classes (self-referential calls)
-     - When specialized method calls another method on `self`, it tries to call non-specialized version
-     - Example: `Queue<Int32>::dequeue()` calls `self.is_empty()` → looks for `Queue::is_empty` instead of `Queue__mono__Int32::is_empty`
-     - This is a separate codegen issue, not related to caching
-   - **Current workaround**: Use type-specific classes (Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack) which don't have this issue
+   - ✅ **RESOLVED (2025-10-12)**: Method resolution in specialized classes (self-referential calls)
+     - **Problem**: When specialized method calls another method on `self`, it tried to call non-specialized version
+     - **Example**: `Queue<Int32>::dequeue()` calls `self.is_empty()` → looked for `Queue::is_empty` instead of `Queue__mono__Int32::is_empty`
+     - **Solution Implemented**:
+       1. Added `current_specialized_context: Option<(String, Vec<HirType>)>` field to track context during method generation
+       2. Updated `generate_specialized_class_methods` to use two-pass approach: declare all methods first, then generate bodies
+       3. Modified MethodCall handler to check if object is `self` and use specialized context to resolve method names
+       4. Added stdlib module prefix fallback for cross-module generic class method lookups
+     - **Status**: Self-referential method calls now work correctly in specialized generic classes
 
 **Compiler Fixes Required** (2025-10-12):
 1. ✅ **Option<Int64> and Option<Float64> support in array indexing**

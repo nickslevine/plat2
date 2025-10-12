@@ -89,6 +89,7 @@ pub struct CodeGenerator {
     call_site_type_args: HashMap<Span, Vec<HirType>>, // Maps call site spans to their type arguments
     all_programs: Vec<ast::Program>, // Store all programs for cross-module lookups
     cached_generics: Vec<plat_modules::GenericDefinitions>, // Generic definitions from cached modules
+    current_specialized_context: Option<(String, Vec<HirType>)>, // Track (base_class_name, type_args) when generating specialized methods
 }
 
 impl CodeGenerator {
@@ -729,6 +730,7 @@ impl CodeGenerator {
             call_site_type_args: HashMap::new(),
             all_programs: Vec::new(),
             cached_generics: Vec::new(),
+            current_specialized_context: None,
         })
     }
 
@@ -1489,7 +1491,8 @@ impl CodeGenerator {
                 &function.return_type,
                 self.test_mode,
                 symbol_table,
-                call_site_type_args_ref
+                call_site_type_args_ref,
+                self.current_specialized_context.as_ref()
             )?;
         }
 
@@ -1631,6 +1634,9 @@ impl CodeGenerator {
 
             if let Some(class) = generic_class {
                 eprintln!("DEBUG: Found generic class '{}' with {} methods", base_name, class.methods.len());
+                for (i, m) in class.methods.iter().enumerate() {
+                    eprintln!("DEBUG:   Method {}: {}", i, m.name);
+                }
 
                 // Extract type arguments from specialized class name
                 // For "Box__mono__Int32", we need to extract [Int32]
@@ -1644,10 +1650,18 @@ impl CodeGenerator {
                     }
                 }
 
-                // Generate specialized versions of each method
+                // Two-pass approach to handle forward references:
+                // Pass 1: Declare all specialized methods
+                // Pass 2: Generate all method bodies
+
+                let mut specialized_methods = Vec::new();
+
+                // Pass 1: Declare all methods
                 for method in &class.methods {
+                    eprintln!("DEBUG: Processing method '{}'", method.name);
                     // Skip the init method for now (constructor is handled separately)
                     if method.name == "init" {
+                        eprintln!("DEBUG: Skipping init method");
                         continue;
                     }
 
@@ -1656,7 +1670,7 @@ impl CodeGenerator {
                     // So we need to generate the same pattern
                     let base_method_name = format!("{}__{}", base_name, method.name);
                     let specialized_method_name = Self::mangle_generic_name(&base_method_name, &type_args);
-                    eprintln!("DEBUG: Generating specialized method: {} (from {}.{})", specialized_method_name, base_name, method.name);
+                    eprintln!("DEBUG: Declaring specialized method: {} (from {}.{})", specialized_method_name, base_name, method.name);
 
                     // Create specialized method AST with type substitution
                     let specialized_method = self.specialize_function_ast(method, &type_subst)?;
@@ -1665,10 +1679,31 @@ impl CodeGenerator {
                     self.method_names.insert(specialized_method_name.clone());
 
                     // Declare the specialized method
-                    self.declare_function_with_name(&specialized_method_name, &specialized_method)?;
+                    if let Err(e) = self.declare_function_with_name(&specialized_method_name, &specialized_method) {
+                        eprintln!("ERROR: Failed to declare specialized method '{}': {:?}", specialized_method_name, e);
+                        return Err(e);
+                    }
+
+                    // Store for body generation in pass 2
+                    specialized_methods.push((specialized_method_name, specialized_method));
+                }
+
+                // Pass 2: Generate all method bodies
+                for (specialized_method_name, specialized_method) in &specialized_methods {
+                    eprintln!("DEBUG: Generating body for specialized method: {}", specialized_method_name);
+
+                    // Set specialized context before generating method body
+                    self.current_specialized_context = Some((base_name.to_string(), type_args.clone()));
 
                     // Generate the specialized method body
-                    self.generate_function_with_name(&specialized_method_name, &specialized_method)?;
+                    if let Err(e) = self.generate_function_with_name(specialized_method_name, specialized_method) {
+                        eprintln!("ERROR: Failed to generate specialized method '{}': {:?}", specialized_method_name, e);
+                        return Err(e);
+                    }
+
+                    // Clear specialized context after generating method body
+                    self.current_specialized_context = None;
+                    eprintln!("DEBUG: Successfully generated specialized method '{}'", specialized_method_name);
                 }
             } else {
                 eprintln!("WARNING: Generic class '{}' not found in program", base_name);
@@ -1944,11 +1979,12 @@ impl CodeGenerator {
         function_return_type: &Option<AstType>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<bool, CodegenError> {
         match statement {
             Statement::Let { name, ty, value, .. } => {
-                let val = Self::generate_expression_with_expected_type(builder, value, Some(ty), variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let val = Self::generate_expression_with_expected_type(builder, value, Some(ty), variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                 let var = Variable::from_u32(*variable_counter);
                 *variable_counter += 1;
 
@@ -1963,7 +1999,7 @@ impl CodeGenerator {
                 Ok(false)
             }
             Statement::Var { name, ty, value, .. } => {
-                let val = Self::generate_expression_with_expected_type(builder, value, Some(ty), variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let val = Self::generate_expression_with_expected_type(builder, value, Some(ty), variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                 let var = Variable::from_u32(*variable_counter);
                 *variable_counter += 1;
 
@@ -1979,7 +2015,7 @@ impl CodeGenerator {
             }
             Statement::Return { value, .. } => {
                 if let Some(expr) = value {
-                    let val = Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let val = Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     // Special handling for main returning Result/Option
                     if function_name == "main" && function_return_type.as_ref().map_or(false, |ty| Self::is_result_or_option_with_int_return(ty)) {
@@ -2087,12 +2123,12 @@ impl CodeGenerator {
                 Ok(true)
             }
             Statement::Expression(expr) => {
-                Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                 Ok(false)
             }
             Statement::Print { value, .. } => {
                 // Generate the value to print
-                let val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 // Call the print runtime function
                 // For now, we need to declare the print function if it's not already declared
@@ -2119,7 +2155,7 @@ impl CodeGenerator {
             }
             Statement::If { condition, then_branch, else_branch, .. } => {
                 // Evaluate condition
-                let condition_val = Self::generate_expression_helper(builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let condition_val = Self::generate_expression_helper(builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 // Convert condition to boolean (non-zero = true)
                 let _zero = builder.ins().iconst(I32, 0);
@@ -2141,7 +2177,7 @@ impl CodeGenerator {
                     then_has_return |= Self::generate_statement_helper(
                         builder, stmt, variables, variable_types, variable_counter,
                         functions, module, string_counter, class_metadata, type_aliases,
-                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                 }
                 if !then_has_return {
@@ -2157,7 +2193,7 @@ impl CodeGenerator {
                         else_has_return |= Self::generate_statement_helper(
                             builder, stmt, variables, variable_types, variable_counter,
                             functions, module, string_counter, class_metadata, type_aliases,
-                            function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                            function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                     }
                 }
@@ -2182,7 +2218,7 @@ impl CodeGenerator {
 
                 // Loop header: evaluate condition
                 builder.switch_to_block(loop_header);
-                let condition_val = Self::generate_expression_helper(builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let condition_val = Self::generate_expression_helper(builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                 let _zero = builder.ins().iconst(I32, 0);
                 let condition_bool = builder.ins().icmp_imm(IntCC::NotEqual, condition_val, 0);
                 builder.ins().brif(condition_bool, loop_body, &[], loop_exit, &[]);
@@ -2194,7 +2230,7 @@ impl CodeGenerator {
                     body_has_return |= Self::generate_statement_helper(
                         builder, stmt, variables, variable_types, variable_counter,
                         functions, module, string_counter, class_metadata, type_aliases,
-                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                 }
                 if !body_has_return {
@@ -2218,7 +2254,7 @@ impl CodeGenerator {
                     return Self::generate_range_for_loop(
                         builder, variable, start, end, *inclusive, body,
                         variables, variable_types, variable_counter, functions, module, string_counter, class_metadata, type_aliases,
-                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
                     );
                 }
 
@@ -2228,7 +2264,7 @@ impl CodeGenerator {
                 let element_cranelift_type = Self::variable_type_to_cranelift_type(&element_type);
 
                 // Evaluate iterable
-                let array_val = Self::generate_expression_helper(builder, iterable, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let array_val = Self::generate_expression_helper(builder, iterable, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 // Get array length
                 let len_sig = {
@@ -2323,7 +2359,7 @@ impl CodeGenerator {
                     body_has_return |= Self::generate_statement_helper(
                         builder, stmt, variables, variable_types, variable_counter,
                         functions, module, string_counter, class_metadata, type_aliases,
-                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                        function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                 }
 
@@ -2394,7 +2430,7 @@ impl CodeGenerator {
                         type_aliases,
                         function_name,
                         function_return_type,
-                        test_mode, symbol_table, call_site_type_args
+                        test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                     if returned {
                         body_returned = true;
@@ -2443,11 +2479,12 @@ impl CodeGenerator {
         function_return_type: &Option<AstType>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<bool, CodegenError> {
         // Evaluate start and end expressions
-        let start_val = Self::generate_expression_helper(builder, start, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-        let end_val = Self::generate_expression_helper(builder, end, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+        let start_val = Self::generate_expression_helper(builder, start, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+        let end_val = Self::generate_expression_helper(builder, end, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
         // Infer the integer type from start expression (both should be same type due to HIR check)
         let int_type = Self::infer_expression_type(start, variable_types);
@@ -2501,7 +2538,7 @@ impl CodeGenerator {
             body_has_return |= Self::generate_statement_helper(
                 builder, stmt, variables, variable_types, variable_counter,
                 functions, module, string_counter, class_metadata, type_aliases,
-                function_name, function_return_type, test_mode, symbol_table, call_site_type_args
+                function_name, function_return_type, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
         }
 
@@ -2554,24 +2591,25 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         match expr {
             Expression::Literal(Literal::Array(elements, _)) => {
                 // Use expected type information for array generation
-                Self::generate_typed_array_literal(builder, elements, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)
+                Self::generate_typed_array_literal(builder, elements, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)
             }
             Expression::Literal(Literal::Dict(pairs, _)) => {
                 // Use expected type information for dict generation
-                Self::generate_typed_dict_literal(builder, pairs, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)
+                Self::generate_typed_dict_literal(builder, pairs, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)
             }
             Expression::Literal(Literal::Set(elements, _)) => {
                 // Use expected type information for set generation
-                Self::generate_typed_set_literal(builder, elements, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)
+                Self::generate_typed_set_literal(builder, elements, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)
             }
             _ => {
                 // For non-array expressions, use the regular helper
-                Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)
+                Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)
             }
         }
     }
@@ -2589,7 +2627,8 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         if pairs.is_empty() {
             // For empty dicts, determine type from annotation or default to string->i32
@@ -2628,11 +2667,11 @@ impl CodeGenerator {
 
         for (key_expr, value_expr) in pairs {
             // Evaluate key (must be string)
-            let key_val = Self::generate_expression_helper(builder, key_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+            let key_val = Self::generate_expression_helper(builder, key_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
             keys.push(key_val);
 
             // Evaluate value
-            let value_val = Self::generate_expression_helper(builder, value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+            let value_val = Self::generate_expression_helper(builder, value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
             values.push(value_val);
 
             // Determine value type
@@ -2715,7 +2754,8 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         if elements.is_empty() {
             // For empty sets, determine type from annotation or default to i32
@@ -2752,7 +2792,7 @@ impl CodeGenerator {
 
         for element_expr in elements {
             // Evaluate element
-            let value_val = Self::generate_expression_helper(builder, element_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+            let value_val = Self::generate_expression_helper(builder, element_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
             values.push(value_val);
 
             // Determine value type
@@ -2829,11 +2869,12 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         match expr {
             Expression::Literal(literal) => {
-                Self::generate_literal(builder, literal, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)
+                Self::generate_literal(builder, literal, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)
             }
             Expression::Identifier { name, .. } => {
                 if let Some(&var) = variables.get(name) {
@@ -2849,8 +2890,8 @@ impl CodeGenerator {
                     BinaryOp::Divide | BinaryOp::Modulo | BinaryOp::Equal |
                     BinaryOp::NotEqual | BinaryOp::Less | BinaryOp::LessEqual |
                     BinaryOp::Greater | BinaryOp::GreaterEqual => {
-                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine if we're working with floats or strings
                         let left_type = Self::infer_expression_type(left, variable_types);
@@ -3001,7 +3042,7 @@ impl CodeGenerator {
                     }
                     BinaryOp::And => {
                         // Short-circuit AND: evaluate left first
-                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // If left is false, don't evaluate right
                         let zero = builder.ins().iconst(I32, 0);
@@ -3022,7 +3063,7 @@ impl CodeGenerator {
                         builder.seal_block(eval_right_block);
 
                         // Now evaluate the right operand
-                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                         let right_is_true = builder.ins().icmp_imm(IntCC::NotEqual, right_val, 0);
                         let right_as_i32 = builder.ins().uextend(I32, right_is_true);
                         builder.ins().jump(merge_block, &[right_as_i32]);
@@ -3035,7 +3076,7 @@ impl CodeGenerator {
                     }
                     BinaryOp::Or => {
                         // Short-circuit OR: evaluate left first
-                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let left_val = Self::generate_expression_helper(builder, left, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // If left is true, don't evaluate right
                         let one = builder.ins().iconst(I32, 1);
@@ -3056,7 +3097,7 @@ impl CodeGenerator {
                         builder.seal_block(eval_right_block);
 
                         // Now evaluate the right operand
-                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let right_val = Self::generate_expression_helper(builder, right, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                         let right_is_true = builder.ins().icmp_imm(IntCC::NotEqual, right_val, 0);
                         let right_as_i32 = builder.ins().uextend(I32, right_is_true);
                         builder.ins().jump(merge_block, &[right_as_i32]);
@@ -3070,7 +3111,7 @@ impl CodeGenerator {
                 }
             }
             Expression::Unary { op, operand, .. } => {
-                let operand_val = Self::generate_expression_helper(builder, operand, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let operand_val = Self::generate_expression_helper(builder, operand, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 match op {
                     UnaryOp::Negate => {
@@ -3091,7 +3132,7 @@ impl CodeGenerator {
                 }
             }
             Expression::Assignment { target, value, .. } => {
-                let val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 match target.as_ref() {
                     Expression::Identifier { name, .. } => {
@@ -3110,7 +3151,7 @@ impl CodeGenerator {
                         // 3. Store the value at object_ptr + offset
 
                         // Get the object value (class instance pointer)
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine class name from the object type
                         let class_name = Self::get_class_name(object, variable_types)
@@ -3146,14 +3187,14 @@ impl CodeGenerator {
                     // Generate code for the condition
                     let condition_val = Self::generate_expression_helper(
                         builder, &condition_arg.value, variables, variable_types,
-                        functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                        functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                     // Generate code for the optional message
                     let message_val = if let Some(msg_arg) = message_arg {
                         Self::generate_expression_helper(
                             builder, &msg_arg.value, variables, variable_types,
-                            functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                            functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?
                     } else {
                         // Use null pointer for default message
@@ -3251,8 +3292,8 @@ impl CodeGenerator {
                     let port_arg = args.iter().find(|arg| arg.name == "port")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_listen missing 'port' parameter".to_string()))?;
 
-                    let host_val = Self::generate_expression_helper(builder, &host_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let port_val = Self::generate_expression_helper(builder, &port_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let host_val = Self::generate_expression_helper(builder, &host_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let port_val = Self::generate_expression_helper(builder, &port_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3277,7 +3318,7 @@ impl CodeGenerator {
                     let listener_arg = args.iter().find(|arg| arg.name == "listener")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_accept missing 'listener' parameter".to_string()))?;
 
-                    let listener_val = Self::generate_expression_helper(builder, &listener_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let listener_val = Self::generate_expression_helper(builder, &listener_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3303,8 +3344,8 @@ impl CodeGenerator {
                     let port_arg = args.iter().find(|arg| arg.name == "port")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_connect missing 'port' parameter".to_string()))?;
 
-                    let host_val = Self::generate_expression_helper(builder, &host_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let port_val = Self::generate_expression_helper(builder, &port_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let host_val = Self::generate_expression_helper(builder, &host_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let port_val = Self::generate_expression_helper(builder, &port_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3331,8 +3372,8 @@ impl CodeGenerator {
                     let max_bytes_arg = args.iter().find(|arg| arg.name == "max_bytes")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_read missing 'max_bytes' parameter".to_string()))?;
 
-                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3359,8 +3400,8 @@ impl CodeGenerator {
                     let data_arg = args.iter().find(|arg| arg.name == "data")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_write missing 'data' parameter".to_string()))?;
 
-                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3385,7 +3426,7 @@ impl CodeGenerator {
                     let socket_arg = args.iter().find(|arg| arg.name == "socket")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("tcp_close missing 'socket' parameter".to_string()))?;
 
-                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let socket_val = Self::generate_expression_helper(builder, &socket_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3411,8 +3452,8 @@ impl CodeGenerator {
                     let mode_arg = args.iter().find(|arg| arg.name == "mode")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_open missing 'mode' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let mode_val = Self::generate_expression_helper(builder, &mode_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let mode_val = Self::generate_expression_helper(builder, &mode_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3439,8 +3480,8 @@ impl CodeGenerator {
                     let max_bytes_arg = args.iter().find(|arg| arg.name == "max_bytes")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_read missing 'max_bytes' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3467,8 +3508,8 @@ impl CodeGenerator {
                     let data_arg = args.iter().find(|arg| arg.name == "data")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_write missing 'data' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3493,7 +3534,7 @@ impl CodeGenerator {
                     let fd_arg = args.iter().find(|arg| arg.name == "fd")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_close missing 'fd' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3517,7 +3558,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_exists missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3541,7 +3582,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_size missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3565,7 +3606,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_is_dir missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3589,7 +3630,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_delete missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3616,8 +3657,8 @@ impl CodeGenerator {
                     let new_path_arg = args.iter().find(|arg| arg.name == "new_path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_rename missing 'new_path' parameter".to_string()))?;
 
-                    let old_path_val = Self::generate_expression_helper(builder, &old_path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let new_path_val = Self::generate_expression_helper(builder, &new_path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let old_path_val = Self::generate_expression_helper(builder, &old_path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let new_path_val = Self::generate_expression_helper(builder, &new_path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3642,7 +3683,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("dir_create missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3666,7 +3707,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("dir_create_all missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3690,7 +3731,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("dir_remove missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3714,7 +3755,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("dir_list missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3740,8 +3781,8 @@ impl CodeGenerator {
                     let max_bytes_arg = args.iter().find(|arg| arg.name == "max_bytes")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_read_binary missing 'max_bytes' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_bytes_val = Self::generate_expression_helper(builder, &max_bytes_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3768,8 +3809,8 @@ impl CodeGenerator {
                     let data_arg = args.iter().find(|arg| arg.name == "data")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_write_binary missing 'data' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let data_val = Self::generate_expression_helper(builder, &data_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3798,9 +3839,9 @@ impl CodeGenerator {
                     let whence_arg = args.iter().find(|arg| arg.name == "whence")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_seek missing 'whence' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let offset_val = Self::generate_expression_helper(builder, &offset_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let whence_val = Self::generate_expression_helper(builder, &whence_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let offset_val = Self::generate_expression_helper(builder, &offset_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let whence_val = Self::generate_expression_helper(builder, &whence_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3826,7 +3867,7 @@ impl CodeGenerator {
                     let fd_arg = args.iter().find(|arg| arg.name == "fd")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_tell missing 'fd' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3850,7 +3891,7 @@ impl CodeGenerator {
                     let fd_arg = args.iter().find(|arg| arg.name == "fd")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_rewind missing 'fd' parameter".to_string()))?;
 
-                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let fd_val = Self::generate_expression_helper(builder, &fd_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3877,8 +3918,8 @@ impl CodeGenerator {
                     let mode_arg = args.iter().find(|arg| arg.name == "mode")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_chmod missing 'mode' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let mode_val = Self::generate_expression_helper(builder, &mode_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let mode_val = Self::generate_expression_helper(builder, &mode_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3903,7 +3944,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_get_permissions missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3927,7 +3968,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_modified_time missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3951,7 +3992,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_created_time missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -3978,8 +4019,8 @@ impl CodeGenerator {
                     let link_arg = args.iter().find(|arg| arg.name == "link")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("symlink_create missing 'link' parameter".to_string()))?;
 
-                    let target_val = Self::generate_expression_helper(builder, &target_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let link_val = Self::generate_expression_helper(builder, &link_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let target_val = Self::generate_expression_helper(builder, &target_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let link_val = Self::generate_expression_helper(builder, &link_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4004,7 +4045,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("symlink_read missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4028,7 +4069,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("file_is_symlink missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4052,7 +4093,7 @@ impl CodeGenerator {
                     let path_arg = args.iter().find(|arg| arg.name == "path")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("symlink_delete missing 'path' parameter".to_string()))?;
 
-                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4076,7 +4117,7 @@ impl CodeGenerator {
                     let capacity_arg = args.iter().find(|arg| arg.name == "capacity")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("channel_init missing 'capacity' parameter".to_string()))?;
 
-                    let capacity_val = Self::generate_expression_helper(builder, &capacity_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let capacity_val = Self::generate_expression_helper(builder, &capacity_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     // TODO: Infer the channel element type from context
                     // For now, default to Int32
@@ -4122,7 +4163,7 @@ impl CodeGenerator {
                     let millis_arg = args.iter().find(|arg| arg.name == "millis")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("time_sleep missing 'millis' parameter".to_string()))?;
 
-                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4146,7 +4187,7 @@ impl CodeGenerator {
                     let name_arg = args.iter().find(|arg| arg.name == "name")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("env_get missing 'name' parameter".to_string()))?;
 
-                    let name_val = Self::generate_expression_helper(builder, &name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let name_val = Self::generate_expression_helper(builder, &name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4172,8 +4213,8 @@ impl CodeGenerator {
                     let value_arg = args.iter().find(|arg| arg.name == "value")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("env_set missing 'value' parameter".to_string()))?;
 
-                    let name_val = Self::generate_expression_helper(builder, &name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let name_val = Self::generate_expression_helper(builder, &name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4220,8 +4261,8 @@ impl CodeGenerator {
                     let max_arg = args.iter().find(|arg| arg.name == "max")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("random_int missing 'max' parameter".to_string()))?;
 
-                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4264,7 +4305,7 @@ impl CodeGenerator {
                     let code_arg = args.iter().find(|arg| arg.name == "code")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("process_exit missing 'code' parameter".to_string()))?;
 
-                    let code_val = Self::generate_expression_helper(builder, &code_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let code_val = Self::generate_expression_helper(builder, &code_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4289,7 +4330,7 @@ impl CodeGenerator {
                     let message_arg = args.iter().find(|arg| arg.name == "message")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("panic missing 'message' parameter".to_string()))?;
 
-                    let message_val = Self::generate_expression_helper(builder, &message_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let message_val = Self::generate_expression_helper(builder, &message_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4330,7 +4371,7 @@ impl CodeGenerator {
                 if function == "math_sqrt" {
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_sqrt missing 'x' parameter".to_string()))?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4354,8 +4395,8 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_pow missing 'base' parameter".to_string()))?;
                     let exp_arg = args.iter().find(|arg| arg.name == "exponent")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_pow missing 'exponent' parameter".to_string()))?;
-                    let base_val = Self::generate_expression_helper(builder, &base_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let exp_val = Self::generate_expression_helper(builder, &exp_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let base_val = Self::generate_expression_helper(builder, &base_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let exp_val = Self::generate_expression_helper(builder, &exp_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4382,7 +4423,7 @@ impl CodeGenerator {
                    function == "math_floor" || function == "math_ceil" || function == "math_round" || function == "math_trunc" {
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'x' parameter", function)))?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4406,8 +4447,8 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_atan2 missing 'y' parameter".to_string()))?;
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_atan2 missing 'x' parameter".to_string()))?;
-                    let y_val = Self::generate_expression_helper(builder, &y_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let y_val = Self::generate_expression_helper(builder, &y_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4430,7 +4471,7 @@ impl CodeGenerator {
                 if function == "math_abs_i32" {
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_i32 missing 'x' parameter".to_string()))?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4451,7 +4492,7 @@ impl CodeGenerator {
                 if function == "math_abs_i64" {
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_i64 missing 'x' parameter".to_string()))?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4472,7 +4513,7 @@ impl CodeGenerator {
                 if function == "math_abs_f64" {
                     let x_arg = args.iter().find(|arg| arg.name == "x")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_abs_f64 missing 'x' parameter".to_string()))?;
-                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let x_val = Self::generate_expression_helper(builder, &x_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4496,8 +4537,8 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
                     let b_arg = args.iter().find(|arg| arg.name == "b")
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
-                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4521,8 +4562,8 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
                     let b_arg = args.iter().find(|arg| arg.name == "b")
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
-                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4546,8 +4587,8 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'a' parameter", function)))?;
                     let b_arg = args.iter().find(|arg| arg.name == "b")
                         .ok_or_else(|| CodegenError::UnsupportedFeature(format!("{} missing 'b' parameter", function)))?;
-                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let a_val = Self::generate_expression_helper(builder, &a_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let b_val = Self::generate_expression_helper(builder, &b_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4574,9 +4615,9 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i32 missing 'min' parameter".to_string()))?;
                     let max_arg = args.iter().find(|arg| arg.name == "max")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i32 missing 'max' parameter".to_string()))?;
-                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4603,9 +4644,9 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i64 missing 'min' parameter".to_string()))?;
                     let max_arg = args.iter().find(|arg| arg.name == "max")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_i64 missing 'max' parameter".to_string()))?;
-                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4632,9 +4673,9 @@ impl CodeGenerator {
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_f64 missing 'min' parameter".to_string()))?;
                     let max_arg = args.iter().find(|arg| arg.name == "max")
                         .ok_or_else(|| CodegenError::UnsupportedFeature("math_clamp_f64 missing 'max' parameter".to_string()))?;
-                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     let func_sig = {
                         let mut sig = module.make_signature();
@@ -4724,7 +4765,7 @@ impl CodeGenerator {
                 // Evaluate arguments first (needed to infer signature for cross-module calls)
                 let mut arg_values = Vec::new();
                 for arg in args {
-                    let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     arg_values.push(arg_val);
                 }
 
@@ -4833,8 +4874,8 @@ impl CodeGenerator {
                 }
             }
             Expression::Index { object, index, .. } => {
-                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                let index_val = Self::generate_expression_helper(builder, index, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                let index_val = Self::generate_expression_helper(builder, index, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 // Use safe get that returns Option<T>
                 let func_sig = {
@@ -4948,13 +4989,13 @@ impl CodeGenerator {
                 // Check if this is a class method call FIRST (before built-in methods)
                 if Self::is_class_type(object, variable_types) {
                     // Handle class methods
-                    let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     let unresolved_class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
 
                     // Resolve the class name (e.g., collections::Int64Stack -> Int64Stack or std::collections::Int64Stack)
                     let class_name = Self::resolve_class_name(class_metadata, &unresolved_class_name)
                         .map(|s| s.clone())
-                        .unwrap_or_else(|| unresolved_class_name);
+                        .unwrap_or_else(|| unresolved_class_name.clone());
 
                     // Check if this is a virtual method call that needs dynamic dispatch
                     let metadata = class_metadata.get(&class_name);
@@ -4966,7 +5007,7 @@ impl CodeGenerator {
                     let mut call_args = vec![object_val]; // Start with self
                     for (i, arg) in args.iter().enumerate() {
                         eprintln!("DEBUG: Processing argument {} of type {:?}", i, arg);
-                        let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                         call_args.push(arg_val);
                     }
 
@@ -5019,10 +5060,30 @@ impl CodeGenerator {
 
                         let base_func_name = format!("{}__{}", class_name, method);
 
-                        // Check if this is a generic method call with type arguments
-                        let func_name = if let Some(type_args) = call_site_type_args.get(span) {
+                        // Check if this is a method call on self within a specialized context
+                        let func_name = if matches!(object.as_ref(), Expression::Self_ { .. }) {
+                            if let Some((base_class, type_args)) = current_specialized_context {
+                                // We're inside a specialized method calling another method on self
+                                // Use the specialized name for the target method too
+                                let self_base_func_name = format!("{}__{}", base_class, method);
+                                let specialized_name = Self::mangle_generic_name(&self_base_func_name, type_args);
+                                eprintln!("DEBUG: Method call on self in specialized context '{}' → specialized name '{}'", base_class, specialized_name);
+                                specialized_name
+                            } else if let Some(type_args) = call_site_type_args.get(span) {
+                                if !type_args.is_empty() {
+                                    // Generic method call with explicit type arguments
+                                    let specialized_name = Self::mangle_generic_name(&base_func_name, type_args);
+                                    eprintln!("DEBUG: Generic method call to '{}' with type args {:?} → specialized name '{}'", base_func_name, type_args, specialized_name);
+                                    specialized_name
+                                } else {
+                                    base_func_name
+                                }
+                            } else {
+                                base_func_name
+                            }
+                        } else if let Some(type_args) = call_site_type_args.get(span) {
                             if !type_args.is_empty() {
-                                // Generate mangled specialized method name
+                                // Generic method call with type arguments
                                 let specialized_name = Self::mangle_generic_name(&base_func_name, type_args);
                                 eprintln!("DEBUG: Generic method call to '{}' with type args {:?} → specialized name '{}'", base_func_name, type_args, specialized_name);
                                 specialized_name
@@ -5033,10 +5094,32 @@ impl CodeGenerator {
                             base_func_name
                         };
 
-                        let func_id = *functions.get(&func_name)
-                            .ok_or_else(|| CodegenError::UnsupportedFeature(
-                                format!("Method function '{}' not found", func_name)
-                            ))?;
+                        // Try to find the function, with fallback to stdlib-prefixed names
+                        let func_id = functions.get(&func_name).or_else(|| {
+                            // If not found, try with std:: prefix for stdlib modules
+                            if unresolved_class_name.starts_with("collections::") ||
+                               unresolved_class_name.starts_with("net::") ||
+                               unresolved_class_name.starts_with("io::") ||
+                               unresolved_class_name.starts_with("time::") ||
+                               unresolved_class_name.starts_with("file::") ||
+                               unresolved_class_name.starts_with("math::") ||
+                               unresolved_class_name.starts_with("string::") ||
+                               unresolved_class_name.starts_with("http::") ||
+                               unresolved_class_name.starts_with("env::") {
+                                let stdlib_func_name = func_name.replace(&format!("{}__{}", class_name, method),
+                                                                         &format!("std::{}__{}", class_name, method));
+                                eprintln!("DEBUG: Trying stdlib name: {}", stdlib_func_name);
+                                functions.get(&stdlib_func_name)
+                            } else {
+                                None
+                            }
+                        }).ok_or_else(|| {
+                            eprintln!("ERROR: Method function '{}' not found in functions HashMap", func_name);
+                            eprintln!("ERROR: unresolved_class_name = '{}'", unresolved_class_name);
+                            eprintln!("ERROR: Available functions matching pattern: {:?}",
+                                functions.keys().filter(|k| k.contains(method)).collect::<Vec<_>>());
+                            CodegenError::UnsupportedFeature(format!("Method function '{}' not found", func_name))
+                        }).copied()?;
                         let func_ref = module.declare_func_in_func(func_id, builder.func);
 
                         // Get function signature to check parameter count and return type
@@ -5064,7 +5147,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("len() method takes no arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Declare plat_array_len function
                         let len_sig = {
@@ -5094,7 +5177,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("length() method takes no arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine object type for dispatch
                         let is_set = Self::is_set_type(object, variable_types, class_metadata);
@@ -5159,8 +5242,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("concat() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5183,8 +5266,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("contains() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine object type for dispatch
                         let is_set = Self::is_set_type(object, variable_types, class_metadata);
@@ -5241,8 +5324,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature(format!("{}() method takes exactly one argument", method)));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5266,7 +5349,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature(format!("{}() method takes no arguments", method)));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5289,9 +5372,9 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature(format!("{}() method takes exactly two arguments", method)));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let from_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let to_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let from_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let to_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5316,8 +5399,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("split() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let delimiter_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let delimiter_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5340,7 +5423,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature(format!("{}() method takes no arguments", method)));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5363,7 +5446,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature(format!("{}() method takes no arguments", method)));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5386,9 +5469,9 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("substring() method takes exactly two arguments (start_index, end_index)".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let start_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let end_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let start_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let end_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5412,8 +5495,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("char_at() method takes exactly one argument (index)".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5436,8 +5519,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("last_index_of() method takes exactly one argument (substring)".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let substring_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let substring_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5461,8 +5544,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("get() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5503,9 +5586,9 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("set() method takes exactly two arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5538,8 +5621,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("push() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5571,7 +5654,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("pop() method takes no arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Call plat_array_pop which returns (found: bool, value: i64)
                         let func_sig = {
@@ -5673,8 +5756,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("append() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5706,9 +5789,9 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("insert_at() method takes exactly two arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5741,8 +5824,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("remove_at() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let index_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5774,7 +5857,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("clear() method takes no arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine object type for dispatch
                         let is_set = Self::is_set_type(object, variable_types, class_metadata);
@@ -5837,8 +5920,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("index_of() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5878,8 +5961,8 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("count() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Convert value to i64 if needed
                         let value_64 = if builder.func.dfg.value_type(value_val) == I32 {
@@ -5909,9 +5992,9 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("slice() method takes exactly two arguments".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let start_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let end_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let start_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let end_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         let func_sig = {
                             let mut sig = module.make_signature();
@@ -5935,7 +6018,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("all() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // For now, use simplified version that checks if all elements are truthy
                         let func_sig = {
@@ -5958,7 +6041,7 @@ impl CodeGenerator {
                             return Err(CodegenError::UnsupportedFeature("any() method takes exactly one argument".to_string()));
                         }
 
-                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // For now, use simplified version that checks if any element is truthy
                         let func_sig = {
@@ -5984,8 +6067,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.get() method takes exactly one argument".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6008,9 +6091,9 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.set() method takes exactly two arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 // Determine value type
                                 let value_type = Self::get_dict_value_type(&args[1].value, variable_types);
@@ -6040,9 +6123,9 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.insert() method takes exactly two arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let value_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 // Determine value type
                                 let value_type = Self::get_dict_value_type(&args[1].value, variable_types);
@@ -6071,8 +6154,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.remove() method takes exactly one argument".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6095,7 +6178,7 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.clear() method takes no arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6116,7 +6199,7 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.length() method takes no arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6138,7 +6221,7 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.keys() method takes no arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6160,7 +6243,7 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.values() method takes no arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6182,8 +6265,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.has_key() method takes exactly one argument".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6206,8 +6289,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.has_value() method takes exactly one argument".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 // Determine value type
                                 let value_type = Self::get_dict_value_type(&args[0].value, variable_types);
@@ -6235,8 +6318,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.merge() method takes exactly one argument".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6258,9 +6341,9 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature("Dict.get_or() method takes exactly two arguments".to_string()));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let default_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let key_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let default_val = Self::generate_expression_helper(builder, &args[1].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6290,8 +6373,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature(format!("Set.{}() method takes exactly one argument", method)));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let value_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 // Determine value type
                                 let value_type = Self::get_set_value_type(&args[0].value, variable_types);
@@ -6327,8 +6410,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature(format!("Set.{}() method takes exactly one argument", method)));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6352,8 +6435,8 @@ impl CodeGenerator {
                                     return Err(CodegenError::UnsupportedFeature(format!("Set.{}() method takes exactly one argument", method)));
                                 }
 
-                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                                let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                                let other_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                                 let func_sig = {
                                     let mut sig = module.make_signature();
@@ -6394,8 +6477,8 @@ impl CodeGenerator {
                         };
 
                         // Generate the channel ID and value
-                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                        let value = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
+                        let value = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine which send function to call based on element type
                         let send_func_name = match channel_element_type {
@@ -6442,7 +6525,7 @@ impl CodeGenerator {
                         };
 
                         // Generate the channel ID
-                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Determine which recv function to call based on element type
                         let (recv_func_name, use_out_param) = match channel_element_type {
@@ -6506,7 +6589,7 @@ impl CodeGenerator {
                         }
 
                         // Generate the channel ID
-                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let channel_id = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Declare and call the close function
                         let mut close_sig = module.make_signature();
@@ -6542,7 +6625,7 @@ impl CodeGenerator {
                         };
 
                         // Generate the task handle value
-                        let task_handle = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let task_handle = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                         // Get the appropriate await function name based on inner type
                         let await_func_name = Self::get_await_function_name(&task_inner_type);
@@ -6584,7 +6667,7 @@ impl CodeGenerator {
                 } else if args.len() == 1 {
                     // Check if the argument is a pointer type (String, Array, etc.)
                     // that cannot be packed into 32 bits
-                    let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let arg_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     // Determine if we need heap allocation based on the argument type
                     let needs_heap = match &args[0].value {
@@ -6682,7 +6765,7 @@ impl CodeGenerator {
 
                     // Store each field
                     for (i, arg) in args.iter().enumerate() {
-                        let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                        let arg_val = Self::generate_expression_helper(builder, &arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                         let offset = 4 + (i * 4) as i32; // discriminant + field index * field_size
                         builder.ins().store(MemFlags::new(), arg_val, ptr, offset);
                     }
@@ -6691,7 +6774,7 @@ impl CodeGenerator {
                 }
             }
             Expression::Match { value, arms, .. } => {
-                let value_val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let value_val = Self::generate_expression_helper(builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 if arms.is_empty() {
                     return Err(CodegenError::UnsupportedFeature(
@@ -6899,7 +6982,7 @@ impl CodeGenerator {
                         }
                     }
 
-                    let arm_result = Self::generate_expression_helper(builder, &arm.body, &arm_variables, &arm_variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let arm_result = Self::generate_expression_helper(builder, &arm.body, &arm_variables, &arm_variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                     // Convert arm result to match the expected continuation block type
                     let converted_result = {
@@ -6939,7 +7022,7 @@ impl CodeGenerator {
             }
             Expression::Try { expression, .. } => {
                 // Generate code for the expression
-                let expr_val = Self::generate_expression_helper(builder, expression, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                let expr_val = Self::generate_expression_helper(builder, expression, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
 
                 // The ? operator desugars to:
                 // match expr {
@@ -7066,7 +7149,7 @@ impl CodeGenerator {
 
                 // First, evaluate the object expression to get the class pointer
                 let object_val = Self::generate_expression_helper(
-                    builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                    builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                 // Determine class name from the object type
@@ -7144,7 +7227,7 @@ impl CodeGenerator {
 
                     // Evaluate the field value
                     let field_value = Self::generate_expression_helper(
-                        builder, field_value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                        builder, field_value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                     // Look up field offset from class metadata
@@ -7177,7 +7260,7 @@ impl CodeGenerator {
 
                 // Evaluate condition
                 let cond_val = Self::generate_expression_helper(
-                    builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                    builder, condition, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                 // Convert i32 bool to i8 for conditional branch
@@ -7190,7 +7273,7 @@ impl CodeGenerator {
                 builder.switch_to_block(then_block);
                 builder.seal_block(then_block);
                 let then_val = Self::generate_expression_helper(
-                    builder, then_branch, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                    builder, then_branch, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                 builder.ins().jump(cont_block, &[then_val]);
 
@@ -7202,7 +7285,7 @@ impl CodeGenerator {
                 builder.seal_block(else_block);
                 let else_val = if let Some(else_expr) = else_branch {
                     Self::generate_expression_helper(
-                        builder, else_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                        builder, else_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?
                 } else {
                     // If no else branch, default to 0 with the correct type
@@ -7221,7 +7304,7 @@ impl CodeGenerator {
             Expression::Cast { value, target_type, .. } => {
                 // Generate the value to cast
                 let value_val = Self::generate_expression_helper(
-                    builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                    builder, value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                 // Determine source type
@@ -7466,7 +7549,7 @@ impl CodeGenerator {
                                 &empty_type_aliases,
                                 &closure_name,
                                 &Some(return_ast_type.clone()),
-                                test_mode, symbol_table, call_site_type_args
+                                test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                         }
 
@@ -7493,7 +7576,7 @@ impl CodeGenerator {
                             string_counter,
                             &mut closure_variable_counter,
                             class_metadata,
-                            test_mode, symbol_table, call_site_type_args
+                            test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
 
                         closure_builder.ins().return_(&[result_val]);
@@ -7579,7 +7662,8 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         if elements.is_empty() {
             // For empty arrays, determine type from annotation or default to i32
@@ -7662,7 +7746,7 @@ impl CodeGenerator {
         // Generate all element values
         let mut element_values = Vec::new();
         for element in elements {
-            let element_val = Self::generate_expression_helper(builder, element, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+            let element_val = Self::generate_expression_helper(builder, element, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
             element_values.push(element_val);
         }
 
@@ -7718,7 +7802,8 @@ impl CodeGenerator {
         class_metadata: &HashMap<String, ClassMetadata>,
         test_mode: bool,
         symbol_table: Option<&plat_hir::ModuleSymbolTable>,
-        call_site_type_args: &HashMap<Span, Vec<HirType>>
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>
     ) -> Result<Value, CodegenError> {
         match literal {
             Literal::Bool(b, _) => {
@@ -7845,7 +7930,7 @@ impl CodeGenerator {
 
                             // Generate the expression value
                             let expr_val = Self::generate_expression_helper(
-                                builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args
+                                builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context
             )?;
                             expression_data.push((expr_val, expr.as_ref()));
                         }
@@ -8298,7 +8383,7 @@ impl CodeGenerator {
                 // First, evaluate all elements
                 let mut element_values = Vec::new();
                 for element in elements {
-                    let element_val = Self::generate_expression_helper(builder, element, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let element_val = Self::generate_expression_helper(builder, element, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     element_values.push(element_val);
                 }
 
@@ -8375,11 +8460,11 @@ impl CodeGenerator {
 
                 for (key_expr, value_expr) in pairs {
                     // Evaluate key (must be string)
-                    let key_val = Self::generate_expression_helper(builder, key_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let key_val = Self::generate_expression_helper(builder, key_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     keys.push(key_val);
 
                     // Evaluate value
-                    let value_val = Self::generate_expression_helper(builder, value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let value_val = Self::generate_expression_helper(builder, value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     values.push(value_val);
 
                     // Determine value type (simplified - assuming i32 values for now)
@@ -8478,7 +8563,7 @@ impl CodeGenerator {
 
                 for element_expr in elements {
                     // Evaluate element
-                    let value_val = Self::generate_expression_helper(builder, element_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
+                    let value_val = Self::generate_expression_helper(builder, element_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context)?;
                     values.push(value_val);
 
                     // Determine value type
