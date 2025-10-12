@@ -5091,7 +5091,24 @@ impl CodeGenerator {
                                 base_func_name
                             }
                         } else {
-                            base_func_name
+                            // Span lookup failed - try to find a specialized version in the functions HashMap
+                            // This handles cases like string interpolation where spans don't match
+                            let pattern = format!("{}__{}", class_name, method);
+                            let specialized_matches: Vec<_> = functions.keys()
+                                .filter(|k| k.starts_with(&pattern) && k.contains("__mono__"))
+                                .collect();
+
+                            if specialized_matches.len() == 1 {
+                                // Found exactly one specialized version - use it
+                                eprintln!("DEBUG: Span lookup failed, found unique specialized function: {}", specialized_matches[0]);
+                                specialized_matches[0].clone()
+                            } else if !specialized_matches.is_empty() {
+                                eprintln!("DEBUG: Span lookup failed, found {} specialized functions: {:?}", specialized_matches.len(), specialized_matches);
+                                // Multiple matches - can't determine which one, fall back to base name
+                                base_func_name
+                            } else {
+                                base_func_name
+                            }
                         };
 
                         // Try to find the function, with fallback to stdlib-prefixed names
@@ -5106,8 +5123,9 @@ impl CodeGenerator {
                                unresolved_class_name.starts_with("string::") ||
                                unresolved_class_name.starts_with("http::") ||
                                unresolved_class_name.starts_with("env::") {
+                                // Use unresolved_class_name for the full path (e.g., collections::Queue)
                                 let stdlib_func_name = func_name.replace(&format!("{}__{}", class_name, method),
-                                                                         &format!("std::{}__{}", class_name, method));
+                                                                         &format!("std::{}__{}", unresolved_class_name, method));
                                 eprintln!("DEBUG: Trying stdlib name: {}", stdlib_func_name);
                                 functions.get(&stdlib_func_name)
                             } else {
