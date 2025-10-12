@@ -730,6 +730,105 @@ impl CodeGenerator {
         self
     }
 
+    /// Pre-populate class metadata from multiple programs (for cross-module class references)
+    pub fn with_all_programs(mut self, all_programs: &[&ast::Program]) -> Result<Self, CodegenError> {
+        for program in all_programs {
+            // Build class metadata
+            for class_decl in &program.classes {
+                // Only add if not already present (avoid duplicates)
+                if !self.class_metadata.contains_key(&class_decl.name) {
+                    self.build_class_metadata(class_decl)?;
+                }
+            }
+
+            // Pre-declare functions for cross-module calls
+            for func in &program.functions {
+                let func_name = func.name.clone();
+                if !self.functions.contains_key(&func_name) {
+                    // Convert parameters to (String, Type) tuples
+                    let params: Vec<(String, ast::Type)> = func.params.iter()
+                        .map(|p| (p.name.clone(), p.ty.clone()))
+                        .collect();
+                    // Create signature for this function
+                    let sig = self.create_function_signature(&params, &func.return_type)
+                        .map_err(CodegenError::ModuleError)?;
+                    // Declare as import (cross-module function)
+                    let func_id = self.module.declare_function(&func_name, Linkage::Import, &sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    self.functions.insert(func_name, func_id);
+                }
+            }
+
+            // Pre-declare class methods for cross-module calls
+            for class_decl in &program.classes {
+                for method in &class_decl.methods {
+                    let method_name = format!("{}__{}", class_decl.name, method.name);
+                    if !self.functions.contains_key(&method_name) {
+                        // Convert parameters to (String, Type) tuples
+                        let params: Vec<(String, ast::Type)> = method.params.iter()
+                            .map(|p| (p.name.clone(), p.ty.clone()))
+                            .collect();
+                        // Create signature for this method (with implicit self parameter)
+                        let sig = self.create_method_signature(&params, &method.return_type)
+                            .map_err(CodegenError::ModuleError)?;
+                        // Declare as import (cross-module method)
+                        let func_id = self.module.declare_function(&method_name, Linkage::Import, &sig)
+                            .map_err(CodegenError::ModuleError)?;
+                        self.functions.insert(method_name, func_id);
+                    }
+                }
+            }
+        }
+        Ok(self)
+    }
+
+    /// Create a Cranelift signature for a function
+    fn create_function_signature(&self, params: &[(String, ast::Type)], return_type: &Option<ast::Type>) -> cranelift_module::ModuleResult<cranelift_codegen::ir::Signature> {
+        let mut sig = self.module.make_signature();
+        sig.call_conv = CallConv::SystemV;
+
+        // Add parameters
+        for (_name, param_type) in params {
+            let cranelift_type = self.ast_type_to_cranelift(param_type);
+            sig.params.push(AbiParam::new(cranelift_type));
+        }
+
+        // Add return type if present (None means Unit/void)
+        if let Some(ret_ty) = return_type {
+            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![]) {
+                let return_cranelift = self.ast_type_to_cranelift(ret_ty);
+                sig.returns.push(AbiParam::new(return_cranelift));
+            }
+        }
+
+        Ok(sig)
+    }
+
+    /// Create a Cranelift signature for a method (includes implicit self parameter)
+    fn create_method_signature(&self, params: &[(String, ast::Type)], return_type: &Option<ast::Type>) -> cranelift_module::ModuleResult<cranelift_codegen::ir::Signature> {
+        let mut sig = self.module.make_signature();
+        sig.call_conv = CallConv::SystemV;
+
+        // Add implicit self parameter
+        sig.params.push(AbiParam::new(I64));
+
+        // Add other parameters
+        for (_name, param_type) in params {
+            let cranelift_type = self.ast_type_to_cranelift(param_type);
+            sig.params.push(AbiParam::new(cranelift_type));
+        }
+
+        // Add return type if present (None means Unit/void)
+        if let Some(ret_ty) = return_type {
+            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![]) {
+                let return_cranelift = self.ast_type_to_cranelift(ret_ty);
+                sig.returns.push(AbiParam::new(return_cranelift));
+            }
+        }
+
+        Ok(sig)
+    }
+
     fn build_class_metadata(&mut self, class_decl: &ast::ClassDecl) -> Result<(), CodegenError> {
         let mut fields = Vec::new();
         let mut current_offset = 0i32;
@@ -959,6 +1058,38 @@ impl CodeGenerator {
 
         eprintln!("DEBUG: Generated vtable init function '{}'", init_func_name);
         Ok(())
+    }
+
+    /// Resolve a class name to its canonical form by trying multiple lookups
+    /// Handles qualified names like "collections::Int64Stack" -> "std::collections::Int64Stack"
+    fn resolve_class_name<'a>(class_metadata: &'a HashMap<String, ClassMetadata>, class_name: &str) -> Option<&'a String> {
+        // Try exact match first
+        if class_metadata.contains_key(class_name) {
+            return Some(class_name).map(|s| class_metadata.get_key_value(s).unwrap().0);
+        }
+
+        // If it contains "::", extract the last component and look for matches
+        if class_name.contains("::") {
+            let last_component = class_name.split("::").last().unwrap_or(class_name);
+
+            // Look for any key that matches the last component or ends with the full qualified name
+            for key in class_metadata.keys() {
+                // First, check if the key ends with the full qualified name (e.g., "std::collections::Int64Stack" ends with "collections::Int64Stack")
+                if key.ends_with(class_name) {
+                    return Some(key);
+                }
+                // Second, check if the key exactly matches the last component (e.g., "Int64Stack")
+                if key == last_component {
+                    return Some(key);
+                }
+                // Third, check if the key ends with "::ClassName"
+                if key.ends_with(&format!("::{}", last_component)) {
+                    return Some(key);
+                }
+            }
+        }
+
+        None
     }
 
     #[allow(dead_code)]
@@ -4705,7 +4836,12 @@ impl CodeGenerator {
                 if Self::is_class_type(object, variable_types) {
                     // Handle class methods
                     let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args)?;
-                    let class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
+                    let unresolved_class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
+
+                    // Resolve the class name (e.g., collections::Int64Stack -> Int64Stack or std::collections::Int64Stack)
+                    let class_name = Self::resolve_class_name(class_metadata, &unresolved_class_name)
+                        .map(|s| s.clone())
+                        .unwrap_or_else(|| unresolved_class_name);
 
                     // Check if this is a virtual method call that needs dynamic dispatch
                     let metadata = class_metadata.get(&class_name);
@@ -6836,8 +6972,14 @@ impl CodeGenerator {
             }
             Expression::ConstructorCall { class_name, args, .. } => {
                 // Create a new class instance using direct memory allocation
+                // Resolve the class name (handles qualified names like collections::Int64Stack)
+                let resolved_class_name = Self::resolve_class_name(class_metadata, class_name)
+                    .ok_or_else(|| CodegenError::UnsupportedFeature(
+                        format!("Unknown class '{}' in constructor", class_name)
+                    ))?;
+
                 // Look up class size from metadata
-                let metadata = class_metadata.get(class_name)
+                let metadata = class_metadata.get(resolved_class_name)
                     .ok_or_else(|| CodegenError::UnsupportedFeature(
                         format!("Unknown class '{}' in constructor", class_name)
                     ))?;
@@ -6863,7 +7005,7 @@ impl CodeGenerator {
 
                 // If this class has a vtable, store the vtable pointer at offset 0
                 if has_vtable {
-                    let vtable_name = format!("{}_vtable", class_name);
+                    let vtable_name = format!("{}_vtable", resolved_class_name);
 
                     // Get the address of the vtable global
                     let vtable_data_id = module.declare_data(
@@ -6893,7 +7035,7 @@ impl CodeGenerator {
             )?;
 
                     // Look up field offset from class metadata
-                    let (offset, _field_type) = Self::get_field_info_static(class_metadata, class_name, field_name)?;
+                    let (offset, _field_type) = Self::get_field_info_static(class_metadata, resolved_class_name, field_name)?;
 
                     // Store the value at the computed offset
                     builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);

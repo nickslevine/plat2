@@ -541,7 +541,13 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 **Testing Status**:
 - ✅ Int32Queue/Stack tests pass (8 tests total)
 - ✅ Int64/Float64 runtime issues RESOLVED (2025-10-12)
+- ✅ **Qualified class name issue RESOLVED (2025-10-12)** - `collections::Int64Stack.init()` now works correctly
+  - Parser now checks last component after `::` for constructor detection
+  - HIR resolves `collections::Int64Stack` to `std::collections::Int64Stack`
+  - Codegen pre-declares cross-module class methods for linking
 - ⚠️ Test harness issue with Int64/String tests (under investigation)
+  - Int64/String operations work correctly in standalone programs
+  - Issue is specific to test framework integration, not the core functionality
 - ⚠️ Generic Queue<T>/Stack<T> have type inference limitations
   - Cannot mix multiple instantiations (Queue<Int32> and Queue<String>) in same test block
   - Single instantiations work correctly
@@ -1009,6 +1015,11 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Fixed Option<Int64>/Option<Float64> handling in array indexing - heap allocate 64-bit values (2025-10-12)
 - ✅ Runtime: Changed plat_array_pop return type to (bool, i64) for proper Option encoding (2025-10-12)
 - ✅ Codegen: Updated List.pop() codegen to construct proper Option enum with 64-bit value support (2025-10-12)
+- ✅ Parser: Fixed qualified class name detection in constructor calls - check last component after `::` (2025-10-12)
+- ✅ HIR: Added resolve_qualified_type_name call in ConstructorCall handler for import resolution (2025-10-12)
+- ✅ Codegen: Added resolve_class_name helper to map qualified names to canonical class metadata keys (2025-10-12)
+- ✅ Codegen: Added with_all_programs method to pre-populate class metadata and method declarations (2025-10-12)
+- ✅ CLI: Updated build_multi_module to pass all programs for cross-module class resolution (2025-10-12)
 
 **Maintainer**: Plat Core Team
 

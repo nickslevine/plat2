@@ -365,6 +365,9 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
     println!("  {} Generating code for all modules...", "→".cyan());
     let mut object_files = Vec::new();
 
+    // Collect all programs for cross-module class metadata
+    let all_programs: Vec<&plat_ast::Program> = modules.iter().map(|(_, prog)| prog).collect();
+
     for (file_path, program) in &modules {
         let module_path = program.module_decl
             .as_ref()
@@ -394,9 +397,11 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
             module_symbols.add_import(import_path);
         }
 
-        // Compile the module with module-specific symbol table
+        // Compile the module with module-specific symbol table and all programs for class metadata
         let codegen = plat_codegen::CodeGenerator::new()
             .with_context(|| "Failed to initialize code generator")?
+            .with_all_programs(&all_programs)
+            .with_context(|| "Failed to build class metadata")?
             .with_symbol_table(module_symbols);
 
         let object_bytes = match codegen.generate_code(program) {

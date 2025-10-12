@@ -977,8 +977,10 @@ impl Parser {
                     // Check if this is a constructor call (Type.init())
                     if member == "init" {
                         if let Expression::Identifier { ref name, span } = expr {
-                            if name.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
-                                // Constructor call: Type.init(args)
+                            // Check the last component after :: for qualified names
+                            let last_component = name.split("::").last().unwrap_or(name);
+                            if last_component.chars().next().map(|c| c.is_uppercase()).unwrap_or(false) {
+                                // Constructor call: Type.init(args) or module::Type.init(args)
                                 let class_name = name.clone();
                                 let args = self.parse_named_arguments()?;
                                 self.consume(Token::RightParen, "Expected ')' after constructor arguments")?;

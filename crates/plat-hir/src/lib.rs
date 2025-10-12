@@ -4892,10 +4892,16 @@ impl TypeChecker {
                 }
             }
             Expression::ConstructorCall { class_name, args, .. } => {
-                // Try to find the class - try both qualified and unqualified names
+                // Resolve class name through imports first (e.g., collections::Int64Stack -> std::collections::Int64Stack)
+                let resolved_class_name = self.resolve_qualified_type_name(class_name);
+
+                // Try to find the class - try both resolved and unqualified names
                 // This handles both old check_program path (unqualified) and new collect_symbols path (qualified)
-                let class_info = if let Some(info) = self.classes.get(class_name) {
-                    // Found with unqualified name
+                let class_info = if let Some(info) = self.classes.get(&resolved_class_name) {
+                    // Found with resolved name
+                    info.clone()
+                } else if let Some(info) = self.classes.get(class_name) {
+                    // Found with original name
                     info.clone()
                 } else if !self.module_table.current_module.is_empty() {
                     // Try with current module qualification
