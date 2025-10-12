@@ -7,6 +7,12 @@ Note: There appears to be a separate issue where
   implementation itself, not related to the method
   resolution issue that was requested to be fixed.
 
+Found the root cause! The issue is with List[T]
+  indexing inside generic class methods. When
+  accessing self.items[0] where items: List[T], it
+  returns the wrong value.
+
+cross module generics. 
 get rid of type-specific collections
 
 

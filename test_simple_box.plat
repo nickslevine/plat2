@@ -1,0 +1,31 @@
+// Simplest possible generic test
+
+class Box<T> {
+  var value: T;
+
+  pub fn get() -> T {
+    return self.value;
+  }
+
+  pub fn set(new_value: T) {
+    self.value = new_value;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Creating Box<Int32>...");
+
+  let b: Box<Int32> = Box.init(value = 42);
+  print(value = "Initialized with 42");
+
+  let retrieved: Int32 = b.get();
+  print(value = "Retrieved: ${retrieved}");
+
+  b.set(new_value = 84);
+  print(value = "Set to 84");
+
+  let retrieved2: Int32 = b.get();
+  print(value = "Retrieved: ${retrieved2}");
+
+  return retrieved;
+}

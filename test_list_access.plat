@@ -1,0 +1,32 @@
+// Test accessing List[T] from within generic class
+
+class Container<T> {
+  var items: List[T];
+
+  pub fn get_first() -> Option<T> {
+    return self.items[0];
+  }
+
+  pub fn add(item: T) {
+    self.items.push(item = item);
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Creating Container<Int32>...");
+
+  let empty: List[Int32] = [];
+  let c: Container<Int32> = Container.init(items = empty);
+
+  c.add(item = 42);
+  print(value = "Added 42");
+
+  let maybe_val: Option<Int32> = c.get_first();
+  let result: Int32 = match maybe_val {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+
+  print(value = "Retrieved: ${result}");
+  return result;
+}

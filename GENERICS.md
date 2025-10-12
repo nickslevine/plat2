@@ -117,7 +117,38 @@ let val: Option<Int32> = q.dequeue(); // Returns Some(42) correctly
 - ✅ Generic Queue<T> operations from stdlib (`test_queue_detailed.plat` partially works - peek returns 42)
 
 ### Known Issues
-- Queue.dequeue() appears to hang after returning the value (separate issue from field access)
+
+#### Generic Queue.dequeue() Hangs During Execution (2025-01-12)
+
+**Symptom**: Generic `Queue<T>.dequeue()` hangs during execution, never returns a value. Non-generic queues (Int32Queue, etc.) work correctly.
+
+**Investigation**:
+- `Queue<T>.peek()` works correctly and returns the right value (42)
+- Generic field access is working (metadata fix successful)
+- The hang occurs in the for loop that creates the new list after removing the first element
+- The issue is specific to the double-match pattern used to unwrap Option<T> in generic context
+
+**Root Cause**: The double-match pattern in lines 356-367 of `collections.plat`:
+```plat
+for (i: Int32 in 1..len) {
+  let elem: Option<T> = self.items[i];
+  let has_value: Bool = match elem {
+    Option::Some(v: T) -> true,
+    Option::None -> false
+  };
+  if (has_value) {
+    let unwrapped: T = match elem {
+      Option::Some(v: T) -> v,
+      Option::None -> panic(message = "Unreachable")
+    };
+    new_items.push(item = unwrapped);
+  }
+}
+```
+
+This pattern causes an infinite loop or hang in specialized generic methods. Non-generic implementations use a simpler pattern with default fallback values.
+
+**Status**: Under investigation. Field access fix (2025-01-12) is confirmed working.
 
 ## Cross-Module Generics
 
