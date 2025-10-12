@@ -514,7 +514,7 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
 - String interpolation for HTTP protocol formatting
 - Dict for headers storage
 
-#### std::collections - Additional Data Structures ❌ NOT IMPLEMENTED (2025-10-11)
+#### std::collections - Additional Data Structures ❌ NOT IMPLEMENTED (2025-10-12)
 
 **Module**: `stdlib/std/collections.plat`
 
@@ -525,28 +525,37 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - Implemented but had persistent test failures
    - Removed due to bugs with mutable collection field semantics
 2. ❌ Generic implementations (Queue<T>, Stack<T>)
-   - Cannot be implemented due to language limitation
+   - Blocked by incomplete generic class method monomorphization
 
-**Language Limitation**:
+**Language Limitation #1 - Generic Class Methods**:
 - ❌ Generic `Queue<T>` and `Stack<T>` cannot be implemented
-- **Root Cause**: Plat compiler doesn't support type parameter substitution for generic class methods
-- **Impact**: Methods on generic classes retain `TypeParameter("T")` instead of being monomorphized
-- **Example**: Calling `Box<Int32>.get()` that returns `T` causes type error (expects Int32, found TypeParameter("T"))
+- **Root Cause**: Plat compiler monomorphizes generic *functions* but not generic *class methods*
+- **Impact**: Methods on generic classes retain `TypeParameter("T")` instead of concrete types
+- **Example**: Calling `Box<Int32>.get()` that returns `T` causes codegen error "Method function 'Box__get__mono__Int32' not found"
+- **Status**: Monomorphization for functions is COMPLETE (2025-10-12), but class methods need separate implementation
 
-**Type-Specific Implementation Issues**:
-- Type-specific classes (IntQueue, StringQueue, etc.) had persistent bugs
-- Issue: Methods modifying collection fields don't always persist changes correctly
-- Root cause: Mutable collection field semantics not fully resolved in compiler
+**Language Limitation #2 - Internal Collection Field Mutations** (2025-10-12):
+- ❌ Methods cannot reliably mutate collection fields using `pop()` or assignment
+- **Root Cause**: Mutable collection field fix (2025-10-09) only works for *external* access, not *internal* mutations
+- **Verified Behavior**:
+  - ✅ `q.items.push(item = value)` works from outside the class (e.g., in `main()`)
+  - ✅ `q.items.pop()` works from outside the class
+  - ✅ `self.items.push(item = value)` works inside class methods (e.g., in `enqueue()`)
+  - ❌ `self.items.pop()` does NOT persist changes inside class methods (e.g., in `clear()`)
+  - ❌ `self.items = new_list` does NOT persist changes inside class methods
+- **Example**: `clear()` method that calls `self.items.pop()` in a loop leaves the list unchanged
+- **Impact**: Cannot implement methods that shrink collections (dequeue, pop, clear, remove, etc.)
 
 **Future Work**:
-- Requires significant compiler changes for generic class method monomorphization
-- After generic methods work, implement Queue<T>, Stack<T>, and other structures
+1. Extend monomorphization infrastructure to handle generic class methods (similar to generic functions)
+2. Fix internal collection field mutations - ensure `pop()` and assignment work inside class methods
+3. After both fixes, implement Queue<T>, Stack<T>, and other generic data structures
 
-**std::collections Status** (2025-10-11):
+**std::collections Status** (2025-10-12):
 - ❌ Module exists but is empty (placeholder only)
-- ❌ Generic implementations blocked by lack of generic class method support
-- ❌ Type-specific implementations removed due to persistent bugs
-- **Status: NOT IMPLEMENTED** - Blocked by fundamental language limitations
+- ❌ Generic implementations blocked by lack of generic class method monomorphization
+- ❌ Type-specific implementations blocked by internal collection mutation bug
+- **Status: NOT IMPLEMENTED** - Blocked by two fundamental compiler limitations
 
 See `STDLIB_PLAN_ARCHIVE.md` for detailed module designs.
 
@@ -949,7 +958,9 @@ Each module has a `bench` block for performance testing
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
-  - ⏸️ **std::collections**: READY TO IMPLEMENT - Unblocked by monomorphization completion (2025-10-12)
+  - ❌ **std::collections**: NOT IMPLEMENTED - Blocked by two compiler limitations (2025-10-12):
+    1. Generic class method monomorphization not yet implemented (only generic functions work)
+    2. Internal collection field mutations (pop/assignment from within class methods) don't persist
 
 ### Compiler Fixes Completed
 

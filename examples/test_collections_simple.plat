@@ -1,0 +1,47 @@
+mod collections_test;
+
+pub class Int32Queue {
+  pub var items: List[Int32];
+
+  pub fn enqueue(value: Int32) {
+    self.items.push(item = value);
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn clear() {
+    // Pop all elements by checking length repeatedly
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() > 0) {
+        let popped: Option<Int32> = self.items.pop();
+      }
+    }
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let q: Int32Queue = Int32Queue.init(items = empty);
+
+  print(value = "Queue size: ${q.size()}");
+
+  q.enqueue(value = 1);
+  q.enqueue(value = 2);
+  q.enqueue(value = 3);
+  print(value = "After enqueue, size: ${q.size()}");
+
+  print(value = "Testing pop directly...");
+  let popped1: Option<Int32> = q.items.pop();
+  print(value = "After first pop, size: ${q.size()}");
+
+  let popped2: Option<Int32> = q.items.pop();
+  print(value = "After second pop, size: ${q.size()}");
+
+  return 0;
+}

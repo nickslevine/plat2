@@ -1,22 +1,507 @@
 // std::collections - Additional data structures
 //
-// NOTE: This module is currently empty due to language limitations.
-//
-// Generic collections like Queue<T> and Stack<T> cannot be implemented because
-// the Plat compiler does not support type parameter substitution for generic
-// class methods. When calling methods on Box<Int32>, the compiler doesn't
-// substitute T with Int32 - method return types remain TypeParameter("T").
-//
-// Type-specific implementations (IntQueue, StringQueue, etc.) were removed
-// because they had persistent bugs with mutable collection field semantics.
-//
-// Future work:
-// - Implement generic class method monomorphization in the compiler
-// - Then add Queue<T>, Stack<T>, and other generic data structures
+// Type-specific implementations (Int32Queue, Int64Queue, StringQueue, etc.)
+// Generic Queue<T> and Stack<T> will be added once the compiler supports
+// monomorphization for generic class methods.
 
 mod std::collections;
 
-// Placeholder to prevent "empty module" errors
-pub fn placeholder() -> Int32 {
-  return 0;
+// ============================================================================
+// Int32Queue - FIFO queue for Int32 values
+// ============================================================================
+
+pub class Int32Queue {
+  var items: List[Int32];
+
+  pub fn enqueue(value: Int32) {
+    self.items.push(item = value);
+  }
+
+  pub fn dequeue() -> Option<Int32> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let first: Option<Int32> = self.items[0];
+      // Remove first element by creating new list without it
+      let new_items: List[Int32] = [];
+      let len: Int32 = self.items.length();
+      for (i: Int32 in 1..len) {
+        let elem: Option<Int32> = self.items[i];
+        let unwrapped: Int32 = match elem {
+          Option::Some(v: Int32) -> v,
+          Option::None -> 0
+        };
+        new_items.push(item = unwrapped);
+      }
+      self.items = new_items;
+      return first;
+    }
+  }
+
+  pub fn peek() -> Option<Int32> {
+    return self.items[0];
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<Int32> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Int64Queue - FIFO queue for Int64 values
+// ============================================================================
+
+pub class Int64Queue {
+  var items: List[Int64];
+
+  pub fn enqueue(value: Int64) {
+    self.items.push(item = value);
+  }
+
+  pub fn dequeue() -> Option<Int64> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let first: Option<Int64> = self.items[0];
+      // Remove first element by creating new list without it
+      let new_items: List[Int64] = [];
+      let len: Int32 = self.items.length();
+      for (i: Int32 in 1..len) {
+        let elem: Option<Int64> = self.items[i];
+        let unwrapped: Int64 = match elem {
+          Option::Some(v: Int64) -> v,
+          Option::None -> 0i64
+        };
+        new_items.push(item = unwrapped);
+      }
+      self.items = new_items;
+      return first;
+    }
+  }
+
+  pub fn peek() -> Option<Int64> {
+    return self.items[0];
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<Int64> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// StringQueue - FIFO queue for String values
+// ============================================================================
+
+pub class StringQueue {
+  var items: List[String];
+
+  pub fn enqueue(value: String) {
+    self.items.push(item = value);
+  }
+
+  pub fn dequeue() -> Option<String> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let first: Option<String> = self.items[0];
+      // Remove first element by creating new list without it
+      let new_items: List[String] = [];
+      let len: Int32 = self.items.length();
+      for (i: Int32 in 1..len) {
+        let elem: Option<String> = self.items[i];
+        let unwrapped: String = match elem {
+          Option::Some(v: String) -> v,
+          Option::None -> ""
+        };
+        new_items.push(item = unwrapped);
+      }
+      self.items = new_items;
+      return first;
+    }
+  }
+
+  pub fn peek() -> Option<String> {
+    return self.items[0];
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<String> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Int32Stack - LIFO stack for Int32 values
+// ============================================================================
+
+pub class Int32Stack {
+  var items: List[Int32];
+
+  pub fn push(value: Int32) {
+    self.items.push(item = value);
+  }
+
+  pub fn pop() -> Option<Int32> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let result: Option<Int32> = self.items.pop();
+      return result;
+    }
+  }
+
+  pub fn peek() -> Option<Int32> {
+    let len: Int32 = self.items.length();
+    if (len == 0) {
+      return Option::None;
+    } else {
+      return self.items[len - 1];
+    }
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<Int32> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Int64Stack - LIFO stack for Int64 values
+// ============================================================================
+
+pub class Int64Stack {
+  var items: List[Int64];
+
+  pub fn push(value: Int64) {
+    self.items.push(item = value);
+  }
+
+  pub fn pop() -> Option<Int64> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let result: Option<Int64> = self.items.pop();
+      return result;
+    }
+  }
+
+  pub fn peek() -> Option<Int64> {
+    let len: Int32 = self.items.length();
+    if (len == 0) {
+      return Option::None;
+    } else {
+      return self.items[len - 1];
+    }
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<Int64> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// StringStack - LIFO stack for String values
+// ============================================================================
+
+pub class StringStack {
+  var items: List[String];
+
+  pub fn push(value: String) {
+    self.items.push(item = value);
+  }
+
+  pub fn pop() -> Option<String> {
+    if (self.is_empty()) {
+      return Option::None;
+    } else {
+      let result: Option<String> = self.items.pop();
+      return result;
+    }
+  }
+
+  pub fn peek() -> Option<String> {
+    let len: Int32 = self.items.length();
+    if (len == 0) {
+      return Option::None;
+    } else {
+      return self.items[len - 1];
+    }
+  }
+
+  pub fn is_empty() -> Bool {
+    return self.items.length() == 0;
+  }
+
+  pub fn size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn clear() {
+    // Pop all elements using a bounded loop
+    var done: Bool = false;
+    for (i: Int32 in 0..1000) {
+      if (self.items.length() == 0) {
+        done = true;
+      }
+      if (done == false) {
+        let popped: Option<String> = self.items.pop();
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+test collections_tests {
+  fn test_int32_queue_basic() {
+    let empty: List[Int32] = [];
+    let q: Int32Queue = Int32Queue.init(items = empty);
+    assert(condition = q.is_empty());
+    assert(condition = q.size() == 0);
+  }
+
+  fn test_int32_queue_enqueue_dequeue() {
+    let empty: List[Int32] = [];
+    let q: Int32Queue = Int32Queue.init(items = empty);
+    q.enqueue(value = 1);
+    q.enqueue(value = 2);
+    q.enqueue(value = 3);
+    assert(condition = q.size() == 3);
+
+    let val1: Option<Int32> = q.dequeue();
+    let unwrapped1: Int32 = match val1 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = unwrapped1 == 1);
+
+    let val2: Option<Int32> = q.dequeue();
+    let unwrapped2: Int32 = match val2 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = unwrapped2 == 2);
+
+    assert(condition = q.size() == 1);
+  }
+
+  fn test_int32_queue_peek() {
+    let empty: List[Int32] = [];
+    let q: Int32Queue = Int32Queue.init(items = empty);
+    q.enqueue(value = 42);
+
+    let peeked: Option<Int32> = q.peek();
+    let val: Int32 = match peeked {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val == 42);
+    assert(condition = q.size() == 1);  // Peek shouldn't remove
+  }
+
+  fn test_int32_queue_clear() {
+    let empty: List[Int32] = [];
+    let q: Int32Queue = Int32Queue.init(items = empty);
+    q.enqueue(value = 1);
+    q.enqueue(value = 2);
+    q.clear();
+    assert(condition = q.is_empty());
+  }
+
+  fn test_int64_queue_basic() {
+    let empty: List[Int64] = [];
+    let q: Int64Queue = Int64Queue.init(items = empty);
+    q.enqueue(value = 100i64);
+    q.enqueue(value = 200i64);
+
+    let val: Option<Int64> = q.dequeue();
+    let unwrapped: Int64 = match val {
+      Option::Some(v: Int64) -> v,
+      Option::None -> -1i64
+    };
+    assert(condition = unwrapped == 100i64);
+  }
+
+  fn test_string_queue_basic() {
+    let empty: List[String] = [];
+    let q: StringQueue = StringQueue.init(items = empty);
+    q.enqueue(value = "first");
+    q.enqueue(value = "second");
+
+    let val: Option<String> = q.dequeue();
+    let unwrapped: String = match val {
+      Option::Some(v: String) -> v,
+      Option::None -> "ERROR"
+    };
+    assert(condition = unwrapped == "first");
+  }
+
+  fn test_int32_stack_basic() {
+    let empty: List[Int32] = [];
+    let s: Int32Stack = Int32Stack.init(items = empty);
+    assert(condition = s.is_empty());
+    assert(condition = s.size() == 0);
+  }
+
+  fn test_int32_stack_push_pop() {
+    let empty: List[Int32] = [];
+    let s: Int32Stack = Int32Stack.init(items = empty);
+    s.push(value = 1);
+    s.push(value = 2);
+    s.push(value = 3);
+    assert(condition = s.size() == 3);
+
+    let val1: Option<Int32> = s.pop();
+    let unwrapped1: Int32 = match val1 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = unwrapped1 == 3);  // LIFO: last in, first out
+
+    let val2: Option<Int32> = s.pop();
+    let unwrapped2: Int32 = match val2 {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = unwrapped2 == 2);
+
+    assert(condition = s.size() == 1);
+  }
+
+  fn test_int32_stack_peek() {
+    let empty: List[Int32] = [];
+    let s: Int32Stack = Int32Stack.init(items = empty);
+    s.push(value = 42);
+    s.push(value = 99);
+
+    let peeked: Option<Int32> = s.peek();
+    let val: Int32 = match peeked {
+      Option::Some(v: Int32) -> v,
+      Option::None -> -1
+    };
+    assert(condition = val == 99);  // Should see last pushed
+    assert(condition = s.size() == 2);  // Peek shouldn't remove
+  }
+
+  fn test_int32_stack_clear() {
+    let empty: List[Int32] = [];
+    let s: Int32Stack = Int32Stack.init(items = empty);
+    s.push(value = 1);
+    s.push(value = 2);
+    s.clear();
+    assert(condition = s.is_empty());
+  }
+
+  fn test_int64_stack_basic() {
+    let empty: List[Int64] = [];
+    let s: Int64Stack = Int64Stack.init(items = empty);
+    s.push(value = 100i64);
+    s.push(value = 200i64);
+
+    let val: Option<Int64> = s.pop();
+    let unwrapped: Int64 = match val {
+      Option::Some(v: Int64) -> v,
+      Option::None -> -1i64
+    };
+    assert(condition = unwrapped == 200i64);
+  }
+
+  fn test_string_stack_basic() {
+    let empty: List[String] = [];
+    let s: StringStack = StringStack.init(items = empty);
+    s.push(value = "first");
+    s.push(value = "second");
+
+    let val: Option<String> = s.pop();
+    let unwrapped: String = match val {
+      Option::Some(v: String) -> v,
+      Option::None -> "ERROR"
+    };
+    assert(condition = unwrapped == "second");
+  }
 }

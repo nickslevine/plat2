@@ -1,0 +1,33 @@
+// Test generic class methods after monomorphization
+
+class Box<T> {
+  var value: T;
+
+  pub fn get() -> T {
+    return self.value;
+  }
+
+  pub fn set(new_value: T) {
+    self.value = new_value;
+  }
+}
+
+fn main() -> Int32 {
+  // Test with Int32
+  let b1: Box<Int32> = Box.init(value = 42);
+  let val1: Int32 = b1.get();
+  print(value = "Box<Int32>.get() = ${val1}");
+  b1.set(new_value = 100);
+  let val2: Int32 = b1.get();
+  print(value = "After set: ${val2}");
+
+  // Test with String
+  let b2: Box<String> = Box.init(value = "hello");
+  let val3: String = b2.get();
+  print(value = "Box<String>.get() = ${val3}");
+  b2.set(new_value = "world");
+  let val4: String = b2.get();
+  print(value = "After set: ${val4}");
+
+  return 0;
+}

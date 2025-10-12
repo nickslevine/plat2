@@ -1,0 +1,21 @@
+use std::collections;
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let q: collections::Int32Queue = collections::Int32Queue.init(items = empty);
+
+  print(value = "Queue created, is_empty: ${q.is_empty()}");
+  print(value = "Queue size: ${q.size()}");
+
+  q.enqueue(value = 1);
+  q.enqueue(value = 2);
+
+  print(value = "After enqueue, size: ${q.size()}");
+
+  q.clear();
+
+  print(value = "After clear, size: ${q.size()}");
+  print(value = "After clear, is_empty: ${q.is_empty()}");
+
+  return 0;
+}
