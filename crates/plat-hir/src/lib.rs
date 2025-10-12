@@ -3526,7 +3526,7 @@ impl TypeChecker {
                         let object_type = self.check_expression(object, None)?;
 
                         match &object_type {
-                            HirType::Class(class_name, _) => {
+                            HirType::Class(class_name, type_args) => {
                                 let class_info = self.classes.get(class_name)
                                     .ok_or_else(|| DiagnosticError::Type(
                                         format!("Unknown class '{}'", class_name)
@@ -3552,11 +3552,25 @@ impl TypeChecker {
                                             format!("Cannot assign to immutable field '{}.{}'", class_name, member)
                                         ));
                                     }
+
+                                    // Apply type substitution if this is a generic class instance
+                                    let field_type = if !type_args.is_empty() && !class_info.type_params.is_empty() {
+                                        // Build type substitution map
+                                        let mut substitution = HashMap::new();
+                                        for (param_name, concrete_type) in class_info.type_params.iter().zip(type_args.iter()) {
+                                            substitution.insert(param_name.clone(), concrete_type.clone());
+                                        }
+                                        // Substitute type parameters in field type
+                                        field_info.ty.substitute_types(&substitution)
+                                    } else {
+                                        field_info.ty.clone()
+                                    };
+
                                     // Check if assignment is type-compatible (allows upcasting)
-                                    if !self.is_assignable(&field_info.ty, &value_type) {
+                                    if !self.is_assignable(&field_type, &value_type) {
                                         return Err(DiagnosticError::Type(
                                             format!("Assignment type mismatch: field '{}.{}' has type {:?}, assigned {:?}",
-                                                   class_name, member, field_info.ty, value_type)
+                                                   class_name, member, field_type, value_type)
                                         ));
                                     }
                                 } else {
@@ -4864,7 +4878,7 @@ impl TypeChecker {
                 let object_type = self.check_expression(object, None)?;
 
                 match &object_type {
-                    HirType::Class(class_name, _) => {
+                    HirType::Class(class_name, type_args) => {
                         // Check if field exists in class
                         let class_info = self.classes.get(class_name)
                             .ok_or_else(|| DiagnosticError::Type(
@@ -4879,7 +4893,21 @@ impl TypeChecker {
                                            member, class_name)
                                 ));
                             }
-                            Ok(field_info.ty.clone())
+
+                            // Apply type substitution if this is a generic class instance
+                            let field_type = if !type_args.is_empty() && !class_info.type_params.is_empty() {
+                                // Build type substitution map
+                                let mut substitution = HashMap::new();
+                                for (param_name, concrete_type) in class_info.type_params.iter().zip(type_args.iter()) {
+                                    substitution.insert(param_name.clone(), concrete_type.clone());
+                                }
+                                // Substitute type parameters in field type
+                                field_info.ty.substitute_types(&substitution)
+                            } else {
+                                field_info.ty.clone()
+                            };
+
+                            Ok(field_type)
                         } else {
                             Err(DiagnosticError::Type(
                                 format!("Class '{}' has no field '{}'", class_name, member)

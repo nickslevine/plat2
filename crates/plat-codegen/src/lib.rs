@@ -1218,6 +1218,17 @@ impl CodeGenerator {
         for class_decl in &program.classes {
             eprintln!("DEBUG: Building metadata for class: {}", class_decl.name);
             self.build_class_metadata(class_decl)?;
+
+            // Also store with qualified name if in a module
+            if let Some(ref module_name) = self.module_name {
+                let qualified_name = format!("{}::{}", module_name, class_decl.name);
+                if !self.class_metadata.contains_key(&qualified_name) {
+                    if let Some(metadata) = self.class_metadata.get(&class_decl.name) {
+                        self.class_metadata.insert(qualified_name.clone(), metadata.clone());
+                        eprintln!("DEBUG: Also stored class metadata for '{}'", qualified_name);
+                    }
+                }
+            }
         }
         eprintln!("DEBUG: Built metadata for {} classes", self.class_metadata.len());
 
