@@ -87,7 +87,7 @@ pub enum StringPart {
     Interpolation(String),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum FloatType {
     F8,
     F16,
@@ -95,7 +95,7 @@ pub enum FloatType {
     F64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum IntType {
     I8,
     I16,

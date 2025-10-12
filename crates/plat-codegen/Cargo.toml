@@ -18,6 +18,7 @@ plat-hir = { path = "../plat-hir" }
 plat-ast = { path = "../plat-ast" }
 plat-runtime = { path = "../plat-runtime" }
 plat-diags = { path = "../plat-diags" }
+plat-modules = { path = "../plat-modules" }
 
 [dev-dependencies]
 tempfile.workspace = true

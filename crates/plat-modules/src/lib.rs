@@ -10,7 +10,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::fs;
-use std::time::SystemTime;
 
 /// Represents a module's identity and metadata
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -521,5 +520,116 @@ impl StdlibCache {
             }
         }
         Ok(())
+    }
+
+    /// Get the cache file path for generic definitions
+    fn generics_cache_path(&self, module_path: &str) -> PathBuf {
+        // Convert module path to safe filename
+        // e.g., "std::collections" -> "std-collections.generics.json"
+        let safe_name = module_path.replace("::", "-");
+        self.cache_dir.join(format!("{}.generics.json", safe_name))
+    }
+
+    /// Check if generic definitions are cached and up-to-date
+    pub fn has_generics_cache(&self, module_path: &str, source_path: &Path) -> bool {
+        let cache_path = self.generics_cache_path(module_path);
+
+        if !cache_path.exists() {
+            return false;
+        }
+
+        // Compare modification times
+        let cache_modified = match fs::metadata(&cache_path).and_then(|m| m.modified()) {
+            Ok(time) => time,
+            Err(_) => return false,
+        };
+
+        let source_modified = match fs::metadata(source_path).and_then(|m| m.modified()) {
+            Ok(time) => time,
+            Err(_) => return false,
+        };
+
+        // Cache is valid if it's newer than source
+        cache_modified > source_modified
+    }
+
+    /// Load generic definitions from cache
+    pub fn load_generics(&self, module_path: &str, source_path: &Path) -> std::io::Result<Option<GenericDefinitions>> {
+        if !self.has_generics_cache(module_path, source_path) {
+            return Ok(None);
+        }
+
+        let cache_path = self.generics_cache_path(module_path);
+        let contents = fs::read_to_string(&cache_path)?;
+        let generics: GenericDefinitions = serde_json::from_str(&contents)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        Ok(Some(generics))
+    }
+
+    /// Save generic definitions to cache
+    pub fn save_generics(&self, module_path: &str, generics: &GenericDefinitions) -> std::io::Result<()> {
+        let cache_path = self.generics_cache_path(module_path);
+        let contents = serde_json::to_string_pretty(generics)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        fs::write(&cache_path, contents)?;
+        Ok(())
+    }
+}
+
+/// Generic definitions extracted from a module for caching
+/// This contains only the generic classes, functions, and enums that may need
+/// to be specialized later when imported from other modules
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct GenericDefinitions {
+    /// Module path (e.g., "std::collections")
+    pub module_path: String,
+    /// Generic classes (with type_params)
+    pub classes: Vec<plat_ast::ClassDecl>,
+    /// Generic functions (with type_params)
+    pub functions: Vec<plat_ast::Function>,
+    /// Generic enums (with type_params)
+    pub enums: Vec<plat_ast::EnumDecl>,
+}
+
+impl GenericDefinitions {
+    /// Extract generic definitions from a Program
+    pub fn from_program(program: &plat_ast::Program) -> Self {
+        let module_path = program.module_decl
+            .as_ref()
+            .map(|m| m.path.join("::"))
+            .unwrap_or_default();
+
+        // Extract generic classes (those with type_params)
+        let classes: Vec<plat_ast::ClassDecl> = program.classes
+            .iter()
+            .filter(|c| !c.type_params.is_empty())
+            .cloned()
+            .collect();
+
+        // Extract generic functions (those with type_params)
+        let functions: Vec<plat_ast::Function> = program.functions
+            .iter()
+            .filter(|f| !f.type_params.is_empty())
+            .cloned()
+            .collect();
+
+        // Extract generic enums (those with type_params)
+        let enums: Vec<plat_ast::EnumDecl> = program.enums
+            .iter()
+            .filter(|e| !e.type_params.is_empty())
+            .cloned()
+            .collect();
+
+        Self {
+            module_path,
+            classes,
+            functions,
+            enums,
+        }
+    }
+
+    /// Check if this module has any generic definitions
+    pub fn is_empty(&self) -> bool {
+        self.classes.is_empty() && self.functions.is_empty() && self.enums.is_empty()
     }
 }

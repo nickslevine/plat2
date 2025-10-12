@@ -1,0 +1,24 @@
+use std::collections;
+
+fn main() -> Int32 {
+  // Test generic Queue from std::collections
+  let empty_list: List[Int32] = [];
+  let q: collections::Queue<Int32> = collections::Queue.init(items = empty_list);
+
+  q.enqueue(value = 10);
+  q.enqueue(value = 20);
+  q.enqueue(value = 30);
+
+  print(value = "Queue size: ${q.size()}");
+
+  let first: Option<Int32> = q.dequeue();
+  let match_result: Int32 = match first {
+    Option::Some(val: Int32) -> val,
+    Option::None -> -1
+  };
+
+  print(value = "First item: ${match_result}");
+  print(value = "Queue size after dequeue: ${q.size()}");
+
+  return 0;
+}

@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 thiserror.workspace = true
 plat-diags = { path = "../plat-diags" }
+serde = { version = "1.0", features = ["derive"] }
 
 [dev-dependencies]
 insta.workspace = true

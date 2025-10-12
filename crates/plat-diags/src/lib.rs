@@ -1,9 +1,10 @@
 use ariadne::{Color, Label, Report, ReportKind, Source};
+use serde::{Serialize, Deserialize};
 use std::fmt;
 use std::ops::Range;
 
 /// A span in the source code (byte offsets)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Span {
     pub start: usize,
     pub end: usize,

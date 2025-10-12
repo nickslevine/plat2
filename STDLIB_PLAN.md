@@ -554,12 +554,17 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
   - Impact: Option<Int64> from List[Int64] class fields now works correctly
 
 **Known Limitations**:
-1. ⚠️ **PARTIALLY RESOLVED** Generic Constructor Type Inference
-   - ✅ Works for generic classes defined in the same file (e.g., `let b: Box<Int32> = Box.init(value = 42)`)
-   - ✅ Works for generic functions across modules (e.g., `identity<Int32>(value = 42)`)
-   - ❌ Cross-module generic classes from stdlib don't work yet (caching loses generic AST)
-   - **Impact**: Cannot use `Queue<T>` or `Stack<T>` from `std::collections` - must use type-specific versions
-   - **Workaround**: Using type-specific classes (Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack)
+1. ✅ **RESOLVED (2025-10-12)** Cross-Module Generic Classes from Stdlib
+   - ✅ Fixed: Generic AST definitions now cached alongside object files
+   - ✅ Works: Generic classes from cached stdlib modules can be specialized
+   - ✅ Caching: Saves `.generics.json` alongside `.o` files in `target/stdlib-cache/`
+   - ✅ Loading: Cached generic definitions passed to codegen for specialization
+   - ✅ Monomorphization: Codegen generates specialized methods from cached generic AST
+   - ⚠️ **Remaining issue**: Method resolution in specialized classes (self-referential calls)
+     - When specialized method calls another method on `self`, it tries to call non-specialized version
+     - Example: `Queue<Int32>::dequeue()` calls `self.is_empty()` → looks for `Queue::is_empty` instead of `Queue__mono__Int32::is_empty`
+     - This is a separate codegen issue, not related to caching
+   - **Current workaround**: Use type-specific classes (Int32Queue, Int64Queue, StringQueue, Int32Stack, Int64Stack, StringStack) which don't have this issue
 
 **Compiler Fixes Required** (2025-10-12):
 1. ✅ **Option<Int64> and Option<Float64> support in array indexing**
@@ -1036,6 +1041,20 @@ Each module has a `bench` block for performance testing
   - Problem: When indexing `self.items[0]` in a class method, codegen couldn't determine element type
   - Solution: Updated infer_element_type to look up field types from class metadata for self.field_name patterns
   - Impact: Option<Int64> from List[Int64] class fields now uses correct heap allocation
+- ✅ **Caching: Generic definitions preserved alongside object files (2025-10-12)**
+  - Problem: When stdlib modules were cached as `.o` files, generic AST was lost, preventing specialization
+  - Solution: Cache generic definitions as `.generics.json` alongside `.o` files
+  - Components:
+    1. **plat-ast**: Added serde Serialize/Deserialize to all AST types
+    2. **plat-modules**: Created GenericDefinitions struct to extract and store generic classes/functions/enums
+    3. **plat-modules::StdlibCache**: Added load_generics(), save_generics(), has_generics_cache() methods
+    4. **plat-codegen**: Added cached_generics field and with_cached_generics() method
+    5. **plat-codegen**: Modified generate_specialized_functions() to search in cached_generics
+    6. **plat-codegen**: Modified generate_specialized_class_methods() to search in cached_generics
+    7. **plat-codegen::with_cached_generics()**: Builds class metadata for generic classes from cache
+    8. **plat-cli**: Extract and cache generic definitions when compiling stdlib modules
+    9. **plat-cli**: Load cached generic definitions and pass to codegen
+  - Impact: Generic classes from stdlib (Queue<T>, Stack<T>) can now be specialized in user code
 
 **Maintainer**: Plat Core Team
 

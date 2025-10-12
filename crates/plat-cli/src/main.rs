@@ -378,6 +378,7 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
     // Phase 4: Generate object files for all modules (with caching for stdlib)
     println!("  {} Generating code for all modules...", "→".cyan());
     let mut object_files = Vec::new();
+    let mut all_generic_definitions = Vec::new(); // Collect generic definitions from all modules
 
     // Collect all programs for cross-module class metadata
     let all_programs: Vec<&plat_ast::Program> = modules.iter().map(|(_, prog)| prog).collect();
@@ -397,6 +398,15 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
                 println!("    {} Using cached {}", "→".cyan(), module_path);
                 eprintln!("DEBUG: Adding cached object file: {:?}", cached_path);
                 object_files.push(cached_path);
+
+                // Also load cached generic definitions if available
+                if let Ok(Some(generics)) = stdlib_cache.load_generics(&module_path, file_path) {
+                    eprintln!("DEBUG: Loaded {} generic definitions from cache for {}",
+                        generics.classes.len() + generics.functions.len() + generics.enums.len(),
+                        module_path);
+                    all_generic_definitions.push(generics);
+                }
+
                 continue;
             }
         }
@@ -421,7 +431,9 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
             .with_context(|| "Failed to initialize code generator")?
             .with_all_programs(&all_programs)
             .with_context(|| "Failed to build class metadata")?
-            .with_symbol_table(module_symbols);
+            .with_symbol_table(module_symbols)
+            .with_cached_generics(all_generic_definitions.clone())
+            .with_context(|| "Failed to process cached generic definitions")?; // Pass cached generic definitions
 
         // Add monomorphization data if available
         if let Some((generic_instantiations, specialized_classes, call_site_type_args)) = mono_data {
@@ -444,11 +456,29 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
         std::fs::write(&object_file, &object_bytes)
             .with_context(|| format!("Failed to write object file: {}", object_file.display()))?;
 
-        // Cache stdlib modules
+        // Cache stdlib modules (both object file and generic definitions)
         if module_path.starts_with("std::") {
             if let Err(e) = stdlib_cache.put(&module_path, &object_file) {
                 // Don't fail the build if caching fails, just log it
-                eprintln!("Warning: Failed to cache {}: {}", module_path, e);
+                eprintln!("Warning: Failed to cache object file for {}: {}", module_path, e);
+            }
+
+            // Extract and cache generic definitions
+            let generics = plat_modules::GenericDefinitions::from_program(program);
+            if !generics.is_empty() {
+                eprintln!("DEBUG: Caching {} generic definitions for {}",
+                    generics.classes.len() + generics.functions.len() + generics.enums.len(),
+                    module_path);
+                all_generic_definitions.push(generics.clone());
+                if let Err(e) = stdlib_cache.save_generics(&module_path, &generics) {
+                    eprintln!("Warning: Failed to cache generic definitions for {}: {}", module_path, e);
+                }
+            }
+        } else {
+            // For non-stdlib modules, still collect generic definitions
+            let generics = plat_modules::GenericDefinitions::from_program(program);
+            if !generics.is_empty() {
+                all_generic_definitions.push(generics);
             }
         }
 

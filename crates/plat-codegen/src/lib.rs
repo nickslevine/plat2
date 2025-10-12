@@ -88,6 +88,7 @@ pub struct CodeGenerator {
     specialized_classes: HashMap<String, plat_hir::ClassInfo>, // Maps specialized class name to ClassInfo
     call_site_type_args: HashMap<Span, Vec<HirType>>, // Maps call site spans to their type arguments
     all_programs: Vec<ast::Program>, // Store all programs for cross-module lookups
+    cached_generics: Vec<plat_modules::GenericDefinitions>, // Generic definitions from cached modules
 }
 
 impl CodeGenerator {
@@ -727,6 +728,7 @@ impl CodeGenerator {
             specialized_classes: HashMap::new(),
             call_site_type_args: HashMap::new(),
             all_programs: Vec::new(),
+            cached_generics: Vec::new(),
         })
     }
 
@@ -764,6 +766,38 @@ impl CodeGenerator {
     pub fn with_call_site_type_args(mut self, call_site_type_args: HashMap<Span, Vec<HirType>>) -> Self {
         self.call_site_type_args = call_site_type_args;
         self
+    }
+
+    /// Set the cached generic definitions from stdlib modules
+    pub fn with_cached_generics(mut self, cached_generics: Vec<plat_modules::GenericDefinitions>) -> Result<Self, CodegenError> {
+        // Build class metadata for generic classes from cached modules
+        for generic_defs in &cached_generics {
+            let module_prefix = &generic_defs.module_path;
+            for class_decl in &generic_defs.classes {
+                // Build the fully qualified class name for lookup
+                let qualified_name = if module_prefix.is_empty() {
+                    class_decl.name.clone()
+                } else {
+                    format!("{}::{}", module_prefix, class_decl.name)
+                };
+
+                // Only add if not already present (avoid duplicates)
+                if !self.class_metadata.contains_key(&qualified_name) {
+                    // Build metadata with the simple name
+                    self.build_class_metadata(class_decl)?;
+
+                    // If we stored it with simple name, also add entry with qualified name
+                    if self.class_metadata.contains_key(&class_decl.name) && !self.class_metadata.contains_key(&qualified_name) {
+                        let metadata = self.class_metadata.get(&class_decl.name).unwrap().clone();
+                        self.class_metadata.insert(qualified_name.clone(), metadata);
+                        eprintln!("DEBUG with_cached_generics: Added class metadata for '{}'", qualified_name);
+                    }
+                }
+            }
+        }
+
+        self.cached_generics = cached_generics;
+        Ok(self)
     }
 
     /// Pre-populate class metadata from multiple programs (for cross-module class references)
@@ -1494,16 +1528,22 @@ impl CodeGenerator {
     fn generate_specialized_functions(&mut self, program: &Program) -> Result<(), CodegenError> {
         eprintln!("DEBUG generate_specialized_functions: Called with {} generic instantiations", self.generic_instantiations.len());
 
-        // Clone the generic_instantiations to avoid borrow checker issues
+        // Clone the generic_instantiations and cached_generics to avoid borrow checker issues
         let generic_instantiations = self.generic_instantiations.clone();
+        let cached_generics = self.cached_generics.clone();
 
         // For each generic function that was instantiated, generate specialized versions
         for (base_name, type_arg_sets) in &generic_instantiations {
             eprintln!("DEBUG: Generic function '{}' has {} instantiation(s)", base_name, type_arg_sets.len());
 
-            // Find the original generic function in the program
+            // Find the original generic function in the program or cached generics
             let generic_function = program.functions.iter()
-                .find(|f| f.name == *base_name);
+                .find(|f| f.name == *base_name)
+                .or_else(|| {
+                    // Search in cached generics
+                    cached_generics.iter()
+                        .find_map(|cached| cached.functions.iter().find(|f| f.name == *base_name))
+                });
 
             if let Some(func) = generic_function {
                 // Generate a specialized version for each set of type arguments
@@ -1540,8 +1580,9 @@ impl CodeGenerator {
     fn generate_specialized_class_methods(&mut self, program: &Program, all_programs: &[&Program]) -> Result<(), CodegenError> {
         eprintln!("DEBUG generate_specialized_class_methods: Called with {} specialized classes", self.specialized_classes.len());
 
-        // Clone the specialized_classes to avoid borrow checker issues
+        // Clone the specialized_classes and cached_generics to avoid borrow checker issues
         let specialized_classes = self.specialized_classes.clone();
+        let cached_generics = self.cached_generics.clone();
 
         // For each specialized class, generate specialized versions of its methods
         for (specialized_name, specialized_class_info) in &specialized_classes {
@@ -1554,7 +1595,7 @@ impl CodeGenerator {
                 specialized_name.as_str()
             };
 
-            // Find the original generic class in the program or all_programs
+            // Find the original generic class in the program, all_programs, or cached generics
             // Need to match both simple names (for classes in current module) and fully qualified names (for cross-module classes)
             let generic_class = program.classes.iter()
                 .find(|c| c.name == base_name)
@@ -1581,6 +1622,11 @@ impl CodeGenerator {
                                 }
                             })
                         })
+                })
+                .or_else(|| {
+                    // If not found, search in cached generics
+                    cached_generics.iter()
+                        .find_map(|cached| cached.classes.iter().find(|c| c.name == base_name))
                 });
 
             if let Some(class) = generic_class {

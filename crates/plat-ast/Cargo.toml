@@ -8,3 +8,4 @@ license.workspace = true
 
 [dependencies]
 plat-lexer = { path = "../plat-lexer" }
+serde = { version = "1.0", features = ["derive"] }
