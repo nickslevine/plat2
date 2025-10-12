@@ -975,8 +975,15 @@ Each module has a `bench` block for performance testing
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
   - ⚠️ **std::collections**: PARTIALLY COMPLETE - Generic and type-specific Queue/Stack implementations (2025-10-12)
     - Generic `Queue<T>`, `Stack<T>` implemented with monomorphization
-    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Stack`, `StringStack`
+    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Queue`, `StringStack`
     - Int32 tests passing, runtime issues with Int64/String variants
+  - ✅ **std::env**: COMPLETE - Environment variable utilities (2025-10-12)
+    - `get(name) -> Option<String>` - Get environment variable
+    - `set(name, value) -> Bool` - Set environment variable
+    - `has(name) -> Bool` - Check if variable exists
+    - `get_or(name, default) -> String` - Get with default value
+    - `all() -> Dict[String, String]` - Get all variables as dictionary
+    - 5 tests passing
 
 ### Compiler Fixes Completed
 

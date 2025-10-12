@@ -1,12 +1,11 @@
+use std::env;
+
 fn main() -> Int32 {
-  print(value = "Testing environment variables");
-
-  let set_ok: Bool = env_set(name = "TEST_VAR", value = "test_value");
-  print(value = "Set result: ${set_ok}");
-
-  let args: String = process_args();
-  print(value = "Args:");
-  print(value = args);
-
+  let result: Option<String> = env::get(name = "PATH");
+  let value: String = match result {
+    Option::Some(v: String) -> "Found PATH",
+    Option::None -> "PATH not found"
+  };
+  print(value = value);
   return 0;
 }
