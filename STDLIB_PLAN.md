@@ -539,22 +539,22 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
    - Internal collection mutations work correctly
 
 **Testing Status**:
-- ✅ Int32Queue/Stack tests pass (8 tests total)
+- ✅ All tests passing (12 tests total)
+  - Int32Queue/Stack tests: 8 tests
+  - Int64Queue/Stack tests: 2 tests
+  - StringQueue/Stack tests: 2 tests
 - ✅ Int64/Float64 runtime issues RESOLVED (2025-10-12)
 - ✅ **Qualified class name issue RESOLVED (2025-10-12)** - `collections::Int64Stack.init()` now works correctly
   - Parser now checks last component after `::` for constructor detection
   - HIR resolves `collections::Int64Stack` to `std::collections::Int64Stack`
   - Codegen pre-declares cross-module class methods for linking
-- ⚠️ Test harness issue with Int64/String tests (under investigation)
-  - Int64/String operations work correctly in standalone programs
-  - Issue is specific to test framework integration, not the core functionality
-- ⚠️ Generic Queue<T>/Stack<T> have type inference limitations
-  - Cannot mix multiple instantiations (Queue<Int32> and Queue<String>) in same test block
-  - Single instantiations work correctly
+- ✅ **Test harness issue RESOLVED (2025-10-12)**
+  - Problem: `infer_element_type` didn't handle `Expression::Self_` for member access
+  - Solution: Updated to recognize `self.field_name` patterns in class methods
+  - Impact: Option<Int64> from List[Int64] class fields now works correctly
 
 **Known Limitations**:
 1. **Generic Constructor Type Inference**: Cannot infer generic type parameters from variable annotations when multiple instantiations exist
-2. ⚠️ Test harness crashes with Int64/String tests (operations work correctly in standalone programs)
 
 **Compiler Fixes Required** (2025-10-12):
 1. ✅ **Option<Int64> and Option<Float64> support in array indexing**
@@ -973,10 +973,10 @@ Each module has a `bench` block for performance testing
   - ✅ **std::math**: COMPLETE - Mathematical functions (sqrt, pow, sin, cos, tan, ln, floor, ceil, min, max, clamp, constants)
   - ✅ **std::string**: COMPLETE - Extended string utilities (join, repeat, reverse, pad_left, pad_right, trim, trim_start, trim_end, lines, words)
   - ✅ **std::http**: COMPLETE - HTTP client/server functionality (2025-10-11)
-  - ⚠️ **std::collections**: PARTIALLY COMPLETE - Generic and type-specific Queue/Stack implementations (2025-10-12)
+  - ✅ **std::collections**: COMPLETE - Generic and type-specific Queue/Stack implementations (2025-10-12)
     - Generic `Queue<T>`, `Stack<T>` implemented with monomorphization
-    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Queue`, `StringStack`
-    - Int32 tests passing, runtime issues with Int64/String variants
+    - Type-specific `Int32Queue`, `Int64Queue`, `StringQueue`, `Int32Stack`, `Int64Stack`, `StringStack`
+    - All 12 tests passing
   - ✅ **std::env**: COMPLETE - Environment variable utilities (2025-10-12)
     - `get(name) -> Option<String>` - Get environment variable
     - `set(name, value) -> Bool` - Set environment variable
@@ -1027,6 +1027,10 @@ Each module has a `bench` block for performance testing
 - ✅ Codegen: Added resolve_class_name helper to map qualified names to canonical class metadata keys (2025-10-12)
 - ✅ Codegen: Added with_all_programs method to pre-populate class metadata and method declarations (2025-10-12)
 - ✅ CLI: Updated build_multi_module to pass all programs for cross-module class resolution (2025-10-12)
+- ✅ Codegen: Fixed infer_element_type to handle Expression::Self_ member access (2025-10-12)
+  - Problem: When indexing `self.items[0]` in a class method, codegen couldn't determine element type
+  - Solution: Updated infer_element_type to look up field types from class metadata for self.field_name patterns
+  - Impact: Option<Int64> from List[Int64] class fields now uses correct heap allocation
 
 **Maintainer**: Plat Core Team
 

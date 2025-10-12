@@ -177,7 +177,7 @@ impl CodeGenerator {
 
     /// Infer the element type from an iterable expression (array)
     /// This looks at the expression structure to determine what type of elements it contains
-    fn infer_element_type(iterable: &Expression, variable_types: &HashMap<String, VariableType>) -> VariableType {
+    fn infer_element_type(iterable: &Expression, variable_types: &HashMap<String, VariableType>, class_metadata: &HashMap<String, ClassMetadata>) -> VariableType {
         match iterable {
             // Direct array literal: look at first element to infer type
             Expression::Literal(Literal::Array(elements, _)) => {
@@ -208,6 +208,40 @@ impl CodeGenerator {
                     Some(VariableType::Array(element_type)) => *element_type.clone(),
                     _ => VariableType::Int32, // Default if not found or not an array
                 }
+            }
+            // Member access: look up field type from class metadata (added for class fields like self.items)
+            Expression::MemberAccess { object, member, .. } => {
+                // Check if this is self.field_name (Expression::Self_)
+                let is_self_access = matches!(object.as_ref(), Expression::Self_ { .. }) ||
+                    (matches!(object.as_ref(), Expression::Identifier { name, .. } if name == "self"));
+
+                if is_self_access {
+                    // Look up self's class type
+                    if let Some(VariableType::Class(class_name)) = variable_types.get("self") {
+                        // Look up the class metadata
+                        if let Some(metadata) = class_metadata.get(class_name) {
+                            // Find the field in class metadata
+                            if let Some(field) = metadata.fields.iter().find(|f| f.name == *member) {
+                                // Check if field is a List type and extract element type
+                                if let AstType::List(element_ast_type) = &field.ty {
+                                    // Convert element type to VariableType
+                                    match element_ast_type.as_ref() {
+                                        AstType::Int32 => return VariableType::Int32,
+                                        AstType::Int64 => return VariableType::Int64,
+                                        AstType::Float32 => return VariableType::Float32,
+                                        AstType::Float64 => return VariableType::Float64,
+                                        AstType::String => return VariableType::String,
+                                        AstType::Bool => return VariableType::Bool,
+                                        AstType::Named(class_name, _) => return VariableType::Class(class_name.clone()),
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Fallback to default
+                VariableType::Int32
             }
             // Method call that returns an array
             Expression::MethodCall { .. } => {
@@ -2111,7 +2145,7 @@ impl CodeGenerator {
 
                 // Array-based for loop (existing code)
                 // Infer the element type from the iterable expression
-                let element_type = Self::infer_element_type(iterable, variable_types);
+                let element_type = Self::infer_element_type(iterable, variable_types, class_metadata);
                 let element_cranelift_type = Self::variable_type_to_cranelift_type(&element_type);
 
                 // Evaluate iterable
@@ -4774,7 +4808,7 @@ impl CodeGenerator {
                 builder.seal_block(some_block);
 
                 // Check if value needs heap allocation (for pointer types and 64-bit values)
-                let element_type = Self::infer_element_type(object, variable_types);
+                let element_type = Self::infer_element_type(object, variable_types, class_metadata);
                 let needs_heap = matches!(element_type,
                     VariableType::String | VariableType::Array(_) | VariableType::Class(_) | VariableType::Enum(_)
                     | VariableType::Int64 | VariableType::Float64
@@ -5500,7 +5534,7 @@ impl CodeGenerator {
                         builder.seal_block(some_block);
 
                         // Check if value needs heap allocation (for pointer types and 64-bit values)
-                        let element_type = Self::infer_element_type(object, variable_types);
+                        let element_type = Self::infer_element_type(object, variable_types, class_metadata);
                         let needs_heap = matches!(element_type,
                             VariableType::String | VariableType::Array(_) | VariableType::Class(_) | VariableType::Enum(_)
                             | VariableType::Int64 | VariableType::Float64
