@@ -1,0 +1,25 @@
+// Simpler test for generic class monomorphization
+class Box<T> {
+  pub var value: T;
+
+  pub fn get() -> T {
+    return self.value;
+  }
+
+  pub fn set(new_value: T) {
+    self.value = new_value;
+  }
+}
+
+fn main() -> Int32 {
+  // Test with Int32
+  let b1: Box<Int32> = Box.init(value = 42);
+  let val: Int32 = b1.get();
+  print(value = "Value: ${val}");
+
+  b1.set(new_value = 99);
+  let val2: Int32 = b1.get();
+  print(value = "New value: ${val2}");
+
+  return 0;
+}

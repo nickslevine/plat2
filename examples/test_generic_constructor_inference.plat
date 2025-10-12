@@ -1,0 +1,24 @@
+// Test case for generic constructor type inference
+use std::collections;
+
+fn main() -> Int32 {
+  // This should work: infer Queue<Int32> from variable type annotation
+  let empty_int: List[Int32] = [];
+  let q1: collections::Queue<Int32> = collections::Queue.init(items = empty_int);
+
+  q1.enqueue(value = 10);
+  q1.enqueue(value = 20);
+
+  print(value = "Queue size: ${q1.size()}");
+
+  // This should also work: infer Queue<String> from variable type annotation
+  let empty_str: List[String] = [];
+  let q2: collections::Queue<String> = collections::Queue.init(items = empty_str);
+
+  q2.enqueue(value = "hello");
+  q2.enqueue(value = "world");
+
+  print(value = "String queue size: ${q2.size()}");
+
+  return 0;
+}

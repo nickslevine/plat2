@@ -554,7 +554,7 @@ The following are implemented as Rust FFI in `plat-runtime/src/ffi/`:
   - Impact: Option<Int64> from List[Int64] class fields now works correctly
 
 **Known Limitations**:
-1. **Generic Constructor Type Inference**: Cannot infer generic type parameters from variable annotations when multiple instantiations exist
+1. ✅ **RESOLVED** Generic Constructor Type Inference - Now correctly infers type parameters from variable annotations!
 
 **Compiler Fixes Required** (2025-10-12):
 1. ✅ **Option<Int64> and Option<Float64> support in array indexing**

@@ -329,7 +329,10 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
     }
 
     // Phase 3: Type check all modules with access to global symbols
+    // Store monomorphization data from each module
     println!("  {} Type checking all modules...", "→".cyan());
+    let mut module_mono_data = Vec::new(); // Store (file_path, generic_instantiations, specialized_classes, call_site_type_args)
+
     for (file_path, program) in &mut modules {
         let module_path = program.module_decl
             .as_ref()
@@ -351,14 +354,25 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
 
         let type_checker = plat_hir::TypeChecker::with_symbols(module_symbols);
 
-        let _type_checker = match type_checker.check_program(program) {
+        let type_checker = match type_checker.check_program(program) {
             Ok(tc) => tc,
             Err(e) => {
                 println!("Type checking error in {}: {:?}", file_path.display(), e);
                 anyhow::bail!("Type checking failed in {}: {:?}", file_path.display(), e);
             }
         };
-        // TODO: Extract and store monomorphization data per module if needed
+
+        // Extract and store monomorphization data for this module
+        let generic_instantiations = type_checker.get_generic_instantiations().clone();
+        let specialized_classes = type_checker.get_specialized_classes().clone();
+        let call_site_type_args = type_checker.get_call_site_type_args().clone();
+
+        module_mono_data.push((
+            file_path.clone(),
+            generic_instantiations,
+            specialized_classes,
+            call_site_type_args
+        ));
     }
 
     // Phase 4: Generate object files for all modules (with caching for stdlib)
@@ -397,12 +411,27 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
             module_symbols.add_import(import_path);
         }
 
-        // Compile the module with module-specific symbol table and all programs for class metadata
-        let codegen = plat_codegen::CodeGenerator::new()
+        // Find monomorphization data for this module
+        let mono_data = module_mono_data.iter()
+            .find(|(path, _, _, _)| path == file_path)
+            .map(|(_, gi, sc, csta)| (gi.clone(), sc.clone(), csta.clone()));
+
+        // Compile the module with module-specific symbol table, all programs for class metadata, and monomorphization data
+        let mut codegen = plat_codegen::CodeGenerator::new()
             .with_context(|| "Failed to initialize code generator")?
             .with_all_programs(&all_programs)
             .with_context(|| "Failed to build class metadata")?
             .with_symbol_table(module_symbols);
+
+        // Add monomorphization data if available
+        if let Some((generic_instantiations, specialized_classes, call_site_type_args)) = mono_data {
+            codegen = codegen
+                .with_generic_instantiations(generic_instantiations)
+                .with_specialized_classes(specialized_classes)
+                .with_call_site_type_args(call_site_type_args);
+        }
+
+        let codegen = codegen;
 
         let object_bytes = match codegen.generate_code(program) {
             Ok(bytes) => bytes,

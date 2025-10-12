@@ -4980,36 +4980,52 @@ impl TypeChecker {
                     }
                 }
 
-                // Infer generic type parameters from constructor arguments
+                // Infer generic type parameters from constructor arguments or expected type
                 let mut inferred_type_args = Vec::new();
 
                 if !class_info.type_params.is_empty() {
-                    // For generic classes, we need to infer type parameters from the constructor arguments
-                    // This is a simplified approach - in practice, you might want more sophisticated inference
+                    // Strategy 1: If expected_type is provided and matches this class, use its type arguments
+                    if let Some(expected) = expected_type {
+                        if let HirType::Class(expected_class, expected_type_args) = expected {
+                            // Check if the expected class matches (handle both qualified and unqualified names)
+                            let matches = expected_class == qualified_class_name
+                                || expected_class == class_name
+                                || (expected_class.ends_with(&format!("::{}", class_name)) && class_name.contains("::"));
 
-                    // Create a type substitution based on field types and argument types
-                    let mut type_mapping = HashMap::new();
-
-                    for arg in args {
-                        if let Some(field_info) = class_info.fields.get(&arg.name) {
-                            let arg_type = self.check_expression(&arg.value, None)?;
-
-                            // Try to match field type with argument type to infer generics
-                            if let HirType::TypeParameter(param_name) = &field_info.ty {
-                                if !type_mapping.contains_key(param_name) {
-                                    type_mapping.insert(param_name.clone(), arg_type.clone());
-                                }
+                            if matches && !expected_type_args.is_empty() {
+                                eprintln!("DEBUG ConstructorCall: Using type args from expected type {:?}", expected_type_args);
+                                inferred_type_args = expected_type_args.clone();
                             }
                         }
                     }
 
-                    // Build type arguments from the mapping
-                    for type_param in &class_info.type_params {
-                        if let Some(concrete_type) = type_mapping.get(type_param) {
-                            inferred_type_args.push(concrete_type.clone());
-                        } else {
-                            // Default to I32 if we can't infer the type
-                            inferred_type_args.push(HirType::Int32);
+                    // Strategy 2: If we didn't get type args from expected type, infer from constructor arguments
+                    if inferred_type_args.is_empty() {
+                        eprintln!("DEBUG ConstructorCall: Inferring type args from constructor arguments");
+                        // Create a type substitution based on field types and argument types
+                        let mut type_mapping = HashMap::new();
+
+                        for arg in args {
+                            if let Some(field_info) = class_info.fields.get(&arg.name) {
+                                let arg_type = self.check_expression(&arg.value, None)?;
+
+                                // Try to match field type with argument type to infer generics
+                                if let HirType::TypeParameter(param_name) = &field_info.ty {
+                                    if !type_mapping.contains_key(param_name) {
+                                        type_mapping.insert(param_name.clone(), arg_type.clone());
+                                    }
+                                }
+                            }
+                        }
+
+                        // Build type arguments from the mapping
+                        for type_param in &class_info.type_params {
+                            if let Some(concrete_type) = type_mapping.get(type_param) {
+                                inferred_type_args.push(concrete_type.clone());
+                            } else {
+                                // Default to I32 if we can't infer the type
+                                inferred_type_args.push(HirType::Int32);
+                            }
                         }
                     }
                 }

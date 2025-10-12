@@ -87,6 +87,7 @@ pub struct CodeGenerator {
     generic_instantiations: HashMap<String, Vec<Vec<HirType>>>, // Maps generic function name to list of type arg vectors
     specialized_classes: HashMap<String, plat_hir::ClassInfo>, // Maps specialized class name to ClassInfo
     call_site_type_args: HashMap<Span, Vec<HirType>>, // Maps call site spans to their type arguments
+    all_programs: Vec<ast::Program>, // Store all programs for cross-module lookups
 }
 
 impl CodeGenerator {
@@ -725,6 +726,7 @@ impl CodeGenerator {
             generic_instantiations: HashMap::new(),
             specialized_classes: HashMap::new(),
             call_site_type_args: HashMap::new(),
+            all_programs: Vec::new(),
         })
     }
 
@@ -766,6 +768,9 @@ impl CodeGenerator {
 
     /// Pre-populate class metadata from multiple programs (for cross-module class references)
     pub fn with_all_programs(mut self, all_programs: &[&ast::Program]) -> Result<Self, CodegenError> {
+        // Store all programs for cross-module lookups
+        self.all_programs = all_programs.iter().map(|&p| p.clone()).collect();
+
         for program in all_programs {
             // Build class metadata
             for class_decl in &program.classes {
@@ -1226,7 +1231,10 @@ impl CodeGenerator {
         self.generate_specialized_functions(program)?;
 
         // Generate specialized versions of generic class methods BEFORE generating function bodies
-        self.generate_specialized_class_methods(program)?;
+        // Clone all programs to avoid borrow checker issues
+        let all_programs_copy = self.all_programs.clone();
+        let all_programs_refs: Vec<&Program> = all_programs_copy.iter().collect();
+        self.generate_specialized_class_methods(program, &all_programs_refs)?;
 
         // Generate vtables for classes with virtual methods
         self.generate_vtables(program)?;
@@ -1529,7 +1537,7 @@ impl CodeGenerator {
     }
 
     /// Generate specialized versions of generic class methods based on specialized classes
-    fn generate_specialized_class_methods(&mut self, program: &Program) -> Result<(), CodegenError> {
+    fn generate_specialized_class_methods(&mut self, program: &Program, all_programs: &[&Program]) -> Result<(), CodegenError> {
         eprintln!("DEBUG generate_specialized_class_methods: Called with {} specialized classes", self.specialized_classes.len());
 
         // Clone the specialized_classes to avoid borrow checker issues
@@ -1546,9 +1554,34 @@ impl CodeGenerator {
                 specialized_name.as_str()
             };
 
-            // Find the original generic class in the program
+            // Find the original generic class in the program or all_programs
+            // Need to match both simple names (for classes in current module) and fully qualified names (for cross-module classes)
             let generic_class = program.classes.iter()
-                .find(|c| c.name == base_name);
+                .find(|c| c.name == base_name)
+                .or_else(|| {
+                    // If not found in current program, search in all programs considering module qualifications
+                    all_programs.iter()
+                        .find_map(|p| {
+                            // Get the module path for this program
+                            let module_prefix = if let Some(mod_decl) = &p.module_decl {
+                                mod_decl.path.join("::")
+                            } else {
+                                String::new()
+                            };
+
+                            // Search for classes in this program
+                            p.classes.iter().find(|c| {
+                                // Match either the simple name or the fully qualified name
+                                c.name == base_name || {
+                                    if !module_prefix.is_empty() {
+                                        format!("{}::{}", module_prefix, c.name) == base_name
+                                    } else {
+                                        false
+                                    }
+                                }
+                            })
+                        })
+                });
 
             if let Some(class) = generic_class {
                 eprintln!("DEBUG: Found generic class '{}' with {} methods", base_name, class.methods.len());
