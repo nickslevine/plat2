@@ -275,50 +275,80 @@ fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<Strin
 - `examples/test_return_option_t.plat` - Returning Option<T> from methods ✅
 - `examples/test_generics_comprehensive.plat` - Full test suite covering local and cross-module generics ✅
 
-### Match Expressions in Loops with Generic Types (2025-01-13) - OPEN BUG
+### Match Expressions in Loops with Generic Types (2025-01-13) - PARTIALLY FIXED
 
 **Symptom**: Matching on `Option<T>` inside any loop (for or while) in generic methods causes infinite loop/hang at runtime. The match expression itself never completes execution.
 
-**Root Cause**: Codegen bug in how match expressions interact with loop variable scopes when matching on generic enum types. The issue occurs specifically when:
-1. Inside a loop (for or while)
-2. In a generic method context
-3. Matching on a generic enum type (e.g., `Option<T>`)
-4. Attempting to extract and use the generic type parameter value
+**Root Cause Investigation** (2025-10-13):
+The issue has two components:
 
-**Investigation**:
-- Matching `Option<T>` **outside** loops works correctly in generic methods ✅
-- Matching `Option<T>` in loops works correctly in **non-generic** methods ✅
-- The hang occurs at the match expression itself, before any arm is executed ❌
-- Both `for` and `while` loops exhibit the same hang behavior ❌
+1. **Block Sealing Issue** (FIXED ✅): Match expressions create a continuation block (`cont_block`) that was not being properly sealed in loop contexts. When match expressions appear in loops, the loop's normal flow changes:
+   - Before match: loop jumps from `loop_body` back to `loop_header`
+   - After match: loop jumps from `cont_block` back to `loop_header`
+
+   The loop sealing code was only sealing `loop_body` and `loop_header`, leaving `cont_block` unsealed, which prevented Cranelift from properly constructing SSA form.
+
+2. **Generic Type Runtime Issue** (OPEN BUG ❌): Even with proper block sealing, matching on generic enum types in loops still causes runtime hangs. The codegen succeeds and generates valid Cranelift IR, but the generated machine code exhibits an infinite loop. The hang occurs during discriminant extraction, before any match arm is reached.
+
+**Fixes Applied** (2025-10-13):
+
+1. **Match Expression Continuation Block Unsealing** (`plat-codegen/src/lib.rs`, line 7461):
+   - Removed early sealing of `cont_block` in match expression generation
+   - Added comment explaining that continuation blocks should be sealed by the caller
+   - This allows loop generation code to properly manage block sealing order
+
+2. **Loop Current Block Sealing** (`plat-codegen/src/lib.rs`, lines 2737-2741, 2929-2933):
+   - Added code to seal the current block before sealing loop blocks
+   - Handles cases where match expressions change the current block from `loop_body` to `cont_block`
+   - Applied to both array-based and range-based for loops
+
+**Current Status**:
+- ✅ Match expressions in loops work correctly for non-generic types
+- ✅ Block sealing is now handled properly for match expressions in all contexts
+- ❌ Generic enum matching in loops still causes runtime hangs (deeper Cranelift IR issue)
+
+**Test Results**:
+- `test_match_loop_nongeneric.plat` - ✅ Works correctly (Int32 in loop)
+- `test_match_loop_debug.plat` - ❌ Hangs (Option<T> in generic method)
+- `test_match_loop_noextract.plat` - ❌ Hangs (even without value extraction)
+- `test_match_loop_direct_option.plat` - ❌ Hangs (directly created Option<T>)
 
 **Minimal reproduction**:
 ```plat
 class Box<T> {
-  pub var items: List[T];
+  pub var value: T;
 
-  pub fn process() {
-    for (i: Int32 in 0..self.items.length()) {
-      let item: Option<T> = self.items[i];
-      // This match hangs - never reaches any arm
-      let extracted: T = match item {
-        Option::Some(v: T) -> v,
-        Option::None -> panic(message = "unreachable")
+  pub fn test() {
+    for (i: Int32 in 0..2) {
+      // Directly create Option<T> - no list indexing involved
+      let item: Option<T> = Option::Some(field0 = self.value);
+
+      // This match hangs at runtime - never reaches any arm
+      match item {
+        Option::Some(v: T) -> { print(value = "Some!"); },
+        Option::None -> { print(value = "None!"); }
       };
     }
   }
 }
 ```
 
+**Observations**:
+- The issue is NOT related to list indexing or field access
+- The issue is NOT a codegen error (IR generation succeeds)
+- The hang occurs during runtime execution of discriminant extraction
+- Non-generic methods with the same structure work correctly
+- The discriminant extraction creates blocks for packed vs heap format detection
+- The runtime condition check `use_heap` may be evaluating incorrectly for generic types
+
 **Workaround**: Use type-specific implementations instead of generic ones for operations that require matching in loops:
 - Use `Int32Queue` instead of `Queue<Int32>`
 - Use `Int64Queue` instead of `Queue<Int64>`
 - Use `StringQueue` instead of `Queue<String>`
 
-**Status**: ⚠️ **OPEN BUG** - Generic `Queue<T>.dequeue()` is currently disabled with a panic message. Type-specific implementations work correctly.
-
 **Next Steps**:
-1. **PRIORITY**: Fix codegen bug with match expressions in loops for generic types
-2. Investigate Cranelift IR generation for match expressions in loop contexts
-3. Check variable/block scoping in match arm generation within loops
-4. Consider adding support for generic functions in user code (currently only stdlib)
-5. Add more edge case tests for nested generic types
+1. **PRIORITY**: Investigate Cranelift IR for generic vs non-generic match expressions to find differences
+2. Check if discriminant format detection (packed vs heap) is correct for specialized generic enums
+3. Add Cranelift IR dump/debug output to compare working vs hanging cases
+4. Consider if the issue is in how specialized enum types are represented at runtime
+5. Test with simpler generic enums (not Option) to isolate the issue

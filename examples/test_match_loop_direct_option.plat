@@ -1,0 +1,36 @@
+// Test match in loop with directly created Option<T>
+class Box<T> {
+  pub var value: T;
+
+  pub fn test_loop() -> Int32 {
+    print(value = "Starting loop");
+
+    for (i: Int32 in 0..2) {
+      print(value = "Loop iteration ${i}");
+
+      // Directly create Option<T>
+      let item: Option<T> = Option::Some(field0 = self.value);
+      print(value = "Created Option, about to match");
+
+      match item {
+        Option::Some(v: T) -> {
+          print(value = "Matched Some!");
+        },
+        Option::None -> {
+          print(value = "Matched None!");
+        }
+      };
+
+      print(value = "After match");
+    }
+
+    print(value = "Loop done");
+    return 0;
+  }
+}
+
+fn main() -> Int32 {
+  let b: Box<Int32> = Box.init(value = 42);
+  let result: Int32 = b.test_loop();
+  return result;
+}

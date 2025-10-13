@@ -1,0 +1,21 @@
+// Test match in loop without generics
+fn main() -> Int32 {
+  print(value = "Starting");
+  let items: List[Int32] = [10, 20, 30];
+
+  for (i: Int32 in 0..3) {
+    print(value = "Loop iteration ${i}");
+    let item: Option<Int32> = items[i];
+    print(value = "Got item");
+
+    let val: Int32 = match item {
+      Option::Some(v: Int32) -> v,
+      Option::None -> 0
+    };
+
+    print(value = "Match returned ${val}");
+  }
+
+  print(value = "Loop done");
+  return 0;
+}

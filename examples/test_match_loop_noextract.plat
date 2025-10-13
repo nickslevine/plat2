@@ -1,0 +1,40 @@
+// Test match in loop with generic type but no value extraction
+class Box<T> {
+  pub var items: List[T];
+
+  pub fn test_loop() -> Int32 {
+    print(value = "Starting loop");
+    let len: Int32 = self.items.length();
+
+    for (i: Int32 in 0..len) {
+      print(value = "Loop iteration ${i}");
+      let item: Option<T> = self.items[i];
+      print(value = "Got item, about to match");
+
+      // Don't extract the value, just match on the variant
+      match item {
+        Option::Some(v: T) -> {
+          print(value = "Matched Some!");
+        },
+        Option::None -> {
+          print(value = "Matched None!");
+        }
+      };
+
+      print(value = "After match");
+    }
+
+    print(value = "Loop done");
+    return 0;
+  }
+}
+
+fn main() -> Int32 {
+  let empty: List[Int32] = [];
+  let b: Box<Int32> = Box.init(items = empty);
+  b.items.push(item = 10);
+  b.items.push(item = 20);
+
+  let result: Int32 = b.test_loop();
+  return result;
+}

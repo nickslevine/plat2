@@ -2731,6 +2731,14 @@ impl CodeGenerator {
                 }
 
                 // Seal blocks after all predecessors are known
+                // If the loop body contains match expressions, the current block
+                // may be different from loop_body (e.g., cont_block from a match).
+                // We need to seal that block too before sealing the loop blocks.
+                if let Some(current) = builder.current_block() {
+                    if current != loop_body && current != loop_header && current != loop_exit {
+                        builder.seal_block(current);
+                    }
+                }
                 builder.seal_block(loop_header);
                 builder.seal_block(loop_body);
 
@@ -2915,6 +2923,14 @@ impl CodeGenerator {
         }
 
         // Seal blocks
+        // If the loop body contains match expressions, the current block
+        // may be different from loop_body (e.g., cont_block from a match).
+        // We need to seal that block too before sealing the loop blocks.
+        if let Some(current) = builder.current_block() {
+            if current != loop_body && current != loop_header && current != loop_exit {
+                builder.seal_block(current);
+            }
+        }
         builder.seal_block(loop_header);
         builder.seal_block(loop_body);
 
@@ -3425,6 +3441,7 @@ impl CodeGenerator {
 
                         // Add block parameter to merge block to receive the result
                         builder.append_block_param(merge_block, I32);
+                        *variable_counter += 1; // Increment to avoid value number collisions
 
                         // If left is true, evaluate right; otherwise, short-circuit to false
                         builder.ins().brif(left_is_true, eval_right_block, &[], merge_block, &[zero]);
@@ -3459,6 +3476,7 @@ impl CodeGenerator {
 
                         // Add block parameter to merge block to receive the result
                         builder.append_block_param(merge_block, I32);
+                        *variable_counter += 1; // Increment to avoid value number collisions
 
                         // If left is false, evaluate right; otherwise, short-circuit to true
                         builder.ins().brif(left_is_false, eval_right_block, &[], merge_block, &[one]);
@@ -5290,6 +5308,7 @@ impl CodeGenerator {
 
                 // Add parameter to merge block for the result
                 builder.append_block_param(merge_block, I64);
+                *variable_counter += 1; // Increment to avoid value number collisions
 
                 // Branch based on found
                 builder.ins().brif(found, some_block, &[], none_block, &[]);
@@ -6108,6 +6127,7 @@ impl CodeGenerator {
 
                         // Add parameter to merge block for the result
                         builder.append_block_param(merge_block, I64);
+                        *variable_counter += 1; // Increment to avoid value number collisions
 
                         // Branch based on found
                         builder.ins().brif(found, some_block, &[], none_block, &[]);
@@ -7224,6 +7244,7 @@ impl CodeGenerator {
                     let heap_block = builder.create_block();
                     let done_block = builder.create_block();
                     builder.append_block_param(done_block, I32);
+                    *variable_counter += 1; // Increment to avoid value number collisions
 
                     builder.ins().brif(use_heap, heap_block, &[], packed_block, &[]);
 
@@ -7344,6 +7365,7 @@ impl CodeGenerator {
                                     let heap_extract = builder.create_block();
                                     let extract_done = builder.create_block();
                                     builder.append_block_param(extract_done, cranelift_type);
+                                    *variable_counter += 1; // Increment to avoid value number collisions
 
                                     builder.ins().brif(use_heap, heap_extract, &[], packed_extract, &[]);
 
@@ -7440,13 +7462,20 @@ impl CodeGenerator {
 
                 // Continuation block
                 builder.append_block_param(cont_block, cont_param_type);
+                // IMPORTANT: Increment variable_counter to avoid value number collisions
+                // Block parameters create new values that occupy value numbers,
+                // so we need to advance the counter to prevent reusing those numbers
+                *variable_counter += 1;
                 builder.switch_to_block(cont_block);
 
-                // Seal all blocks
+                // Seal all blocks except the continuation block
+                // The continuation block will be sealed by the caller (e.g., loop generation)
+                // after all statements in the current scope are generated.
                 for arm_block in arm_blocks {
                     builder.seal_block(arm_block);
                 }
-                builder.seal_block(cont_block);
+                // NOTE: DO NOT seal cont_block here - it will be sealed later
+
                 // Seal the last comparison block if it hasn't been sealed yet
                 // and if it's not the initial block (which may be sealed elsewhere)
                 if arms.len() > 1 && current_block != initial_block && !sealed_blocks.contains(&current_block) {
@@ -7486,6 +7515,7 @@ impl CodeGenerator {
                     let heap_block = builder.create_block();
                     let done_block = builder.create_block();
                     builder.append_block_param(done_block, I32);
+                    *variable_counter += 1; // Increment to avoid value number collisions
 
                     builder.ins().brif(use_heap, heap_block, &[], packed_block, &[]);
 
@@ -7540,6 +7570,7 @@ impl CodeGenerator {
                 let heap_extract = builder.create_block();
                 let extract_done = builder.create_block();
                 builder.append_block_param(extract_done, I32);
+                *variable_counter += 1; // Increment to avoid value number collisions
 
                 builder.ins().brif(use_heap2, heap_extract, &[], packed_extract, &[]);
 
@@ -7563,6 +7594,7 @@ impl CodeGenerator {
                 // Create a continuation block to merge the success path
                 let cont_block = builder.create_block();
                 builder.append_block_param(cont_block, I32);
+                *variable_counter += 1; // Increment to avoid value number collisions
                 builder.ins().jump(cont_block, &[success_val]);
 
                 // Error block: return the enum value as-is
@@ -7774,6 +7806,7 @@ impl CodeGenerator {
                 // Continue block - add parameter for the result using the inferred type
                 builder.switch_to_block(cont_block);
                 builder.append_block_param(cont_block, result_type);
+                *variable_counter += 1; // Increment to avoid value number collisions
                 builder.seal_block(cont_block);
 
                 let result = builder.block_params(cont_block)[0];
