@@ -3604,6 +3604,414 @@ impl TypeChecker {
                     return Ok(HirType::Float64);
                 }
 
+                // Handle built-in random_int32 function
+                if function == "random_int32" {
+                    // random_int32(min: Int32, max: Int32) -> Int32
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "random_int32 requires exactly 2 arguments: 'min' and 'max'".to_string()
+                        ));
+                    }
+
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_int32 requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_int32 requires a 'max' parameter".to_string()))?;
+
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if min_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int32 'min' parameter must be Int32, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int32 'max' parameter must be Int32, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in random_int64 function
+                if function == "random_int64" {
+                    // random_int64(min: Int64, max: Int64) -> Int64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "random_int64 requires exactly 2 arguments: 'min' and 'max'".to_string()
+                        ));
+                    }
+
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_int64 requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_int64 requires a 'max' parameter".to_string()))?;
+
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if min_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int64 'min' parameter must be Int64, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int64 'max' parameter must be Int64, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in random_float64 function
+                if function == "random_float64" {
+                    // random_float64() -> Float64
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "random_float64 requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in random_float32 function
+                if function == "random_float32" {
+                    // random_float32() -> Float32
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "random_float32 requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Float32);
+                }
+
+                // Handle built-in random_float64_range function
+                if function == "random_float64_range" {
+                    // random_float64_range(min: Float64, max: Float64) -> Float64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "random_float64_range requires exactly 2 arguments: 'min' and 'max'".to_string()
+                        ));
+                    }
+
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_range requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_range requires a 'max' parameter".to_string()))?;
+
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if min_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_range 'min' parameter must be Float64, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_range 'max' parameter must be Float64, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in random_float32_range function
+                if function == "random_float32_range" {
+                    // random_float32_range(min: Float32, max: Float32) -> Float32
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "random_float32_range requires exactly 2 arguments: 'min' and 'max'".to_string()
+                        ));
+                    }
+
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_range requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_range requires a 'max' parameter".to_string()))?;
+
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if min_type != HirType::Float32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_range 'min' parameter must be Float32, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Float32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_range 'max' parameter must be Float32, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float32);
+                }
+
+                // Handle built-in random_bool function
+                if function == "random_bool" {
+                    // random_bool() -> Bool
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "random_bool requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in random_seed_create function
+                if function == "random_seed_create" {
+                    // random_seed_create(seed: Int64) -> Int64
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "random_seed_create requires exactly 1 argument: 'seed'".to_string()
+                        ));
+                    }
+
+                    let seed_arg = args.iter().find(|arg| arg.name == "seed")
+                        .ok_or_else(|| DiagnosticError::Type("random_seed_create requires a 'seed' parameter".to_string()))?;
+
+                    let seed_type = self.check_expression(&seed_arg.value, None)?;
+
+                    if seed_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_seed_create 'seed' parameter must be Int64, got {:?}", seed_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in random_int32_seeded function
+                if function == "random_int32_seeded" {
+                    // random_int32_seeded(rng_id: Int64, min: Int32, max: Int32) -> Int32
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "random_int32_seeded requires exactly 3 arguments: 'rng_id', 'min', and 'max'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_int32_seeded requires an 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_int32_seeded requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_int32_seeded requires a 'max' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int32_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+                    if min_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int32_seeded 'min' parameter must be Int32, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int32_seeded 'max' parameter must be Int32, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in random_int64_seeded function
+                if function == "random_int64_seeded" {
+                    // random_int64_seeded(rng_id: Int64, min: Int64, max: Int64) -> Int64
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "random_int64_seeded requires exactly 3 arguments: 'rng_id', 'min', and 'max'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_int64_seeded requires an 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_int64_seeded requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_int64_seeded requires a 'max' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int64_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+                    if min_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int64_seeded 'min' parameter must be Int64, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_int64_seeded 'max' parameter must be Int64, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in random_float64_seeded function
+                if function == "random_float64_seeded" {
+                    // random_float64_seeded(rng_id: Int64) -> Float64
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "random_float64_seeded requires exactly 1 argument: 'rng_id'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_seeded requires an 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in random_float32_seeded function
+                if function == "random_float32_seeded" {
+                    // random_float32_seeded(rng_id: Int64) -> Float32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "random_float32_seeded requires exactly 1 argument: 'rng_id'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_seeded requires an 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float32);
+                }
+
+                // Handle built-in random_float64_range_seeded function
+                if function == "random_float64_range_seeded" {
+                    // random_float64_range_seeded(rng_id: Int64, min: Float64, max: Float64) -> Float64
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "random_float64_range_seeded requires exactly 3 arguments: 'rng_id', 'min', and 'max'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_range_seeded requires an 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_range_seeded requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_float64_range_seeded requires a 'max' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_range_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+                    if min_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_range_seeded 'min' parameter must be Float64, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Float64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float64_range_seeded 'max' parameter must be Float64, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float64);
+                }
+
+                // Handle built-in random_float32_range_seeded function
+                if function == "random_float32_range_seeded" {
+                    // random_float32_range_seeded(rng_id: Int64, min: Float32, max: Float32) -> Float32
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "random_float32_range_seeded requires exactly 3 arguments: 'rng_id', 'min', and 'max'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_range_seeded requires an 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_range_seeded requires a 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| DiagnosticError::Type("random_float32_range_seeded requires a 'max' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+                    let min_type = self.check_expression(&min_arg.value, None)?;
+                    let max_type = self.check_expression(&max_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_range_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+                    if min_type != HirType::Float32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_range_seeded 'min' parameter must be Float32, got {:?}", min_type)
+                        ));
+                    }
+                    if max_type != HirType::Float32 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_float32_range_seeded 'max' parameter must be Float32, got {:?}", max_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Float32);
+                }
+
+                // Handle built-in random_bool_seeded function
+                if function == "random_bool_seeded" {
+                    // random_bool_seeded(rng_id: Int64) -> Bool
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "random_bool_seeded requires exactly 1 argument: 'rng_id'".to_string()
+                        ));
+                    }
+
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| DiagnosticError::Type("random_bool_seeded requires an 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_type = self.check_expression(&rng_id_arg.value, None)?;
+
+                    if rng_id_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("random_bool_seeded 'rng_id' parameter must be Int64, got {:?}", rng_id_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
                 // Handle built-in process_exit function
                 if function == "process_exit" {
                     // process_exit(code: Int32) -> Never (doesn't return)

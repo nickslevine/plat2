@@ -5543,6 +5543,381 @@ impl CodeGenerator {
                     return Ok(builder.inst_results(call)[0]);
                 }
 
+                // Handle built-in random_int32 function
+                if function == "random_int32" {
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int32 missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int32 missing 'max' parameter".to_string()))?;
+
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_int32", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_int64 function
+                if function == "random_int64" {
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int64 missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int64 missing 'max' parameter".to_string()))?;
+
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_int64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float64 function
+                if function == "random_float64" {
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float64", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float32 function
+                if function == "random_float32" {
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(F32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float32", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float64_range function
+                if function == "random_float64_range" {
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_range missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_range missing 'max' parameter".to_string()))?;
+
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float64_range", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float32_range function
+                if function == "random_float32_range" {
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_range missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_range missing 'max' parameter".to_string()))?;
+
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(F32));
+                        sig.params.push(AbiParam::new(F32));
+                        sig.returns.push(AbiParam::new(F32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float32_range", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_bool function
+                if function == "random_bool" {
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_bool", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_seed_create function
+                if function == "random_seed_create" {
+                    let seed_arg = args.iter().find(|arg| arg.name == "seed")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_seed_create missing 'seed' parameter".to_string()))?;
+
+                    let seed_val = Self::generate_expression_helper(builder, &seed_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_seed_create", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[seed_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_int32_seeded function
+                if function == "random_int32_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int32_seeded missing 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int32_seeded missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int32_seeded missing 'max' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.params.push(AbiParam::new(I32));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_int32_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_int64_seeded function
+                if function == "random_int64_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int64_seeded missing 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int64_seeded missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_int64_seeded missing 'max' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_int64_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float64_seeded function
+                if function == "random_float64_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_seeded missing 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float64_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float32_seeded function
+                if function == "random_float32_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_seeded missing 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(F32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float32_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float64_range_seeded function
+                if function == "random_float64_range_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_range_seeded missing 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_range_seeded missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float64_range_seeded missing 'max' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.params.push(AbiParam::new(F64));
+                        sig.returns.push(AbiParam::new(F64));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float64_range_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_float32_range_seeded function
+                if function == "random_float32_range_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_range_seeded missing 'rng_id' parameter".to_string()))?;
+                    let min_arg = args.iter().find(|arg| arg.name == "min")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_range_seeded missing 'min' parameter".to_string()))?;
+                    let max_arg = args.iter().find(|arg| arg.name == "max")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_float32_range_seeded missing 'max' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let min_val = Self::generate_expression_helper(builder, &min_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let max_val = Self::generate_expression_helper(builder, &max_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.params.push(AbiParam::new(F32));
+                        sig.params.push(AbiParam::new(F32));
+                        sig.returns.push(AbiParam::new(F32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_float32_range_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val, min_val, max_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in random_bool_seeded function
+                if function == "random_bool_seeded" {
+                    let rng_id_arg = args.iter().find(|arg| arg.name == "rng_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("random_bool_seeded missing 'rng_id' parameter".to_string()))?;
+
+                    let rng_id_val = Self::generate_expression_helper(builder, &rng_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64));
+                        sig.returns.push(AbiParam::new(I32));
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_random_bool_seeded", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[rng_id_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
                 // Handle built-in process_exit function
                 if function == "process_exit" {
                     // process_exit(code: Int32) -> Never

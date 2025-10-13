@@ -8,6 +8,9 @@ json parser syntax issue.
  The JSON parser is 99% complete but has a syntax issue with mutable generic collections
   (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
 
+please add a comprehensive random module to stdlib. It should have a clean object-oriented
+design. feel free to add any primitives you need in rust. feel free to piggy-back off of rust
+libraries.
 
 
 ## stdlib
@@ -21,14 +24,13 @@ json parser syntax issue.
 * serde etc. 
 * regex
 * random 
-* datetime 
 * env vars
 * debugging 
 * sqlite 
 * ffi 
 * networking
   * rate limiting, backoff, etc. 
-* queue, async queue. 
+* async queue. 
 * parallel loops
 
 
