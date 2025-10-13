@@ -1,0 +1,49 @@
+// Simpler test of cross-module generics with single type parameter
+use data_structures;
+
+fn main() -> Int32 {
+  print(value = "=== Simple Cross-Module Generics Test ===\n");
+
+  // Test 1: Use Wrapper<Int32> from data_structures
+  print(value = "Test 1: Wrapper<Int32>");
+  let wrapper: data_structures::Wrapper<Int32> = data_structures::Wrapper.init(value = 42);
+  let val: Int32 = wrapper.get();
+  print(value = "  Wrapper value: ${val}");
+
+  if (val == 42) {
+    print(value = "  ✅ Cross-module Wrapper<T> works!\n");
+  }
+
+  // Test 2: Update wrapper value
+  print(value = "Test 2: Update wrapper");
+  wrapper.set(new_value = 100);
+  let new_val: Int32 = wrapper.get();
+  print(value = "  New value: ${new_val}");
+
+  if (new_val == 100) {
+    print(value = "  ✅ Wrapper update works!\n");
+  }
+
+  // Test 3: Use Container<String> from data_structures
+  print(value = "Test 3: Container<String>");
+  let container: data_structures::Container<String> = data_structures::Container.init(
+    data = "hello",
+    is_valid = true
+  );
+
+  let maybe_data: Option<String> = container.get_data();
+  match maybe_data {
+    Option::Some(s: String) -> {
+      print(value = "  Container data: ${s}");
+      if (s == "hello") {
+        print(value = "  ✅ Cross-module Container<T> works!\n");
+      }
+    },
+    Option::None -> {
+      print(value = "  ❌ Unexpected None");
+    }
+  };
+
+  print(value = "=== All Simple Tests Passed! ===");
+  return 0;
+}

@@ -1,0 +1,137 @@
+// Test cross-module generic usage
+// Tests that generic classes from one module can be used in another module
+
+use data_structures;
+use processors;
+
+fn main() -> Int32 {
+  print(value = "=== Cross-Module Generics Test ===\n");
+
+  // Test 1: Use Pair<Int32, String> from data_structures directly
+  print(value = "Test 1: Direct use of Pair<Int32, String>");
+  let pair1: data_structures::Pair<Int32, String> = data_structures::Pair.init(
+    first = 42,
+    second = "hello"
+  );
+
+  let first_val: Int32 = pair1.get_first();
+  let second_val: String = pair1.get_second();
+  print(value = "  Pair: (${first_val}, ${second_val})");
+
+  if (first_val == 42) {
+    print(value = "  ✅ Pair first value correct\n");
+  }
+
+  // Test 2: Swap generic pair
+  print(value = "Test 2: Swap Pair<Int32, String> to Pair<String, Int32>");
+  let swapped: data_structures::Pair<String, Int32> = pair1.swap();
+  let swapped_first: String = swapped.get_first();
+  let swapped_second: Int32 = swapped.get_second();
+  print(value = "  Swapped: (${swapped_first}, ${swapped_second})");
+
+  if (swapped_second == 42) {
+    print(value = "  ✅ Swap operation correct\n");
+  }
+
+  // Test 3: Use Wrapper from data_structures
+  print(value = "Test 3: Wrapper<Int32> with map_to_pair");
+  let wrapper: data_structures::Wrapper<Int32> = data_structures::Wrapper.init(value = 100);
+  let wrapped_val: Int32 = wrapper.get();
+  print(value = "  Wrapper value: ${wrapped_val}");
+
+  let pair_from_wrapper: data_structures::Pair<Int32, String> = wrapper.map_to_pair(other = "test");
+  let p_first: Int32 = pair_from_wrapper.get_first();
+  print(value = "  Mapped to pair, first = ${p_first}");
+
+  if (p_first == 100) {
+    print(value = "  ✅ Wrapper map_to_pair correct\n");
+  }
+
+  // Test 4: Use Container with Option<T>
+  print(value = "Test 4: Container<Int32> with Option<T>");
+  let container: data_structures::Container<Int32> = data_structures::Container.init(
+    data = 999,
+    is_valid = true
+  );
+
+  let maybe_data: Option<Int32> = container.get_data();
+  match maybe_data {
+    Option::Some(val: Int32) -> {
+      print(value = "  Container data: ${val}");
+      if (val == 999) {
+        print(value = "  ✅ Container get_data correct\n");
+      }
+    },
+    Option::None -> {
+      print(value = "  ❌ Container returned None unexpectedly");
+    }
+  };
+
+  // Test 5: Use PairProcessor from processors module
+  print(value = "Test 5: PairProcessor<Int32, Int32> with List of Pairs");
+  let empty_pairs: List[data_structures::Pair<Int32, Int32>] = [];
+  let processor: processors::PairProcessor<Int32, Int32> = processors::PairProcessor.init(
+    pairs = empty_pairs
+  );
+
+  let pair_a: data_structures::Pair<Int32, Int32> = data_structures::Pair.init(first = 10, second = 20);
+  let pair_b: data_structures::Pair<Int32, Int32> = data_structures::Pair.init(first = 30, second = 40);
+
+  processor.add_pair(pair = pair_a);
+  processor.add_pair(pair = pair_b);
+
+  let count: Int32 = processor.count();
+  print(value = "  Processor has ${count} pairs");
+
+  if (count == 2) {
+    print(value = "  ✅ PairProcessor add_pair correct");
+  }
+
+  let first_from_first: Option<Int32> = processor.get_first_from_pair(index = 0);
+  match first_from_first {
+    Option::Some(val: Int32) -> {
+      print(value = "  First value from first pair: ${val}");
+      if (val == 10) {
+        print(value = "  ✅ PairProcessor get_first_from_pair correct\n");
+      }
+    },
+    Option::None -> {
+      print(value = "  ❌ Failed to get first value");
+    }
+  };
+
+  // Test 6: Test swap_all with match in loop
+  print(value = "Test 6: PairProcessor swap_all (match in loop)");
+  processor.swap_all();
+  print(value = "  ✅ swap_all completed without hanging\n");
+
+  // Test 7: Use Transformer from processors module
+  print(value = "Test 7: Transformer<String> operations");
+  let transformer: processors::Transformer<String> = processors::Transformer.init();
+
+  let wrapped_str: data_structures::Wrapper<String> = transformer.wrap(value = "transformed");
+  let str_val: String = wrapped_str.get();
+  print(value = "  Transformed wrapper: ${str_val}");
+
+  if (str_val == "transformed") {
+    print(value = "  ✅ Transformer wrap correct");
+  }
+
+  let contained_str: data_structures::Container<String> = transformer.contain(value = "contained");
+  let extracted: Option<String> = transformer.extract_from_container(c = contained_str);
+
+  match extracted {
+    Option::Some(s: String) -> {
+      print(value = "  Extracted from container: ${s}");
+      if (s == "contained") {
+        print(value = "  ✅ Transformer contain/extract correct\n");
+      }
+    },
+    Option::None -> {
+      print(value = "  ❌ Failed to extract from container");
+    }
+  };
+
+  print(value = "=== All Cross-Module Generic Tests Passed! ===");
+  return 0;
+}

@@ -1,0 +1,63 @@
+// processors.plat - Generic processors that use data_structures module
+mod processors;
+
+use data_structures;
+
+// Generic processor that works with Pairs from data_structures
+pub class PairProcessor<T, U> {
+  var pairs: List[data_structures::Pair<T, U>];
+
+  pub fn add_pair(pair: data_structures::Pair<T, U>) {
+    self.pairs.push(item = pair);
+  }
+
+  pub fn count() -> Int32 {
+    return self.pairs.length();
+  }
+
+  pub fn get_first_from_pair(index: Int32) -> Option<T> {
+    let maybe_pair: Option<data_structures::Pair<T, U>> = self.pairs[index];
+
+    match maybe_pair {
+      Option::Some(p: data_structures::Pair<T, U>) -> {
+        return Option::Some(field0 = p.get_first());
+      },
+      Option::None -> {
+        return Option::None;
+      }
+    };
+  }
+
+  pub fn swap_all() {
+    let new_pairs: List[data_structures::Pair<U, T>] = [];
+    let len: Int32 = self.pairs.length();
+
+    for (i: Int32 in 0..len) {
+      let maybe_pair: Option<data_structures::Pair<T, U>> = self.pairs[i];
+      match maybe_pair {
+        Option::Some(p: data_structures::Pair<T, U>) -> {
+          let swapped: data_structures::Pair<U, T> = p.swap();
+          new_pairs.push(item = swapped);
+        },
+        Option::None -> {}
+      };
+    }
+
+    print(value = "Swapped ${new_pairs.length()} pairs");
+  }
+}
+
+// Generic transformer that uses both Wrapper and Container
+pub class Transformer<T> {
+  pub fn wrap(value: T) -> data_structures::Wrapper<T> {
+    return data_structures::Wrapper.init(value = value);
+  }
+
+  pub fn contain(value: T) -> data_structures::Container<T> {
+    return data_structures::Container.init(data = value, is_valid = true);
+  }
+
+  pub fn extract_from_container(c: data_structures::Container<T>) -> Option<T> {
+    return c.get_data();
+  }
+}

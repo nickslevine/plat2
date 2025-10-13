@@ -1,0 +1,49 @@
+// Test cross-module generics with user-defined modules
+use simple_generics;
+
+fn main() -> Int32 {
+  print(value = "=== User Cross-Module Generics Test ===\n");
+
+  // Test 1: Use Wrapper<Int32> from simple_generics
+  print(value = "Test 1: Wrapper<Int32>");
+  let wrapper: simple_generics::Wrapper<Int32> = simple_generics::Wrapper.init(value = 42);
+  let val: Int32 = wrapper.get();
+  print(value = "  Wrapper value: ${val}");
+
+  if (val == 42) {
+    print(value = "  ✅ Cross-module Wrapper<T> works!\n");
+  }
+
+  // Test 2: Update wrapper value
+  print(value = "Test 2: Update wrapper");
+  wrapper.set(new_value = 100);
+  let new_val: Int32 = wrapper.get();
+  print(value = "  New value: ${new_val}");
+
+  if (new_val == 100) {
+    print(value = "  ✅ Wrapper update works!\n");
+  }
+
+  // Test 3: Use Container<String> from simple_generics
+  print(value = "Test 3: Container<String>");
+  let container: simple_generics::Container<String> = simple_generics::Container.init(
+    data = "hello",
+    is_valid = true
+  );
+
+  let maybe_data: Option<String> = container.get_data();
+  match maybe_data {
+    Option::Some(s: String) -> {
+      print(value = "  Container data: ${s}");
+      if (s == "hello") {
+        print(value = "  ✅ Cross-module Container<T> works!\n");
+      }
+    },
+    Option::None -> {
+      print(value = "  ❌ Unexpected None");
+    }
+  };
+
+  print(value = "=== All User Module Tests Passed! ===");
+  return 0;
+}

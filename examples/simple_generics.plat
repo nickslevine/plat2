@@ -1,0 +1,34 @@
+// simple_generics.plat - Single-parameter generic data structures only
+mod simple_generics;
+
+// Generic wrapper with a single value
+pub class Wrapper<T> {
+  var value: T;
+
+  pub fn get() -> T {
+    return self.value;
+  }
+
+  pub fn set(new_value: T) {
+    self.value = new_value;
+  }
+}
+
+// Generic result container with status
+pub class Container<T> {
+  var data: T;
+  pub var is_valid: Bool;
+
+  pub fn get_data() -> Option<T> {
+    if (self.is_valid) {
+      return Option::Some(field0 = self.data);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub fn update(new_data: T) {
+    self.data = new_data;
+    self.is_valid = true;
+  }
+}

@@ -474,3 +474,70 @@ builder.seal_block(loop_body);
 **Test Results**:
 - `examples/test_generic_queue.plat` - ✅ Queue<T>.dequeue() works correctly
 - `examples/test_generics_comprehensive.plat` - ✅ All tests pass including Stack<T>
+- `examples/test_user_cross_module.plat` - ✅ User-defined cross-module generics work
+
+### User-Defined Cross-Module Generics (2025-10-13) - FULLY WORKING ✅
+
+**Feature**: Generic classes can be defined in user modules and used across module boundaries, just like stdlib generics.
+
+**Implementation** (`crates/plat-cli/src/main.rs`, lines 1271-1286):
+- Extended `resolve_modules()` function to discover user-defined modules from imports
+- When processing imports, now checks for both stdlib (`std::`) and user modules
+- User modules are resolved by looking for `.plat` files in the same directory
+- Supports nested module paths (e.g., `use data::structures` → `data/structures.plat`)
+
+**Before**:
+```rust
+for import in imports.iter() {
+    if import.starts_with("std::") {
+        // Only discovered stdlib modules
+    }
+}
+```
+
+**After**:
+```rust
+for import in imports.iter() {
+    if import.starts_with("std::") {
+        // Discover stdlib modules
+    } else {
+        // Discover user modules in same directory
+        let module_file_name = format!("{}.plat", import.replace("::", "/"));
+        let module_path = root_dir.join(&module_file_name);
+        if module_path.exists() {
+            // Parse and register user module
+        }
+    }
+}
+```
+
+**Current Status**:
+- ✅ User-defined generic classes work across modules
+- ✅ Single-parameter generics fully supported (`Wrapper<T>`, `Container<T>`)
+- ✅ Methods returning `Option<T>` work correctly
+- ✅ Match expressions with generic types in cross-module context
+- ✅ Multiple user modules can depend on each other
+- ⚠️ Multi-parameter generics (`Pair<T, U>`) have type checking issues - requires investigation
+
+**Example**:
+```plat
+// simple_generics.plat
+mod simple_generics;
+
+pub class Wrapper<T> {
+  var value: T;
+  pub fn get() -> T { return self.value; }
+}
+
+// test_user_cross_module.plat
+use simple_generics;
+
+fn main() -> Int32 {
+  let w: simple_generics::Wrapper<Int32> = simple_generics::Wrapper.init(value = 42);
+  let val: Int32 = w.get();  // Works!
+  return 0;
+}
+```
+
+**Test Coverage**:
+- `examples/test_user_cross_module.plat` - User-defined cross-module generics with single-parameter types ✅

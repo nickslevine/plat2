@@ -1256,7 +1256,7 @@ fn resolve_modules(files: &[PathBuf], root_dir: &Path) -> Result<Vec<PathBuf>> {
 
         let (_, imports) = parse_module_info(&file)?;
 
-        // For each import that starts with std::, discover and register it
+        // For each import, discover and register it
         for import in imports.iter() {
             if import.starts_with("std::") {
                 // Try to discover the stdlib module
@@ -1267,6 +1267,21 @@ fn resolve_modules(files: &[PathBuf], root_dir: &Path) -> Result<Vec<PathBuf>> {
 
                     // Also process this stdlib file for its imports
                     to_process.push(module_id.file_path.clone());
+                }
+            } else {
+                // Try to discover user module in the same directory
+                let module_file_name = format!("{}.plat", import.replace("::", "/"));
+                let module_path = root_dir.join(&module_file_name);
+
+                if module_path.exists() && !processed_modules.contains(&module_path) {
+                    // Parse and register the user module
+                    let (user_module_path, user_imports) = parse_module_info(&module_path)?;
+                    resolver.register_module(module_path.clone(), &user_module_path)
+                        .map_err(|e| anyhow::anyhow!("{}", e))?;
+                    resolver.add_dependencies(&user_module_path, user_imports);
+
+                    // Also process this user module for its imports
+                    to_process.push(module_path);
                 }
             }
         }
