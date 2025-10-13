@@ -357,3 +357,56 @@ class Box<T> {
 - Heap pointers from GC are always 8-byte aligned
 - Generic type parameters must use runtime format detection, not compile-time assumptions
 - The alignment check is more reliable than address-range checking for distinguishing packed enums from heap pointers
+
+### Match Expression Block Parameters and SSA (2025-10-13) - FIXED ✅
+
+**Symptom**: Match expressions that preceded variable usage caused Cranelift verifier errors: "mismatched argument count for `jump block`: got 1, expected 2". This broke generic Queue<T> and other collections when variables were used after match expressions.
+
+**Root Cause**: When match expressions don't seal their continuation block, Cranelift's SSA construction automatically adds block parameters for variables that cross the match (e.g., variables defined before and used after). This conflicted with our manual block parameter for the match result, causing mismatched argument counts.
+
+**Example Failure**:
+```plat
+let numbers: List[Int32] = [10, 20, 30];
+let x: Option<Int32> = numbers[0];
+
+let val: Int32 = match x {
+  Option::Some(v: Int32) -> v,
+  Option::None -> -1
+};
+
+print(value = "Length: ${numbers.length()}");  // Use numbers after match
+```
+
+The `numbers` variable crosses the match expression, so Cranelift adds it as a block parameter to the continuation block. But we also manually add a parameter for the match result, causing "expected 2, got 1" errors.
+
+**Fix Applied** (plat-codegen/src/lib.rs, lines 7289-7509):
+- Seal the continuation block immediately after all arms are generated
+- This prevents Cranelift from adding extra SSA parameters
+- Similar approach to if-expressions, which already sealed their continuation blocks
+
+**Before**:
+```rust
+let cont_block = builder.create_block();
+builder.append_block_param(cont_block, cont_param_type);
+// ... generate arms ...
+builder.switch_to_block(cont_block);
+// DON'T seal cont_block - leave for caller (e.g., loops)
+```
+
+**After**:
+```rust
+let cont_block = builder.create_block();
+builder.append_block_param(cont_block, cont_param_type);
+// ... generate arms ...
+builder.switch_to_block(cont_block);
+builder.seal_block(cont_block);  // Seal immediately to prevent extra params
+```
+
+**Current Status**:
+- ✅ Match expressions work correctly outside loops
+- ✅ Match expressions work correctly inside loops
+- ✅ Variables can be used before and after match expressions
+- ✅ Generic Queue<T> and Stack<T> fully functional
+- ✅ All stdlib collection tests pass
+
+**Note**: This differs from the earlier approach documented in GENERICS.md which suggested leaving cont_block unsealed for loops. That approach caused SSA parameter conflicts. Sealing immediately works correctly for both loop and non-loop contexts.

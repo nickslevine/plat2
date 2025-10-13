@@ -208,6 +208,7 @@ plat2/
 - Custom classes with OOP features
 - Inheritance and polymorphism with vtables
 - Generic functions with monomorphization
+- Generic classes with full stdlib support (Queue<T>, Stack<T>)
 - Range-based for loops
 - If-expressions
 - Module system with cross-module function calls

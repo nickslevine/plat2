@@ -7292,6 +7292,8 @@ impl CodeGenerator {
                     arm_blocks.push(builder.create_block());
                 }
                 let cont_block = builder.create_block();
+                builder.append_block_param(cont_block, cont_param_type);
+                *variable_counter += 1; // Increment to avoid value number collisions
 
                 // Generate cascade of conditional branches
                 let initial_block = builder.current_block().unwrap();
@@ -7485,20 +7487,16 @@ impl CodeGenerator {
                 }
 
                 // Continuation block
-                builder.append_block_param(cont_block, cont_param_type);
-                // IMPORTANT: Increment variable_counter to avoid value number collisions
-                // Block parameters create new values that occupy value numbers,
-                // so we need to advance the counter to prevent reusing those numbers
-                *variable_counter += 1;
                 builder.switch_to_block(cont_block);
 
-                // Seal all blocks except the continuation block
-                // The continuation block will be sealed by the caller (e.g., loop generation)
-                // after all statements in the current scope are generated.
+                // Seal all blocks including the continuation block
+                // We seal cont_block immediately to prevent Cranelift from adding extra parameters
+                // for SSA values that cross the match expression. This is different from loops
+                // where we need to leave it unsealed for proper flow control.
                 for arm_block in arm_blocks {
                     builder.seal_block(arm_block);
                 }
-                // NOTE: DO NOT seal cont_block here - it will be sealed later
+                builder.seal_block(cont_block);
 
                 // Seal the last comparison block if it hasn't been sealed yet
                 // and if it's not the initial block (which may be sealed elsewhere)
@@ -7506,6 +7504,7 @@ impl CodeGenerator {
                     builder.seal_block(current_block);
                 }
 
+                // Get the match result from block parameters
                 let result = builder.block_params(cont_block)[0];
                 Ok(result)
             }
