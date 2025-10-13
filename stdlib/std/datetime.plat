@@ -1,0 +1,663 @@
+mod std::datetime;
+
+// DateTime represents a specific point in time (stored as Unix timestamp in milliseconds UTC)
+pub class DateTime {
+  pub let timestamp: Int64;  // Unix timestamp in milliseconds since epoch (UTC)
+
+  // ===== Factory Methods =====
+
+  // Create a DateTime from Unix timestamp in milliseconds
+  pub fn from_millis(millis: Int64) -> DateTime {
+    return DateTime.init(timestamp = datetime_from_millis(millis = millis));
+  }
+
+  // Create a DateTime from date and time components (UTC)
+  pub fn from_components(year: Int32, month: Int32, day: Int32, hour: Int32, minute: Int32, second: Int32) -> Result<DateTime, String> {
+    let ts: Int64 = datetime_from_components(year = year, month = month, day = day, hour = hour, minute = minute, second = second);
+
+    if (ts == -1i64) {
+      return Result::Err(field0 = "Invalid date/time components");
+    } else {
+      return Result::Ok(field0 = DateTime.init(timestamp = ts));
+    }
+  }
+
+  // Get the current DateTime in UTC
+  pub fn now_utc() -> DateTime {
+    return DateTime.init(timestamp = datetime_now_utc());
+  }
+
+  // Get the current DateTime in local timezone
+  pub fn now_local() -> DateTime {
+    return DateTime.init(timestamp = datetime_now_local());
+  }
+
+  // Parse an ISO 8601 datetime string (e.g., "2024-03-15T10:30:00Z" or "2024-03-15T10:30:00+05:00")
+  pub fn parse_iso(s: String) -> Result<DateTime, String> {
+    let result: Result<Int64, String> = datetime_parse_iso(s = s);
+
+    return match result {
+      Result::Ok(ts: Int64) -> Result::Ok(field0 = DateTime.init(timestamp = ts)),
+      Result::Err(err: String) -> Result::Err(field0 = err)
+    };
+  }
+
+  // ===== Formatting =====
+
+  // Format as ISO 8601 string (e.g., "2024-03-15T10:30:00Z")
+  pub fn format_iso() -> String {
+    return datetime_format_iso(millis = self.timestamp);
+  }
+
+  // Format with custom format string (uses chrono's strftime format)
+  // Common formats:
+  //   "%Y-%m-%d" -> "2024-03-15"
+  //   "%Y-%m-%d %H:%M:%S" -> "2024-03-15 10:30:00"
+  //   "%B %d, %Y" -> "March 15, 2024"
+  //   "%A, %B %d, %Y %I:%M %p" -> "Friday, March 15, 2024 10:30 AM"
+  pub fn format(fmt: String) -> String {
+    return datetime_format(millis = self.timestamp, fmt = fmt);
+  }
+
+  // ===== Component Extraction (UTC) =====
+
+  // Get the year (e.g., 2024)
+  pub fn year() -> Int32 {
+    return datetime_year(millis = self.timestamp);
+  }
+
+  // Get the month (1-12)
+  pub fn month() -> Int32 {
+    return datetime_month(millis = self.timestamp);
+  }
+
+  // Get the day of month (1-31)
+  pub fn day() -> Int32 {
+    return datetime_day(millis = self.timestamp);
+  }
+
+  // Get the hour (0-23)
+  pub fn hour() -> Int32 {
+    return datetime_hour(millis = self.timestamp);
+  }
+
+  // Get the minute (0-59)
+  pub fn minute() -> Int32 {
+    return datetime_minute(millis = self.timestamp);
+  }
+
+  // Get the second (0-59)
+  pub fn second() -> Int32 {
+    return datetime_second(millis = self.timestamp);
+  }
+
+  // Get day of week (0 = Monday, 6 = Sunday)
+  pub fn day_of_week() -> Int32 {
+    return datetime_day_of_week(millis = self.timestamp);
+  }
+
+  // Get day of week as string
+  pub fn day_of_week_name() -> String {
+    let dow: Int32 = self.day_of_week();
+
+    if (dow == 0) {
+      return "Monday";
+    } else if (dow == 1) {
+      return "Tuesday";
+    } else if (dow == 2) {
+      return "Wednesday";
+    } else if (dow == 3) {
+      return "Thursday";
+    } else if (dow == 4) {
+      return "Friday";
+    } else if (dow == 5) {
+      return "Saturday";
+    } else {
+      return "Sunday";
+    }
+  }
+
+  // Get day of year (1-366)
+  pub fn day_of_year() -> Int32 {
+    return datetime_day_of_year(millis = self.timestamp);
+  }
+
+  // ===== Calendar Operations =====
+
+  // Check if the year is a leap year
+  pub fn is_leap_year() -> Bool {
+    return datetime_is_leap_year(year = self.year());
+  }
+
+  // Get the number of days in the month
+  pub fn days_in_month() -> Int32 {
+    return datetime_days_in_month(year = self.year(), month = self.month());
+  }
+
+  // ===== Arithmetic Operations =====
+
+  // Add milliseconds to this DateTime
+  pub fn add_millis(millis: Int64) -> DateTime {
+    return DateTime.init(timestamp = datetime_add_millis(millis = self.timestamp, add = millis));
+  }
+
+  // Add seconds to this DateTime
+  pub fn add_seconds(seconds: Int64) -> DateTime {
+    return self.add_millis(millis = seconds * 1000i64);
+  }
+
+  // Add minutes to this DateTime
+  pub fn add_minutes(minutes: Int64) -> DateTime {
+    return self.add_millis(millis = minutes * 60i64 * 1000i64);
+  }
+
+  // Add hours to this DateTime
+  pub fn add_hours(hours: Int64) -> DateTime {
+    return self.add_millis(millis = hours * 60i64 * 60i64 * 1000i64);
+  }
+
+  // Add days to this DateTime
+  pub fn add_days(days: Int64) -> DateTime {
+    return self.add_millis(millis = days * 24i64 * 60i64 * 60i64 * 1000i64);
+  }
+
+  // Subtract another DateTime from this one, returning the difference in milliseconds
+  pub fn diff_millis(other: DateTime) -> Int64 {
+    return datetime_diff_millis(millis1 = self.timestamp, millis2 = other.timestamp);
+  }
+
+  // Subtract another DateTime, returning the difference in seconds
+  pub fn diff_seconds(other: DateTime) -> Int64 {
+    return self.diff_millis(other = other) / 1000i64;
+  }
+
+  // Subtract another DateTime, returning the difference in minutes
+  pub fn diff_minutes(other: DateTime) -> Int64 {
+    return self.diff_millis(other = other) / (60i64 * 1000i64);
+  }
+
+  // Subtract another DateTime, returning the difference in hours
+  pub fn diff_hours(other: DateTime) -> Int64 {
+    return self.diff_millis(other = other) / (60i64 * 60i64 * 1000i64);
+  }
+
+  // Subtract another DateTime, returning the difference in days
+  pub fn diff_days(other: DateTime) -> Int64 {
+    return self.diff_millis(other = other) / (24i64 * 60i64 * 60i64 * 1000i64);
+  }
+
+  // ===== Comparison Operations =====
+
+  // Compare this DateTime with another (-1 if less, 0 if equal, 1 if greater)
+  pub fn compare(other: DateTime) -> Int32 {
+    return datetime_compare(millis1 = self.timestamp, millis2 = other.timestamp);
+  }
+
+  // Check if this DateTime is before another
+  pub fn is_before(other: DateTime) -> Bool {
+    return self.compare(other = other) < 0;
+  }
+
+  // Check if this DateTime is after another
+  pub fn is_after(other: DateTime) -> Bool {
+    return self.compare(other = other) > 0;
+  }
+
+  // Check if this DateTime is equal to another
+  pub fn is_equal(other: DateTime) -> Bool {
+    return self.compare(other = other) == 0;
+  }
+
+  // ===== Timezone Operations =====
+
+  // Get the UTC offset in seconds for a timezone at this DateTime
+  // timezone_name is an IANA timezone name like "America/New_York" or "Europe/London"
+  pub fn timezone_offset(tz_name: String) -> Int32 {
+    return datetime_timezone_offset(millis = self.timestamp, tz_name = tz_name);
+  }
+
+  // Get the UTC offset in hours for a timezone at this DateTime
+  pub fn timezone_offset_hours(tz_name: String) -> Int32 {
+    return self.timezone_offset(tz_name = tz_name) / 3600;
+  }
+}
+
+// TimeZone utility functions
+pub class TimeZone {
+  pub let name: String;  // IANA timezone name (e.g., "America/New_York")
+
+  // Create a TimeZone from an IANA timezone name
+  pub fn from_name(name: String) -> Result<TimeZone, String> {
+    if (datetime_validate_timezone(tz_name = name)) {
+      return Result::Ok(field0 = TimeZone.init(name = name));
+    } else {
+      return Result::Err(field0 = "Invalid timezone name. Use IANA timezone names like 'America/New_York' or 'Europe/London'");
+    }
+  }
+
+  // Validate a timezone name
+  pub fn is_valid(tz_name: String) -> Bool {
+    return datetime_validate_timezone(tz_name = tz_name);
+  }
+
+  // Get the UTC offset in seconds for this timezone at a given DateTime
+  pub fn offset_at(dt: DateTime) -> Int32 {
+    return dt.timezone_offset(tz_name = self.name);
+  }
+
+  // Get the UTC offset in hours for this timezone at a given DateTime
+  pub fn offset_hours_at(dt: DateTime) -> Int32 {
+    return self.offset_at(dt = dt) / 3600;
+  }
+}
+
+// ===== Utility Functions =====
+
+// Check if a year is a leap year
+pub fn is_leap_year(year: Int32) -> Bool {
+  return datetime_is_leap_year(year = year);
+}
+
+// Get the number of days in a month for a given year and month
+pub fn days_in_month(year: Int32, month: Int32) -> Int32 {
+  return datetime_days_in_month(year = year, month = month);
+}
+
+// Get month name from month number (1-12)
+pub fn month_name(month: Int32) -> String {
+  if (month == 1) {
+    return "January";
+  } else if (month == 2) {
+    return "February";
+  } else if (month == 3) {
+    return "March";
+  } else if (month == 4) {
+    return "April";
+  } else if (month == 5) {
+    return "May";
+  } else if (month == 6) {
+    return "June";
+  } else if (month == 7) {
+    return "July";
+  } else if (month == 8) {
+    return "August";
+  } else if (month == 9) {
+    return "September";
+  } else if (month == 10) {
+    return "October";
+  } else if (month == 11) {
+    return "November";
+  } else if (month == 12) {
+    return "December";
+  } else {
+    return "Invalid";
+  }
+}
+
+// Get short month name from month number (1-12)
+pub fn month_name_short(month: Int32) -> String {
+  if (month == 1) {
+    return "Jan";
+  } else if (month == 2) {
+    return "Feb";
+  } else if (month == 3) {
+    return "Mar";
+  } else if (month == 4) {
+    return "Apr";
+  } else if (month == 5) {
+    return "May";
+  } else if (month == 6) {
+    return "Jun";
+  } else if (month == 7) {
+    return "Jul";
+  } else if (month == 8) {
+    return "Aug";
+  } else if (month == 9) {
+    return "Sep";
+  } else if (month == 10) {
+    return "Oct";
+  } else if (month == 11) {
+    return "Nov";
+  } else if (month == 12) {
+    return "Dec";
+  } else {
+    return "Inv";
+  }
+}
+
+// ===== Tests =====
+
+test datetime_creation {
+  fn test_from_millis() {
+    let dt: DateTime = DateTime.from_millis(millis = 1710504600000i64);  // 2024-03-15 10:30:00 UTC
+    assert(condition = dt.timestamp == 1710504600000i64, message = "Timestamp should match input");
+  }
+
+  fn test_from_components_valid() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.year() == 2024, message = "Year should be 2024");
+        assert(condition = dt.month() == 3, message = "Month should be 3");
+        assert(condition = dt.day() == 15, message = "Day should be 15");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_from_components_invalid() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 13, day = 1, hour = 0, minute = 0, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = false, message = "Should reject invalid month");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = true, message = "Should return error for invalid date");
+      }
+    };
+  }
+
+  fn test_now_utc() {
+    let dt: DateTime = DateTime.now_utc();
+    assert(condition = dt.timestamp > 1700000000000i64, message = "Current timestamp should be after 2023");
+  }
+
+  fn test_now_local() {
+    let dt: DateTime = DateTime.now_local();
+    assert(condition = dt.timestamp > 1700000000000i64, message = "Current timestamp should be after 2023");
+  }
+}
+
+test datetime_components {
+  fn test_year() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 45);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.year() == 2024, message = "Year should be 2024");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_month() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 12, day = 25, hour = 0, minute = 0, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.month() == 12, message = "Month should be 12");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_day() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.day() == 15, message = "Day should be 15");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_hour() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 14, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.hour() == 14, message = "Hour should be 14");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_minute() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 45, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.minute() == 45, message = "Minute should be 45");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_second() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 59);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        assert(condition = dt.second() == 59, message = "Second should be 59");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+}
+
+test datetime_formatting {
+  fn test_format_iso() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        let formatted: String = dt.format_iso();
+        assert(condition = formatted.length() > 0, message = "Formatted string should not be empty");
+        assert(condition = formatted.contains(needle = "2024"), message = "Should contain year 2024");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+}
+
+test datetime_calendar {
+  fn test_leap_year_2024() {
+    assert(condition = is_leap_year(year = 2024), message = "2024 should be a leap year");
+  }
+
+  fn test_not_leap_year_2023() {
+    assert(condition = is_leap_year(year = 2023) == false, message = "2023 should not be a leap year");
+  }
+
+  fn test_leap_year_2000() {
+    assert(condition = is_leap_year(year = 2000), message = "2000 should be a leap year");
+  }
+
+  fn test_not_leap_year_1900() {
+    assert(condition = is_leap_year(year = 1900) == false, message = "1900 should not be a leap year");
+  }
+
+  fn test_days_in_february_leap() {
+    let days: Int32 = days_in_month(year = 2024, month = 2);
+    assert(condition = days == 29, message = "February 2024 should have 29 days");
+  }
+
+  fn test_days_in_february_non_leap() {
+    let days: Int32 = days_in_month(year = 2023, month = 2);
+    assert(condition = days == 28, message = "February 2023 should have 28 days");
+  }
+
+  fn test_days_in_january() {
+    let days: Int32 = days_in_month(year = 2024, month = 1);
+    assert(condition = days == 31, message = "January should have 31 days");
+  }
+
+  fn test_days_in_april() {
+    let days: Int32 = days_in_month(year = 2024, month = 4);
+    assert(condition = days == 30, message = "April should have 30 days");
+  }
+
+  fn test_month_name() {
+    assert(condition = month_name(month = 1) == "January", message = "Month 1 should be January");
+    assert(condition = month_name(month = 12) == "December", message = "Month 12 should be December");
+  }
+
+  fn test_month_name_short() {
+    assert(condition = month_name_short(month = 1) == "Jan", message = "Month 1 short should be Jan");
+    assert(condition = month_name_short(month = 12) == "Dec", message = "Month 12 short should be Dec");
+  }
+}
+
+test datetime_arithmetic {
+  fn test_add_seconds() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        let dt2: DateTime = dt.add_seconds(seconds = 60i64);
+        assert(condition = dt2.minute() == 31, message = "Adding 60 seconds should increment minute");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_add_minutes() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        let dt2: DateTime = dt.add_minutes(minutes = 30i64);
+        assert(condition = dt2.hour() == 11, message = "Adding 30 minutes should increment hour");
+        assert(condition = dt2.minute() == 0, message = "Minute should wrap to 0");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_add_hours() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 0, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        let dt2: DateTime = dt.add_hours(hours = 5i64);
+        assert(condition = dt2.hour() == 15, message = "Adding 5 hours should change hour to 15");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_add_days() {
+    let result: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 0, second = 0);
+
+    match result {
+      Result::Ok(dt: DateTime) -> {
+        let dt2: DateTime = dt.add_days(days = 10i64);
+        assert(condition = dt2.day() == 25, message = "Adding 10 days should change day to 25");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+
+  fn test_diff_seconds() {
+    let result1: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 0, second = 0);
+    let result2: Result<DateTime, String> = DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 1, second = 0);
+
+    match result1 {
+      Result::Ok(dt1: DateTime) -> {
+        match result2 {
+          Result::Ok(dt2: DateTime) -> {
+            let diff: Int64 = dt2.diff_seconds(other = dt1);
+            assert(condition = diff == 60i64, message = "Difference should be 60 seconds");
+          },
+          Result::Err(err: String) -> {
+            assert(condition = false, message = "Should create valid DateTime");
+          }
+        };
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid DateTime");
+      }
+    };
+  }
+}
+
+test datetime_comparison {
+  fn test_compare_equal() {
+    let dt1: DateTime = DateTime.from_millis(millis = 1710504600000i64);
+    let dt2: DateTime = DateTime.from_millis(millis = 1710504600000i64);
+
+    assert(condition = dt1.compare(other = dt2) == 0, message = "Same timestamps should be equal");
+    assert(condition = dt1.is_equal(other = dt2), message = "is_equal should return true");
+  }
+
+  fn test_compare_before() {
+    let dt1: DateTime = DateTime.from_millis(millis = 1710504600000i64);
+    let dt2: DateTime = DateTime.from_millis(millis = 1710504700000i64);
+
+    assert(condition = dt1.compare(other = dt2) < 0, message = "Earlier timestamp should be less");
+    assert(condition = dt1.is_before(other = dt2), message = "is_before should return true");
+  }
+
+  fn test_compare_after() {
+    let dt1: DateTime = DateTime.from_millis(millis = 1710504700000i64);
+    let dt2: DateTime = DateTime.from_millis(millis = 1710504600000i64);
+
+    assert(condition = dt1.compare(other = dt2) > 0, message = "Later timestamp should be greater");
+    assert(condition = dt1.is_after(other = dt2), message = "is_after should return true");
+  }
+}
+
+test datetime_timezone {
+  fn test_timezone_validate_valid() {
+    assert(condition = TimeZone.is_valid(tz_name = "America/New_York"), message = "America/New_York should be valid");
+    assert(condition = TimeZone.is_valid(tz_name = "Europe/London"), message = "Europe/London should be valid");
+    assert(condition = TimeZone.is_valid(tz_name = "Asia/Tokyo"), message = "Asia/Tokyo should be valid");
+  }
+
+  fn test_timezone_validate_invalid() {
+    assert(condition = TimeZone.is_valid(tz_name = "Invalid/Timezone") == false, message = "Invalid/Timezone should not be valid");
+  }
+
+  fn test_timezone_from_name_valid() {
+    let result: Result<TimeZone, String> = TimeZone.from_name(name = "America/New_York");
+
+    match result {
+      Result::Ok(tz: TimeZone) -> {
+        assert(condition = tz.name == "America/New_York", message = "TimeZone name should match");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Should create valid TimeZone");
+      }
+    };
+  }
+
+  fn test_timezone_from_name_invalid() {
+    let result: Result<TimeZone, String> = TimeZone.from_name(name = "Invalid/Timezone");
+
+    match result {
+      Result::Ok(tz: TimeZone) -> {
+        assert(condition = false, message = "Should reject invalid timezone");
+      },
+      Result::Err(err: String) -> {
+        assert(condition = true, message = "Should return error for invalid timezone");
+      }
+    };
+  }
+}

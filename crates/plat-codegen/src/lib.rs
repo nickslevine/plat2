@@ -4865,6 +4865,566 @@ impl CodeGenerator {
                     return Ok(builder.ins().iconst(I32, 1));
                 }
 
+                // Handle built-in datetime_from_millis function
+                if function == "datetime_from_millis" {
+                    // datetime_from_millis(millis: Int64) -> Int64
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_millis missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I64)); // timestamp
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_from_millis", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_from_components function
+                if function == "datetime_from_components" {
+                    // datetime_from_components(year: Int32, month: Int32, day: Int32, hour: Int32, minute: Int32, second: Int32) -> Int64
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'year' parameter".to_string()))?;
+                    let month_arg = args.iter().find(|arg| arg.name == "month")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'month' parameter".to_string()))?;
+                    let day_arg = args.iter().find(|arg| arg.name == "day")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'day' parameter".to_string()))?;
+                    let hour_arg = args.iter().find(|arg| arg.name == "hour")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'hour' parameter".to_string()))?;
+                    let minute_arg = args.iter().find(|arg| arg.name == "minute")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'minute' parameter".to_string()))?;
+                    let second_arg = args.iter().find(|arg| arg.name == "second")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_from_components missing 'second' parameter".to_string()))?;
+
+                    let year_val = Self::generate_expression_helper(builder, &year_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let month_val = Self::generate_expression_helper(builder, &month_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let day_val = Self::generate_expression_helper(builder, &day_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let hour_val = Self::generate_expression_helper(builder, &hour_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let minute_val = Self::generate_expression_helper(builder, &minute_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let second_val = Self::generate_expression_helper(builder, &second_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // year
+                        sig.params.push(AbiParam::new(I32)); // month
+                        sig.params.push(AbiParam::new(I32)); // day
+                        sig.params.push(AbiParam::new(I32)); // hour
+                        sig.params.push(AbiParam::new(I32)); // minute
+                        sig.params.push(AbiParam::new(I32)); // second
+                        sig.returns.push(AbiParam::new(I64)); // timestamp
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_from_components", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[year_val, month_val, day_val, hour_val, minute_val, second_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_now_utc function
+                if function == "datetime_now_utc" {
+                    // datetime_now_utc() -> Int64
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // timestamp
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_now_utc", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_now_local function
+                if function == "datetime_now_local" {
+                    // datetime_now_local() -> Int64
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // timestamp
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_now_local", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_parse_iso function
+                if function == "datetime_parse_iso" {
+                    // datetime_parse_iso(s: String) -> Result<Int64, String>
+                    let s_arg = args.iter().find(|arg| arg.name == "s")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_parse_iso missing 's' parameter".to_string()))?;
+
+                    let s_val = Self::generate_expression_helper(builder, &s_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // string pointer
+                        sig.returns.push(AbiParam::new(I64)); // Result enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_parse_iso", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[s_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_format_iso function
+                if function == "datetime_format_iso" {
+                    // datetime_format_iso(millis: Int64) -> String
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_format_iso missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I64)); // string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_format_iso", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_format function
+                if function == "datetime_format" {
+                    // datetime_format(millis: Int64, fmt: String) -> String
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_format missing 'millis' parameter".to_string()))?;
+                    let fmt_arg = args.iter().find(|arg| arg.name == "fmt")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_format missing 'fmt' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let fmt_val = Self::generate_expression_helper(builder, &fmt_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.params.push(AbiParam::new(I64)); // format string pointer
+                        sig.returns.push(AbiParam::new(I64)); // string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_format", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val, fmt_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_year function
+                if function == "datetime_year" {
+                    // datetime_year(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_year missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // year
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_year", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_month function
+                if function == "datetime_month" {
+                    // datetime_month(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_month missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // month
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_month", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_day function
+                if function == "datetime_day" {
+                    // datetime_day(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_day missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // day
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_day", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_hour function
+                if function == "datetime_hour" {
+                    // datetime_hour(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_hour missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // hour
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_hour", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_minute function
+                if function == "datetime_minute" {
+                    // datetime_minute(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_minute missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // minute
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_minute", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_second function
+                if function == "datetime_second" {
+                    // datetime_second(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_second missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // second
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_second", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_day_of_week function
+                if function == "datetime_day_of_week" {
+                    // datetime_day_of_week(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_day_of_week missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // day of week (0-6)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_day_of_week", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_day_of_year function
+                if function == "datetime_day_of_year" {
+                    // datetime_day_of_year(millis: Int64) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_day_of_year missing 'millis' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.returns.push(AbiParam::new(I32)); // day of year (1-366)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_day_of_year", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_is_leap_year function
+                if function == "datetime_is_leap_year" {
+                    // datetime_is_leap_year(year: Int32) -> Bool
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_is_leap_year missing 'year' parameter".to_string()))?;
+
+                    let year_val = Self::generate_expression_helper(builder, &year_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // year
+                        sig.returns.push(AbiParam::new(I32)); // bool (i32)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_is_leap_year", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[year_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_days_in_month function
+                if function == "datetime_days_in_month" {
+                    // datetime_days_in_month(year: Int32, month: Int32) -> Int32
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_days_in_month missing 'year' parameter".to_string()))?;
+                    let month_arg = args.iter().find(|arg| arg.name == "month")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_days_in_month missing 'month' parameter".to_string()))?;
+
+                    let year_val = Self::generate_expression_helper(builder, &year_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let month_val = Self::generate_expression_helper(builder, &month_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // year
+                        sig.params.push(AbiParam::new(I32)); // month
+                        sig.returns.push(AbiParam::new(I32)); // days in month
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_days_in_month", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[year_val, month_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_add_millis function
+                if function == "datetime_add_millis" {
+                    // datetime_add_millis(millis: Int64, add: Int64) -> Int64
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_add_millis missing 'millis' parameter".to_string()))?;
+                    let add_arg = args.iter().find(|arg| arg.name == "add")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_add_millis missing 'add' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let add_val = Self::generate_expression_helper(builder, &add_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.params.push(AbiParam::new(I64)); // add milliseconds
+                        sig.returns.push(AbiParam::new(I64)); // new timestamp
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_add_millis", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val, add_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_timezone_offset function
+                if function == "datetime_timezone_offset" {
+                    // datetime_timezone_offset(millis: Int64, tz_name: String) -> Int32
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_timezone_offset missing 'millis' parameter".to_string()))?;
+                    let tz_name_arg = args.iter().find(|arg| arg.name == "tz_name")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_timezone_offset missing 'tz_name' parameter".to_string()))?;
+
+                    let millis_val = Self::generate_expression_helper(builder, &millis_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let tz_name_val = Self::generate_expression_helper(builder, &tz_name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // milliseconds
+                        sig.params.push(AbiParam::new(I64)); // timezone name string pointer
+                        sig.returns.push(AbiParam::new(I32)); // offset in seconds
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_timezone_offset", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis_val, tz_name_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_validate_timezone function
+                if function == "datetime_validate_timezone" {
+                    // datetime_validate_timezone(tz_name: String) -> Bool
+                    let tz_name_arg = args.iter().find(|arg| arg.name == "tz_name")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_validate_timezone missing 'tz_name' parameter".to_string()))?;
+
+                    let tz_name_val = Self::generate_expression_helper(builder, &tz_name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // timezone name string pointer
+                        sig.returns.push(AbiParam::new(I32)); // bool (i32)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_validate_timezone", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[tz_name_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_compare function
+                if function == "datetime_compare" {
+                    // datetime_compare(millis1: Int64, millis2: Int64) -> Int32
+                    let millis1_arg = args.iter().find(|arg| arg.name == "millis1")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_compare missing 'millis1' parameter".to_string()))?;
+                    let millis2_arg = args.iter().find(|arg| arg.name == "millis2")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_compare missing 'millis2' parameter".to_string()))?;
+
+                    let millis1_val = Self::generate_expression_helper(builder, &millis1_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let millis2_val = Self::generate_expression_helper(builder, &millis2_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // millis1
+                        sig.params.push(AbiParam::new(I64)); // millis2
+                        sig.returns.push(AbiParam::new(I32)); // comparison result (-1, 0, 1)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_compare", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis1_val, millis2_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in datetime_diff_millis function
+                if function == "datetime_diff_millis" {
+                    // datetime_diff_millis(millis1: Int64, millis2: Int64) -> Int64
+                    let millis1_arg = args.iter().find(|arg| arg.name == "millis1")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_diff_millis missing 'millis1' parameter".to_string()))?;
+                    let millis2_arg = args.iter().find(|arg| arg.name == "millis2")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("datetime_diff_millis missing 'millis2' parameter".to_string()))?;
+
+                    let millis1_val = Self::generate_expression_helper(builder, &millis1_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let millis2_val = Self::generate_expression_helper(builder, &millis2_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // millis1
+                        sig.params.push(AbiParam::new(I64)); // millis2
+                        sig.returns.push(AbiParam::new(I64)); // difference in millis
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_datetime_diff_millis", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[millis1_val, millis2_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
                 // Handle built-in env_get function
                 if function == "env_get" {
                     // env_get(name: String) -> Option<String>

@@ -2923,6 +2923,578 @@ impl TypeChecker {
                     return Ok(HirType::Bool);
                 }
 
+                // Handle built-in datetime_from_millis function
+                if function == "datetime_from_millis" {
+                    // datetime_from_millis(millis: Int64) -> Int64
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_from_millis requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_millis requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_millis 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in datetime_from_components function
+                if function == "datetime_from_components" {
+                    // datetime_from_components(year: Int32, month: Int32, day: Int32, hour: Int32, minute: Int32, second: Int32) -> Int64
+                    if args.len() != 6 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_from_components requires exactly 6 arguments: 'year', 'month', 'day', 'hour', 'minute', 'second'".to_string()
+                        ));
+                    }
+
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'year' parameter".to_string()))?;
+                    let month_arg = args.iter().find(|arg| arg.name == "month")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'month' parameter".to_string()))?;
+                    let day_arg = args.iter().find(|arg| arg.name == "day")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'day' parameter".to_string()))?;
+                    let hour_arg = args.iter().find(|arg| arg.name == "hour")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'hour' parameter".to_string()))?;
+                    let minute_arg = args.iter().find(|arg| arg.name == "minute")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'minute' parameter".to_string()))?;
+                    let second_arg = args.iter().find(|arg| arg.name == "second")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_from_components requires a 'second' parameter".to_string()))?;
+
+                    let year_type = self.check_expression(&year_arg.value, None)?;
+                    let month_type = self.check_expression(&month_arg.value, None)?;
+                    let day_type = self.check_expression(&day_arg.value, None)?;
+                    let hour_type = self.check_expression(&hour_arg.value, None)?;
+                    let minute_type = self.check_expression(&minute_arg.value, None)?;
+                    let second_type = self.check_expression(&second_arg.value, None)?;
+
+                    if year_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'year' parameter must be Int32, got {:?}", year_type)
+                        ));
+                    }
+                    if month_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'month' parameter must be Int32, got {:?}", month_type)
+                        ));
+                    }
+                    if day_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'day' parameter must be Int32, got {:?}", day_type)
+                        ));
+                    }
+                    if hour_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'hour' parameter must be Int32, got {:?}", hour_type)
+                        ));
+                    }
+                    if minute_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'minute' parameter must be Int32, got {:?}", minute_type)
+                        ));
+                    }
+                    if second_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_from_components 'second' parameter must be Int32, got {:?}", second_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in datetime_now_utc function
+                if function == "datetime_now_utc" {
+                    // datetime_now_utc() -> Int64
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_now_utc requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in datetime_now_local function
+                if function == "datetime_now_local" {
+                    // datetime_now_local() -> Int64
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_now_local requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in datetime_parse_iso function
+                if function == "datetime_parse_iso" {
+                    // datetime_parse_iso(s: String) -> Result<Int64, String>
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_parse_iso requires exactly 1 argument: 's'".to_string()
+                        ));
+                    }
+
+                    let s_arg = args.iter().find(|arg| arg.name == "s")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_parse_iso requires a 's' parameter".to_string()))?;
+
+                    let s_type = self.check_expression(&s_arg.value, None)?;
+
+                    if s_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_parse_iso 's' parameter must be String, got {:?}", s_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Result".to_string(), vec![HirType::Int64, HirType::String]));
+                }
+
+                // Handle built-in datetime_format_iso function
+                if function == "datetime_format_iso" {
+                    // datetime_format_iso(millis: Int64) -> String
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_format_iso requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_format_iso requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_format_iso 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::String);
+                }
+
+                // Handle built-in datetime_format function
+                if function == "datetime_format" {
+                    // datetime_format(millis: Int64, fmt: String) -> String
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_format requires exactly 2 arguments: 'millis' and 'fmt'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_format requires a 'millis' parameter".to_string()))?;
+                    let fmt_arg = args.iter().find(|arg| arg.name == "fmt")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_format requires a 'fmt' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+                    let fmt_type = self.check_expression(&fmt_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_format 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+                    if fmt_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_format 'fmt' parameter must be String, got {:?}", fmt_type)
+                        ));
+                    }
+
+                    return Ok(HirType::String);
+                }
+
+                // Handle built-in datetime_year function
+                if function == "datetime_year" {
+                    // datetime_year(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_year requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_year requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_year 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_month function
+                if function == "datetime_month" {
+                    // datetime_month(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_month requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_month requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_month 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_day function
+                if function == "datetime_day" {
+                    // datetime_day(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_day requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_day requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_day 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_hour function
+                if function == "datetime_hour" {
+                    // datetime_hour(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_hour requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_hour requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_hour 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_minute function
+                if function == "datetime_minute" {
+                    // datetime_minute(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_minute requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_minute requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_minute 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_second function
+                if function == "datetime_second" {
+                    // datetime_second(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_second requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_second requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_second 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_day_of_week function
+                if function == "datetime_day_of_week" {
+                    // datetime_day_of_week(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_day_of_week requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_day_of_week requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_day_of_week 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_day_of_year function
+                if function == "datetime_day_of_year" {
+                    // datetime_day_of_year(millis: Int64) -> Int32
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_day_of_year requires exactly 1 argument: 'millis'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_day_of_year requires a 'millis' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_day_of_year 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_is_leap_year function
+                if function == "datetime_is_leap_year" {
+                    // datetime_is_leap_year(year: Int32) -> Bool
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_is_leap_year requires exactly 1 argument: 'year'".to_string()
+                        ));
+                    }
+
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_is_leap_year requires a 'year' parameter".to_string()))?;
+
+                    let year_type = self.check_expression(&year_arg.value, None)?;
+
+                    if year_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_is_leap_year 'year' parameter must be Int32, got {:?}", year_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in datetime_days_in_month function
+                if function == "datetime_days_in_month" {
+                    // datetime_days_in_month(year: Int32, month: Int32) -> Int32
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_days_in_month requires exactly 2 arguments: 'year' and 'month'".to_string()
+                        ));
+                    }
+
+                    let year_arg = args.iter().find(|arg| arg.name == "year")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_days_in_month requires a 'year' parameter".to_string()))?;
+                    let month_arg = args.iter().find(|arg| arg.name == "month")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_days_in_month requires a 'month' parameter".to_string()))?;
+
+                    let year_type = self.check_expression(&year_arg.value, None)?;
+                    let month_type = self.check_expression(&month_arg.value, None)?;
+
+                    if year_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_days_in_month 'year' parameter must be Int32, got {:?}", year_type)
+                        ));
+                    }
+                    if month_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_days_in_month 'month' parameter must be Int32, got {:?}", month_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_add_millis function
+                if function == "datetime_add_millis" {
+                    // datetime_add_millis(millis: Int64, add: Int64) -> Int64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_add_millis requires exactly 2 arguments: 'millis' and 'add'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_add_millis requires a 'millis' parameter".to_string()))?;
+                    let add_arg = args.iter().find(|arg| arg.name == "add")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_add_millis requires an 'add' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+                    let add_type = self.check_expression(&add_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_add_millis 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+                    if add_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_add_millis 'add' parameter must be Int64, got {:?}", add_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
+                // Handle built-in datetime_timezone_offset function
+                if function == "datetime_timezone_offset" {
+                    // datetime_timezone_offset(millis: Int64, tz_name: String) -> Int32
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_timezone_offset requires exactly 2 arguments: 'millis' and 'tz_name'".to_string()
+                        ));
+                    }
+
+                    let millis_arg = args.iter().find(|arg| arg.name == "millis")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_timezone_offset requires a 'millis' parameter".to_string()))?;
+                    let tz_name_arg = args.iter().find(|arg| arg.name == "tz_name")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_timezone_offset requires a 'tz_name' parameter".to_string()))?;
+
+                    let millis_type = self.check_expression(&millis_arg.value, None)?;
+                    let tz_name_type = self.check_expression(&tz_name_arg.value, None)?;
+
+                    if millis_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_timezone_offset 'millis' parameter must be Int64, got {:?}", millis_type)
+                        ));
+                    }
+                    if tz_name_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_timezone_offset 'tz_name' parameter must be String, got {:?}", tz_name_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_validate_timezone function
+                if function == "datetime_validate_timezone" {
+                    // datetime_validate_timezone(tz_name: String) -> Bool
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_validate_timezone requires exactly 1 argument: 'tz_name'".to_string()
+                        ));
+                    }
+
+                    let tz_name_arg = args.iter().find(|arg| arg.name == "tz_name")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_validate_timezone requires a 'tz_name' parameter".to_string()))?;
+
+                    let tz_name_type = self.check_expression(&tz_name_arg.value, None)?;
+
+                    if tz_name_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_validate_timezone 'tz_name' parameter must be String, got {:?}", tz_name_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in datetime_compare function
+                if function == "datetime_compare" {
+                    // datetime_compare(millis1: Int64, millis2: Int64) -> Int32
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_compare requires exactly 2 arguments: 'millis1' and 'millis2'".to_string()
+                        ));
+                    }
+
+                    let millis1_arg = args.iter().find(|arg| arg.name == "millis1")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_compare requires a 'millis1' parameter".to_string()))?;
+                    let millis2_arg = args.iter().find(|arg| arg.name == "millis2")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_compare requires a 'millis2' parameter".to_string()))?;
+
+                    let millis1_type = self.check_expression(&millis1_arg.value, None)?;
+                    let millis2_type = self.check_expression(&millis2_arg.value, None)?;
+
+                    if millis1_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_compare 'millis1' parameter must be Int64, got {:?}", millis1_type)
+                        ));
+                    }
+                    if millis2_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_compare 'millis2' parameter must be Int64, got {:?}", millis2_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int32);
+                }
+
+                // Handle built-in datetime_diff_millis function
+                if function == "datetime_diff_millis" {
+                    // datetime_diff_millis(millis1: Int64, millis2: Int64) -> Int64
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "datetime_diff_millis requires exactly 2 arguments: 'millis1' and 'millis2'".to_string()
+                        ));
+                    }
+
+                    let millis1_arg = args.iter().find(|arg| arg.name == "millis1")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_diff_millis requires a 'millis1' parameter".to_string()))?;
+                    let millis2_arg = args.iter().find(|arg| arg.name == "millis2")
+                        .ok_or_else(|| DiagnosticError::Type("datetime_diff_millis requires a 'millis2' parameter".to_string()))?;
+
+                    let millis1_type = self.check_expression(&millis1_arg.value, None)?;
+                    let millis2_type = self.check_expression(&millis2_arg.value, None)?;
+
+                    if millis1_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_diff_millis 'millis1' parameter must be Int64, got {:?}", millis1_type)
+                        ));
+                    }
+                    if millis2_type != HirType::Int64 {
+                        return Err(DiagnosticError::Type(
+                            format!("datetime_diff_millis 'millis2' parameter must be Int64, got {:?}", millis2_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Int64);
+                }
+
                 // Handle built-in env_get function
                 if function == "env_get" {
                     // env_get(name: String) -> Option<String>

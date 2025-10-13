@@ -11,6 +11,7 @@ pub mod gc_bindings;
 pub mod net;
 pub mod fs;
 pub mod time;
+pub mod datetime;
 pub mod env;
 pub mod random;
 pub mod process;

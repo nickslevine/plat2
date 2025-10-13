@@ -1,7 +1,5 @@
 ## Next
 
-cross module generics. 
-
 
 -------
 module caching - see todos
@@ -9,19 +7,6 @@ json parser syntax issue.
 
  The JSON parser is 99% complete but has a syntax issue with mutable generic collections
   (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
-
-
-  Compiler Limitations Discovered:
-
-  1. Self-referential types - Classes can't
-  reference themselves in method return types
-  (workaround: use .init() directly)
-  2. Cross-class references - Methods can't return
-  other same-module classes (workaround: use simple
-  types like String)
-  3. Cross-module class fields - Can't use other
-  modules' classes as fields (workaround: store
-  primitives like Int32)
 
 
 
@@ -157,3 +142,6 @@ only rebuild if file has changed
 get rid of list and dict literals? 
 
 cross-platform path class? 
+  Note: There's still an issue with deeply nested generics like Pair<List[Int32], Option<String>>
+  that requires further investigation, but standard multi-parameter generics are now fully
+  functional!
