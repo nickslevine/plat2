@@ -263,6 +263,10 @@ plat2/
   - Full type support: primitives (Int32, Int64, Bool, Float32, Float64), String, classes, collections, enums
   - Variable capture in spawn closures (automatic context passing)
   - Thread-safe task handles with condition variables (no busy-wait)
+- **Parallel Iteration (Foundation):**
+  - `List<T>.chunk(num_chunks: Int32) -> List<List<T>>` method for splitting lists
+  - Enables manual parallel processing with `concurrent {}` and `spawn {}`
+  - Foundation for future `parallel_for_each()` and `parallel_map()` syntactic sugar
 
 **📋 TODO (Stretch Goals):**
 - [ ] Add Never type to HIR and make it compatible with all types in match arms
@@ -762,6 +766,44 @@ point_operations::bench_magnitude_calculation
 
 3 benchmarks completed
 ```
+
+### Parallel Iteration with chunk()
+
+The `chunk()` method splits a list into roughly equal-sized sub-lists for parallel processing:
+
+```plat
+fn main() -> Int32 {
+  let numbers: List[Int32] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  // Split into 4 chunks for parallel processing
+  let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 4);
+
+  // Each chunk can be processed in parallel using concurrent/spawn
+  let chunk_num: Int32 = 0;
+  for (chunk: List[Int32] in chunks) {
+    print(value = "Chunk ${chunk_num} has ${chunk.length()} elements");
+    chunk_num = chunk_num + 1;
+  }
+
+  return 0;
+}
+```
+
+**Output:**
+```
+Chunk 0 has 3 elements
+Chunk 1 has 3 elements
+Chunk 2 has 3 elements
+Chunk 3 has 3 elements
+```
+
+**Use with concurrent/spawn for parallel processing:**
+- Iterate over chunks and spawn a task for each chunk
+- Each task processes its chunk independently
+- Use `.await()` to collect results
+- See `examples/test_parallel_manual.plat` for a complete example
+
+**Future:** Syntactic sugar for `parallel_for_each()` and `parallel_map()` will provide a more ergonomic API for parallel iteration.
 
 ### Result & Option for Safe Error Handling
 
