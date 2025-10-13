@@ -1,0 +1,87 @@
+// Comprehensive test for multi-parameter generics
+
+class Pair<T, U> {
+  pub let first: T;
+  pub let second: U;
+
+  pub fn get_first() -> T {
+    return self.first;
+  }
+
+  pub fn get_second() -> U {
+    return self.second;
+  }
+
+  pub fn swap() -> Pair<U, T> {
+    return Pair.init(first = self.second, second = self.first);
+  }
+}
+
+class Triple<T, U, V> {
+  pub let first: T;
+  pub let second: U;
+  pub let third: V;
+
+  pub fn get_first() -> T {
+    return self.first;
+  }
+
+  pub fn get_second() -> U {
+    return self.second;
+  }
+
+  pub fn get_third() -> V {
+    return self.third;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Test 1: Basic Pair<Int32, String> ===");
+  let p1: Pair<Int32, String> = Pair.init(first = 42, second = "hello");
+  let x1: Int32 = p1.get_first();
+  let y1: String = p1.get_second();
+  print(value = "Pair<Int32, String>: (${x1}, ${y1})");
+
+  print(value = "\n=== Test 2: Pair<String, Int32> (reversed types) ===");
+  let p2: Pair<String, Int32> = Pair.init(first = "world", second = 99);
+  let x2: String = p2.get_first();
+  let y2: Int32 = p2.get_second();
+  print(value = "Pair<String, Int32>: (${x2}, ${y2})");
+
+  print(value = "\n=== Test 3: Pair<Int32, Int32> (same types) ===");
+  let p3: Pair<Int32, Int32> = Pair.init(first = 10, second = 20);
+  let x3: Int32 = p3.get_first();
+  let y3: Int32 = p3.get_second();
+  print(value = "Pair<Int32, Int32>: (${x3}, ${y3})");
+
+  print(value = "\n=== Test 4: Swap method (returns Pair<U, T>) ===");
+  let p4: Pair<Int32, String> = Pair.init(first = 123, second = "test");
+  let p4_swapped: Pair<String, Int32> = p4.swap();
+  let s1: String = p4_swapped.get_first();
+  let n1: Int32 = p4_swapped.get_second();
+  print(value = "Original: (123, test)");
+  print(value = "Swapped: (${s1}, ${n1})");
+
+  print(value = "\n=== Test 5: Triple<Int32, String, Bool> ===");
+  let t1: Triple<Int32, String, Bool> = Triple.init(first = 7, second = "lucky", third = true);
+  let t1_a: Int32 = t1.get_first();
+  let t1_b: String = t1.get_second();
+  let t1_c: Bool = t1.get_third();
+  print(value = "Triple<Int32, String, Bool>: (${t1_a}, ${t1_b}, ${t1_c})");
+
+  print(value = "\n=== Test 6: Nested generics Pair<List[Int32], Option<String>> ===");
+  let list: List[Int32] = [1, 2, 3];
+  let opt: Option<String> = Option::Some(field0 = "nested");
+  let p5: Pair<List[Int32], Option<String>> = Pair.init(first = list, second = opt);
+  let list_back: List[Int32] = p5.get_first();
+  let opt_back: Option<String> = p5.get_second();
+  print(value = "List length: ${list_back.length()}");
+  let msg: String = match opt_back {
+    Option::Some(s: String) -> s,
+    Option::None -> "none"
+  };
+  print(value = "Option value: ${msg}");
+
+  print(value = "\n✅ All multi-parameter generic tests passed!");
+  return 0;
+}

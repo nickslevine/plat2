@@ -980,12 +980,14 @@ impl CodeGenerator {
             if let Some(base_class) = base_class {
                 // Extract type arguments from specialized name
                 let type_args = self.extract_type_args_from_specialized_name(specialized_name, &base_class.type_params)?;
+                eprintln!("DEBUG: Extracted type args for '{}': {:?}", specialized_name, type_args);
 
                 // Build type substitution map
                 let mut type_subst: HashMap<String, HirType> = HashMap::new();
                 for (i, type_param) in base_class.type_params.iter().enumerate() {
                     if i < type_args.len() {
                         type_subst.insert(type_param.clone(), type_args[i].clone());
+                        eprintln!("DEBUG: Type substitution: {} -> {:?}", type_param, type_args[i]);
                     }
                 }
 
@@ -999,6 +1001,7 @@ impl CodeGenerator {
                 for field in &base_class.fields {
                     // Substitute type parameters in field type
                     let substituted_type = Self::substitute_type_in_ast(&field.ty, &type_subst);
+                    eprintln!("DEBUG: Field '{}': original type = {:?}, substituted type = {:?}", field.name, field.ty, substituted_type);
 
                     // Determine Cranelift type and size for this field
                     let (cranelift_type, size, alignment) = match &substituted_type {
@@ -1025,10 +1028,11 @@ impl CodeGenerator {
 
                     fields.push(ClassField {
                         name: field.name.clone(),
-                        ty: substituted_type,
+                        ty: substituted_type.clone(),
                         offset: current_offset,
                         cranelift_type,
                     });
+                    eprintln!("DEBUG: Field '{}' added at offset {}, size {}, alignment {}", field.name, current_offset, size, alignment);
 
                     current_offset += size;
                 }
@@ -1916,12 +1920,10 @@ impl CodeGenerator {
             let type_args_str = &specialized_name[pos + 8..]; // Skip "__mono__"
             let type_arg_parts: Vec<&str> = type_args_str.split("__").collect();
 
-            // Convert each part to HirType
-            let mut type_args = Vec::new();
-            for part in type_arg_parts {
-                let hir_type = self.string_to_hir_type(part)?;
-                type_args.push(hir_type);
-            }
+            // Convert each part to HirType using the proper unmangle function
+            let type_args: Vec<HirType> = type_arg_parts.iter()
+                .map(|part| Self::unmangle_hir_type(part))
+                .collect();
 
             Ok(type_args)
         } else {
@@ -2017,6 +2019,150 @@ impl CodeGenerator {
         }
     }
 
+    /// Parse a mangled type name back to HirType
+    /// This is the inverse of mangle_hir_type
+    fn unmangle_hir_type(mangled: &str) -> HirType {
+        // Try primitive types first
+        match mangled {
+            "Bool" => return HirType::Bool,
+            "Int8" => return HirType::Int8,
+            "Int16" => return HirType::Int16,
+            "Int32" => return HirType::Int32,
+            "Int64" => return HirType::Int64,
+            "Float8" => return HirType::Float8,
+            "Float16" => return HirType::Float16,
+            "Float32" => return HirType::Float32,
+            "Float64" => return HirType::Float64,
+            "String" => return HirType::String,
+            "Unit" => return HirType::Unit,
+            "Never" => return HirType::Never,
+            _ => {}
+        }
+
+        // Check for composite types (List, Dict, Set, Option, Result, etc.)
+        if let Some(inner) = mangled.strip_prefix("List_") {
+            return HirType::List(Box::new(Self::unmangle_hir_type(inner)));
+        }
+        if let Some(inner) = mangled.strip_prefix("Set_") {
+            return HirType::Set(Box::new(Self::unmangle_hir_type(inner)));
+        }
+        if let Some(inner) = mangled.strip_prefix("Task_") {
+            return HirType::Task(Box::new(Self::unmangle_hir_type(inner)));
+        }
+        if let Some(inner) = mangled.strip_prefix("Channel_") {
+            return HirType::Channel(Box::new(Self::unmangle_hir_type(inner)));
+        }
+
+        // Handle Dict which has two type parameters: Dict_K_V
+        if let Some(rest) = mangled.strip_prefix("Dict_") {
+            // Find the split between key and value types
+            // This is tricky because types can contain underscores
+            // We need to try different split points
+            let parts: Vec<&str> = rest.split('_').collect();
+
+            // Try to find a valid split point
+            for i in 1..parts.len() {
+                let key_str = parts[..i].join("_");
+                let val_str = parts[i..].join("_");
+
+                // Try to parse both parts
+                let key = Self::unmangle_hir_type(&key_str);
+                let val = Self::unmangle_hir_type(&val_str);
+
+                // If both are not just the fallback, we found a valid split
+                if !matches!(key, HirType::Class(_, _)) || !matches!(val, HirType::Class(_, _)) {
+                    return HirType::Dict(Box::new(key), Box::new(val));
+                }
+            }
+        }
+
+        // Handle enums and classes with type parameters (e.g., Option_String, Pair_Int32_String)
+        if let Some(underscore_pos) = mangled.find('_') {
+            let base_name = &mangled[..underscore_pos];
+            let rest = &mangled[underscore_pos + 1..];
+
+            // Parse remaining type arguments
+            let type_args = Self::parse_type_args(rest);
+
+            // Common enums
+            if base_name == "Option" || base_name == "Result" {
+                return HirType::Enum(base_name.to_string(), type_args);
+            }
+
+            // Otherwise assume it's a generic class
+            return HirType::Class(base_name.to_string(), type_args);
+        }
+
+        // No underscores - could be a non-generic enum or class
+        // Default to treating as a class with no type args
+        HirType::Class(mangled.to_string(), vec![])
+    }
+
+    /// Parse type arguments from mangled string
+    /// E.g., "Int32_String" -> [Int32, String]
+    /// E.g., "List_Int32_Option_String" -> [List[Int32], Option<String>]
+    fn parse_type_args(s: &str) -> Vec<HirType> {
+        let parts: Vec<&str> = s.split('_').collect();
+        let mut result = Vec::new();
+        let mut i = 0;
+
+        while i < parts.len() {
+            // Check if this is a composite type
+            if i + 1 < parts.len() {
+                let combined = parts[i..].join("_");
+
+                // Try to parse as much as possible as a single type
+                if parts[i] == "List" || parts[i] == "Set" || parts[i] == "Task" || parts[i] == "Channel" {
+                    // These take one type argument
+                    if i + 1 < parts.len() {
+                        let inner_type = Self::unmangle_hir_type(parts[i + 1]);
+                        let composite = match parts[i] {
+                            "List" => HirType::List(Box::new(inner_type)),
+                            "Set" => HirType::Set(Box::new(inner_type)),
+                            "Task" => HirType::Task(Box::new(inner_type)),
+                            "Channel" => HirType::Channel(Box::new(inner_type)),
+                            _ => unreachable!(),
+                        };
+                        result.push(composite);
+                        i += 2;
+                        continue;
+                    }
+                } else if parts[i] == "Dict" {
+                    // Dict takes two type arguments
+                    if i + 2 < parts.len() {
+                        let key_type = Self::unmangle_hir_type(parts[i + 1]);
+                        let val_type = Self::unmangle_hir_type(parts[i + 2]);
+                        result.push(HirType::Dict(Box::new(key_type), Box::new(val_type)));
+                        i += 3;
+                        continue;
+                    }
+                } else if parts[i] == "Option" || parts[i] == "Result" {
+                    // These are enums with type parameters
+                    // Option takes 1, Result takes 2
+                    if parts[i] == "Option" && i + 1 < parts.len() {
+                        let inner_type = Self::unmangle_hir_type(parts[i + 1]);
+                        result.push(HirType::Enum("Option".to_string(), vec![inner_type]));
+                        i += 2;
+                        continue;
+                    } else if parts[i] == "Result" && i + 2 < parts.len() {
+                        let ok_type = Self::unmangle_hir_type(parts[i + 1]);
+                        let err_type = Self::unmangle_hir_type(parts[i + 2]);
+                        result.push(HirType::Enum("Result".to_string(), vec![ok_type, err_type]));
+                        i += 3;
+                        continue;
+                    }
+                }
+            }
+
+            // Not a composite type, parse as primitive or simple class
+            let ty = Self::unmangle_hir_type(parts[i]);
+            result.push(ty);
+            i += 1;
+        }
+
+        result
+    }
+
     /// Convert HirType to AST Type
     fn hir_type_to_ast_type(hir_ty: &HirType) -> AstType {
         match hir_ty {
@@ -2056,6 +2202,51 @@ impl CodeGenerator {
             }
             HirType::Unit => AstType::Named("Unit".to_string(), vec![]),
             HirType::Never => AstType::Named("Never".to_string(), vec![]),
+        }
+    }
+
+    /// Convert AST Type to HIR Type (simplified version without full context)
+    fn ast_type_to_hir_type_simple(ast_ty: &AstType) -> HirType {
+        match ast_ty {
+            AstType::Bool => HirType::Bool,
+            AstType::Int8 => HirType::Int8,
+            AstType::Int16 => HirType::Int16,
+            AstType::Int32 => HirType::Int32,
+            AstType::Int64 => HirType::Int64,
+            AstType::Float8 => HirType::Float8,
+            AstType::Float16 => HirType::Float16,
+            AstType::Float32 => HirType::Float32,
+            AstType::Float64 => HirType::Float64,
+            AstType::String => HirType::String,
+            AstType::List(inner) => HirType::List(Box::new(Self::ast_type_to_hir_type_simple(inner))),
+            AstType::Dict(k, v) => HirType::Dict(
+                Box::new(Self::ast_type_to_hir_type_simple(k)),
+                Box::new(Self::ast_type_to_hir_type_simple(v))
+            ),
+            AstType::Set(inner) => HirType::Set(Box::new(Self::ast_type_to_hir_type_simple(inner))),
+            AstType::Named(name, type_args) => {
+                // For named types, we need to determine if it's a class or enum
+                // For now, default to class with type arguments
+                let args: Vec<HirType> = type_args.iter().map(|arg| Self::ast_type_to_hir_type_simple(arg)).collect();
+                // Common enums
+                if name == "Option" || name == "Result" {
+                    HirType::Enum(name.clone(), args)
+                } else if name == "Task" {
+                    if !args.is_empty() {
+                        HirType::Task(Box::new(args[0].clone()))
+                    } else {
+                        HirType::Class(name.clone(), args)
+                    }
+                } else if name == "Channel" {
+                    if !args.is_empty() {
+                        HirType::Channel(Box::new(args[0].clone()))
+                    } else {
+                        HirType::Class(name.clone(), args)
+                    }
+                } else {
+                    HirType::Class(name.clone(), args)
+                }
+            }
         }
     }
 
@@ -2974,6 +3165,10 @@ impl CodeGenerator {
                 // Use expected type information for set generation
                 Self::generate_typed_set_literal(builder, elements, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)
             }
+            Expression::ConstructorCall { class_name, args, span } => {
+                // For constructor calls, use the expected type to determine the specialized class name
+                Self::generate_typed_constructor_call(builder, class_name, args, span, expected_type, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)
+            }
             _ => {
                 // For non-array expressions, use the regular helper
                 Self::generate_expression_helper(builder, expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)
@@ -3228,6 +3423,117 @@ impl CodeGenerator {
         let set_ptr = builder.inst_results(call)[0];
 
         Ok(set_ptr)
+    }
+
+    fn generate_typed_constructor_call(
+        builder: &mut FunctionBuilder,
+        class_name: &str,
+        args: &[NamedArg],
+        _span: &Span,
+        expected_type: Option<&AstType>,
+        variables: &HashMap<String, Variable>,
+        variable_types: &HashMap<String, VariableType>,
+        functions: &HashMap<String, FuncId>,
+        module: &mut ObjectModule,
+        string_counter: &mut usize,
+        variable_counter: &mut u32,
+        class_metadata: &HashMap<String, ClassMetadata>,
+        test_mode: bool,
+        symbol_table: Option<&plat_hir::ModuleSymbolTable>,
+        call_site_type_args: &HashMap<Span, Vec<HirType>>,
+        current_specialized_context: Option<&(String, Vec<HirType>)>,
+        type_aliases: &HashMap<String, AstType>,
+        function_name: &str,
+        function_return_type: &Option<AstType>
+    ) -> Result<Value, CodegenError> {
+        // Determine the actual class name to use based on expected type
+        // If expected type is a generic class with type arguments, use the specialized name
+        let actual_class_name = if let Some(AstType::Named(type_name, type_args)) = expected_type {
+            if !type_args.is_empty() {
+                // Convert AST type arguments to HirType
+                let hir_type_args: Vec<HirType> = type_args.iter()
+                    .map(|ast_ty| Self::ast_type_to_hir_type_simple(ast_ty))
+                    .collect();
+
+                // Generate the specialized name
+                let specialized = Self::mangle_generic_name(type_name, &hir_type_args);
+                eprintln!("DEBUG generate_typed_constructor_call: Using specialized name '{}' for constructor of '{}'", specialized, class_name);
+                specialized
+            } else {
+                class_name.to_string()
+            }
+        } else {
+            class_name.to_string()
+        };
+
+        // Resolve the class name (handles qualified names like collections::Int64Stack)
+        let resolved_class_name = Self::resolve_class_name(class_metadata, &actual_class_name)
+            .unwrap_or(&actual_class_name);
+
+        // Look up class size from metadata
+        let metadata = class_metadata.get(resolved_class_name)
+            .ok_or_else(|| CodegenError::UnsupportedFeature(
+                format!("Unknown class '{}' in constructor", resolved_class_name)
+            ))?;
+        let class_size = metadata.size as i64;
+        let has_vtable = metadata.has_vtable;
+
+        // Allocate memory using GC
+        let gc_alloc_sig = {
+            let mut sig = module.make_signature();
+            sig.call_conv = CallConv::SystemV;
+            sig.params.push(AbiParam::new(I64)); // size
+            sig.returns.push(AbiParam::new(I64)); // pointer
+            sig
+        };
+
+        let gc_alloc_id = module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
+            .map_err(CodegenError::ModuleError)?;
+        let gc_alloc_ref = module.declare_func_in_func(gc_alloc_id, builder.func);
+
+        let size_val = builder.ins().iconst(I64, class_size);
+        let call = builder.ins().call(gc_alloc_ref, &[size_val]);
+        let class_ptr = builder.inst_results(call)[0];
+
+        // If this class has a vtable, store the vtable pointer at offset 0
+        if has_vtable {
+            let vtable_name = format!("{}_vtable", resolved_class_name);
+
+            // Get the address of the vtable global
+            let vtable_data_id = module.declare_data(
+                &vtable_name,
+                Linkage::Export,
+                true,
+                false,
+            ).map_err(CodegenError::ModuleError)?;
+
+            let vtable_ref = module.declare_data_in_func(vtable_data_id, builder.func);
+            let vtable_addr = builder.ins().global_value(I64, vtable_ref);
+
+            // Store vtable pointer at offset 0
+            builder.ins().store(MemFlags::new(), vtable_addr, class_ptr, 0);
+        }
+
+        // Set each field from the named arguments using direct memory stores
+        for arg in args {
+            let field_name = &arg.name;
+            let field_value_expr = &arg.value;
+
+            // Evaluate the field value
+            let field_value = Self::generate_expression_helper(
+                builder, field_value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type
+            )?;
+
+            // Look up field offset from class metadata
+            let (offset, _field_type) = Self::get_field_info_static(class_metadata, resolved_class_name, field_name)?;
+            eprintln!("DEBUG typed_constructor: class='{}', field='{}', offset={}", resolved_class_name, field_name, offset);
+
+            // Store the value at the computed offset
+            builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);
+        }
+
+        // Return the class pointer
+        Ok(class_ptr)
     }
 
     fn generate_expression_helper(
@@ -5440,21 +5746,12 @@ impl CodeGenerator {
                         // If class_name is already a specialized name (contains __mono__), extract base name
                         let (base_class_name, extracted_type_args) = if let Some(pos) = class_name.find("__mono__") {
                             let base = &class_name[..pos];
-                            // Extract type args from the specialized name
+                            // Extract type args from the specialized name using unmangle_hir_type
                             let type_args_str = &class_name[pos + 8..];
                             let type_arg_parts: Vec<&str> = type_args_str.split("__").collect();
-                            let mut type_args = Vec::new();
-                            for part in type_arg_parts {
-                                // Simple conversion - might need enhancement
-                                let hir_type = match part {
-                                    "Int32" => HirType::Int32,
-                                    "Int64" => HirType::Int64,
-                                    "String" => HirType::String,
-                                    "Bool" => HirType::Bool,
-                                    _ => HirType::Int32, // Fallback
-                                };
-                                type_args.push(hir_type);
-                            }
+                            let type_args: Vec<HirType> = type_arg_parts.iter()
+                                .map(|part| Self::unmangle_hir_type(part))
+                                .collect();
                             (base.to_string(), Some(type_args))
                         } else {
                             (class_name.clone(), None)
@@ -7734,6 +8031,7 @@ impl CodeGenerator {
 
                     // Look up field offset from class metadata
                     let (offset, _field_type) = Self::get_field_info_static(class_metadata, resolved_class_name, field_name)?;
+                    eprintln!("DEBUG ConstructorCall: class='{}', field='{}', offset={}", resolved_class_name, field_name, offset);
 
                     // Store the value at the computed offset
                     builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);

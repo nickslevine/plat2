@@ -1,0 +1,32 @@
+// Simple test for Pair<Int32, Int32>
+
+class Pair<T, U> {
+  pub let first: T;
+  pub let second: U;
+
+  pub fn get_first() -> T {
+    return self.first;
+  }
+
+  pub fn get_second() -> U {
+    return self.second;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Creating Pair<Int32, Int32>...");
+  let p: Pair<Int32, Int32> = Pair.init(first = 10, second = 20);
+
+  print(value = "First field (should be 10): ${p.first}");
+  print(value = "Second field (should be 20): ${p.second}");
+
+  print(value = "Calling get_first()...");
+  let x: Int32 = p.get_first();
+  print(value = "get_first() returned: ${x}");
+
+  print(value = "Calling get_second()...");
+  let y: Int32 = p.get_second();
+  print(value = "get_second() returned: ${y}");
+
+  return 0;
+}

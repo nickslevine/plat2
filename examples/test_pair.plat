@@ -1,0 +1,30 @@
+// Test multi-parameter generics with Pair<T, U>
+
+class Pair<T, U> {
+  pub let first: T;
+  pub let second: U;
+
+  pub fn get_first() -> T {
+    return self.first;
+  }
+
+  pub fn get_second() -> U {
+    return self.second;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Creating Pair<Int32, String>...");
+
+  let p: Pair<Int32, String> = Pair.init(first = 42, second = "hello");
+
+  print(value = "Getting first value...");
+  let x: Int32 = p.get_first();
+  print(value = "First: ${x}");
+
+  print(value = "Getting second value...");
+  let y: String = p.get_second();
+  print(value = "Second: ${y}");
+
+  return 0;
+}
