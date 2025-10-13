@@ -190,13 +190,29 @@ match elem {
 
 2. **Codegen Support** (plat-codegen/src/lib.rs:7498-7512): Implemented basic `Expression::Block` handling for empty blocks, returning unit (represented as i32 0).
 
+**Fixes Applied (2025-01-13)**:
+
+3. **Non-Empty Block Expression Support** (plat-codegen/src/lib.rs:7510-7560):
+   - Implemented full support for non-empty block expressions in match arms
+   - Added `type_aliases`, `function_name`, and `function_return_type` parameters to `generate_expression_helper` (213 call sites updated)
+   - Blocks can now contain statements including `return`, `print`, variable declarations, etc.
+   - Proper scope handling with block-local variable copies
+
+4. **Match Arm Terminator Detection** (plat-codegen/src/lib.rs:7248-7276):
+   - Fixed issue where jump instructions were added after return statements in match arms
+   - Check if block's last instruction is a terminator before adding jump to continuation block
+   - Uses `builder.func.dfg.insts[last_inst].opcode().is_terminator()` to detect terminators
+   - Prevents Cranelift verification errors: "a terminator instruction was encountered before the end of block"
+
 **Current Status**:
 - ✅ Non-generic type-specific collections work (Int32Queue, Int64Queue, etc.)
 - ✅ Parser now correctly identifies empty blocks vs dicts
-- ⚠️ Parser token stream handling issue when parsing empty blocks in expressions
-- ⚠️ Generic Queue<T>.dequeue() still hangs during execution (unresolved)
+- ✅ Codegen supports non-empty block expressions with statements
+- ✅ Match arms with return statements compile correctly
+- ✅ Generic Queue<T> compiles and works with single elements
+- ⚠️ Generic Queue<T>.dequeue() hangs when queue has 2+ elements (runtime issue)
 
 **Next Steps**:
-1. Fix parser token stream management for empty block expressions
-2. Investigate why generic Queue<T> operations hang with multiple elements
-3. Add comprehensive tests for cross-module generic usage
+1. Debug why generic Queue<T>.dequeue() hangs when building new list with multiple elements
+2. Add comprehensive tests for cross-module generic usage
+3. Investigate for loop or list operations in generic context

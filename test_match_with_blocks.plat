@@ -1,0 +1,14 @@
+fn main() -> Int32 {
+  let result: Option<Int32> = Option::Some(field0 = 42);
+
+  match result {
+    Option::Some(v: Int32) -> {
+      print(value = "Got ${v}!");
+      return 0;
+    },
+    Option::None -> {
+      print(value = "Got nothing");
+      return 1;
+    }
+  };
+}
