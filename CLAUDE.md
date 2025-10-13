@@ -262,9 +262,13 @@ plat2/
   - `.await()` for blocking on task completion
   - **Working Types**: Int32, Int64, Bool, Float32, Float64 (fully functional)
   - **Partial Support**: String, classes, enums
-  - **KNOWN BUG**: `Task<List[T]>` await returns empty lists when list comes from captured variables
-    - Lists created inside spawn work correctly
-    - Lists passed as captured variables fail (race condition in `plat_task_await_ptr`)
+  - **KNOWN BUG**: `Task<List[T]>` await returns empty lists (codegen return type inference issue)
+    - **Root Cause**: When spawn blocks return `List<T>` via function calls, codegen cannot infer the return type
+    - Codegen defaults to `Int32`, calling `plat_spawn_task_i32_ctx` instead of `plat_spawn_task_ptr_ctx`
+    - Task handles stored with wrong type signature, causing await() to fail to retrieve results
+    - Lists created as literals inside spawn work correctly (return type is directly visible)
+    - **Fix in Progress**: Added infrastructure to look up function return types from HIR symbol table
+    - **Blocker**: Symbol table not available (None) when processing spawn expressions in codegen
     - Affects parallel iteration use cases with `chunk()`
   - Variable capture in spawn closures (automatic context passing)
   - Thread-safe task handles with condition variables (no busy-wait)
@@ -276,11 +280,13 @@ plat2/
   - **Bug Fixed**: Task/Channel types now correctly converted to VariableType::Task/Channel instead of Class
 
 **📋 TODO (High Priority):**
-- [ ] **FIX CRITICAL BUG**: Task<List[T]> await returns empty lists for captured variables
-  - Race condition in `plat_task_await_ptr` / `TaskHandle<usize>`
+- [ ] **FIX CRITICAL BUG**: Task<List[T]> codegen return type inference
+  - **Problem**: Symbol table not accessible during spawn expression codegen
+  - **Impact**: Cannot infer function return types, defaults to Int32, calls wrong spawn_task_* function
+  - **Solution Needed**: Pass symbol table through generate_expression_helper call chain OR store function signatures in CodeGenerator
+  - **Infrastructure Added**: Methods to look up HIR types and convert to VariableType (ready to use once symbol table is available)
   - Blocks parallel iteration use cases
-  - Int32 tasks work correctly, pointer types fail
-  - See test files: `test_chunk_option.plat`, `test_task_list_literal.plat`
+  - See test files: `test_chunk_option.plat` (fails), `test_task_list_literal.plat` (works - literal return type)
 
 **📋 TODO (Stretch Goals):**
 - [ ] Add Never type to HIR and make it compatible with all types in match arms

@@ -366,6 +366,95 @@ impl CodeGenerator {
         VariableType::Int32
     }
 
+    /// Infer the return type of a spawn block (can access symbol table)
+    fn infer_spawn_block_return_type(block: &Block, outer_variable_types: &HashMap<String, VariableType>, symbol_table: Option<&plat_hir::ModuleSymbolTable>) -> VariableType {
+        let mut local_types = outer_variable_types.clone();
+
+        for stmt in &block.statements {
+            match stmt {
+                Statement::Let { name, ty, .. } | Statement::Var { name, ty, .. } => {
+                    let var_type = match ty {
+                        AstType::Bool => VariableType::Bool,
+                        AstType::Int8 => VariableType::Int8,
+                        AstType::Int16 => VariableType::Int16,
+                        AstType::Int32 => VariableType::Int32,
+                        AstType::Int64 => VariableType::Int64,
+                        AstType::Float8 => VariableType::Float8,
+                        AstType::Float16 => VariableType::Float16,
+                        AstType::Float32 => VariableType::Float32,
+                        AstType::Float64 => VariableType::Float64,
+                        AstType::String => VariableType::String,
+                        AstType::List(elem) => VariableType::Array(Box::new(Self::ast_to_var_type_simple(elem))),
+                        AstType::Dict(_, _) => VariableType::Dict,
+                        AstType::Set(_) => VariableType::Set,
+                        AstType::Named(name, _) => {
+                            if name.starts_with(char::is_uppercase) {
+                                VariableType::Class(name.clone())
+                            } else {
+                                VariableType::Int32
+                            }
+                        }
+                    };
+                    local_types.insert(name.clone(), var_type);
+                }
+                Statement::Return { value, .. } => {
+                    if let Some(expr) = value {
+                        return Self::infer_spawn_expression_type(expr, &local_types, symbol_table);
+                    }
+                }
+                _ => {}
+            }
+        }
+        VariableType::Int32
+    }
+
+    /// Infer expression type for spawn blocks (can look up function return types from HIR)
+    fn infer_spawn_expression_type(expr: &Expression, variable_types: &HashMap<String, VariableType>, symbol_table: Option<&plat_hir::ModuleSymbolTable>) -> VariableType {
+        match expr {
+            Expression::Call { function, .. } => {
+                // Look up the function return type from symbol table
+                if let Some(st) = symbol_table {
+                    if let Some(symbol) = st.global_symbols.get(function) {
+                        if let plat_hir::Symbol::Function(func_sig) = symbol {
+                            return Self::hir_type_to_variable_type(&func_sig.return_type);
+                        }
+                    }
+                }
+                // Default to Int32 if symbol table not available or function not found
+                VariableType::Int32
+            }
+            _ => {
+                // For other expressions, use the existing static method
+                Self::infer_expression_type(expr, variable_types)
+            }
+        }
+    }
+
+    /// Convert HIR type to VariableType
+    fn hir_type_to_variable_type(hir_type: &plat_hir::HirType) -> VariableType {
+        use plat_hir::HirType;
+        match hir_type {
+            HirType::Bool => VariableType::Bool,
+            HirType::Int8 => VariableType::Int8,
+            HirType::Int16 => VariableType::Int16,
+            HirType::Int32 => VariableType::Int32,
+            HirType::Int64 => VariableType::Int64,
+            HirType::Float8 => VariableType::Float8,
+            HirType::Float16 => VariableType::Float16,
+            HirType::Float32 => VariableType::Float32,
+            HirType::Float64 => VariableType::Float64,
+            HirType::String => VariableType::String,
+            HirType::List(elem) => VariableType::Array(Box::new(Self::hir_type_to_variable_type(elem))),
+            HirType::Dict(_, _) => VariableType::Dict,
+            HirType::Set(_) => VariableType::Set,
+            HirType::Class(name, _) => VariableType::Class(name.clone()),
+            HirType::Enum(name, _) => VariableType::Enum(name.clone()),
+            HirType::Task(inner) => VariableType::Task(Box::new(Self::hir_type_to_variable_type(inner))),
+            HirType::Channel(inner) => VariableType::Channel(Box::new(Self::hir_type_to_variable_type(inner))),
+            _ => VariableType::Int32, // Default fallback
+        }
+    }
+
     /// Helper to convert AstType to VariableType (simplified version without type alias resolution)
     fn ast_to_var_type_simple(ty: &AstType) -> VariableType {
         match ty {
@@ -9193,6 +9282,7 @@ impl CodeGenerator {
                 Ok(result)
             }
             Expression::Spawn { body, .. } => {
+                eprintln!("[DEBUG codegen] Processing Spawn expression, symbol_table.is_some() = {}", symbol_table.is_some());
                 // Detect captured variables (variables from outer scope used in spawn body)
                 let mut captured_vars = Vec::new();
                 let empty_locals = HashMap::new();  // Spawn body starts with no local variables
@@ -9202,10 +9292,12 @@ impl CodeGenerator {
                 captured_vars.retain(|name| variable_types.contains_key(name));
 
                 // Infer the return type of the spawn closure
+                // For spawn blocks, we need to properly resolve function call return types
+                // TODO: Symbol table is currently not available here - needs to be passed through call chain
                 let closure_return_type = if let Expression::Block(block) = body.as_ref() {
-                    Self::infer_block_return_type(block, variable_types)
+                    Self::infer_spawn_block_return_type(block, variable_types, symbol_table)
                 } else {
-                    Self::infer_expression_type(body, variable_types)
+                    Self::infer_spawn_expression_type(body, variable_types, symbol_table)
                 };
 
                 // Create a unique closure function name
