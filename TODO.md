@@ -1,18 +1,6 @@
 ## Next
 
 
--------
-module caching - see todos
-json parser syntax issue. 
-
- The JSON parser is 99% complete but has a syntax issue with mutable generic collections
-  (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
-
-please add a comprehensive random module to stdlib. It should have a clean object-oriented
-design. feel free to add any primitives you need in rust. feel free to piggy-back off of rust
-libraries.
-
-
 ## stdlib
 
 * colored printing 
@@ -23,7 +11,6 @@ libraries.
 * progress bar 
 * serde etc. 
 * regex
-* random 
 * env vars
 * debugging 
 * sqlite 
@@ -32,6 +19,7 @@ libraries.
   * rate limiting, backoff, etc. 
 * async queue. 
 * parallel loops
+* collections api? base class? 
 
 
 ## Tooling
@@ -147,3 +135,17 @@ cross-platform path class?
   Note: There's still an issue with deeply nested generics like Pair<List[Int32], Option<String>>
   that requires further investigation, but standard multi-parameter generics are now fully
   functional!
+
+
+-------
+module caching - see todos
+json parser syntax issue. 
+
+ The JSON parser is 99% complete but has a syntax issue with mutable generic collections
+  (var elements: List<JsonValue>) that needs investigation into Plat's type system rules.
+
+please add a comprehensive random module to stdlib. It should have a clean object-oriented
+design. feel free to add any primitives you need in rust. feel free to piggy-back off of rust
+libraries.
+
+

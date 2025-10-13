@@ -4813,6 +4813,21 @@ impl TypeChecker {
                             ))
                         }
                     }
+                    (HirType::List(element_type), "chunk") => {
+                        if args.len() != 1 {
+                            return Err(DiagnosticError::Type(
+                                "chunk() method takes exactly one argument (num_chunks: Int32)".to_string()
+                            ));
+                        }
+                        let num_chunks_type = self.check_expression(&args[0].value, None)?;
+                        if num_chunks_type != HirType::Int32 {
+                            return Err(DiagnosticError::Type(
+                                format!("chunk() method expects Int32 num_chunks, got {:?}", num_chunks_type)
+                            ));
+                        }
+                        // Returns List<List<T>> where T is the element type
+                        Ok(HirType::List(Box::new(HirType::List(element_type.clone()))))
+                    }
                     (HirType::List(_element_type), "all") => {
                         if args.len() != 1 {
                             return Err(DiagnosticError::Type(

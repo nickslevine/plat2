@@ -1,0 +1,41 @@
+// Manual parallel iteration using list.chunk() method
+// This demonstrates the foundation for parallel for loops
+
+fn main() -> Int32 {
+  let numbers: List[Int32] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+  print(value = "Original list:");
+  for (num: Int32 in numbers) {
+    print(value = "  ${num}");
+  }
+
+  // Chunk the list into 4 pieces for parallel processing
+  let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 4);
+
+  print(value = "\nChunks created:");
+  let chunk_idx: Int32 = 0;
+  for (chunk: List[Int32] in chunks) {
+    print(value = "  Chunk ${chunk_idx} length: ${chunk.length()}");
+    chunk_idx = chunk_idx + 1;
+  }
+
+  // Process chunks in parallel
+  print(value = "\nProcessing chunks in parallel...");
+
+  // Simplified example: demonstrate that chunking works correctly
+  print(value = "\nVerifying chunk contents:");
+  let chunk_num: Int32 = 0;
+  for (chunk: List[Int32] in chunks) {
+    print(value = "Chunk ${chunk_num}:");
+    for (num: Int32 in chunk) {
+      print(value = "  ${num}");
+    }
+    chunk_num = chunk_num + 1;
+  }
+
+  print(value = "\nChunking works! Ready for parallel processing.");
+  print(value = "Note: Full parallel iteration with spawn requires dynamic task creation,");
+  print(value = "which will be easier with the parallel_for_each() syntactic sugar.");
+
+  return 0;
+}

@@ -7675,6 +7675,30 @@ impl CodeGenerator {
                         let call = builder.ins().call(func_ref, &[object_val, start_val, end_val]);
                         Ok(builder.inst_results(call)[0])
                     }
+                    "chunk" => {
+                        if args.len() != 1 {
+                            return Err(CodegenError::UnsupportedFeature("chunk() method takes exactly one argument (num_chunks: Int32)".to_string()));
+                        }
+
+                        let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                        let num_chunks_val = Self::generate_expression_helper(builder, &args[0].value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                        let func_sig = {
+                            let mut sig = module.make_signature();
+                            sig.call_conv = CallConv::SystemV;
+                            sig.params.push(AbiParam::new(I64)); // array pointer
+                            sig.params.push(AbiParam::new(I32)); // num_chunks
+                            sig.returns.push(AbiParam::new(I64)); // List[List[T]] pointer
+                            sig
+                        };
+
+                        let func_id = module.declare_function("plat_array_chunk", Linkage::Import, &func_sig)
+                            .map_err(CodegenError::ModuleError)?;
+                        let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                        let call = builder.ins().call(func_ref, &[object_val, num_chunks_val]);
+                        Ok(builder.inst_results(call)[0])
+                    }
                     "all" => {
                         if args.len() != 1 {
                             return Err(CodegenError::UnsupportedFeature("all() method takes exactly one argument".to_string()));

@@ -979,3 +979,60 @@ pub extern "C" fn plat_array_any_truthy(array_ptr: *const RuntimeArray) -> bool 
         false
     }
 }
+
+/// Chunk an array into roughly equal-sized sub-arrays for parallel processing
+/// Returns an array of arrays (List[List[T]])
+///
+/// Arguments:
+/// - array_ptr: The input array to chunk
+/// - num_chunks: The desired number of chunks (will be capped at array length)
+///
+/// Returns: Array of arrays where each sub-array is a view/slice of the original
+#[no_mangle]
+pub extern "C" fn plat_array_chunk(array_ptr: *const RuntimeArray, num_chunks: i32) -> *mut RuntimeArray {
+    if array_ptr.is_null() || num_chunks <= 0 {
+        // Return empty array of arrays
+        return plat_array_create_class(std::ptr::null(), 0);
+    }
+
+    unsafe {
+        let array = &*array_ptr;
+
+        // Handle empty input array
+        if array.length == 0 {
+            return plat_array_create_class(std::ptr::null(), 0);
+        }
+
+        // Cap num_chunks at array length (can't have more chunks than elements)
+        let actual_chunks = std::cmp::min(num_chunks as usize, array.length);
+
+        // Calculate chunk size (round up to ensure we cover all elements)
+        let chunk_size = (array.length + actual_chunks - 1) / actual_chunks;
+
+        // Allocate array to hold the chunk pointers
+        let mut chunk_ptrs: Vec<*mut RuntimeArray> = Vec::with_capacity(actual_chunks);
+
+        // Create each chunk
+        for chunk_idx in 0..actual_chunks {
+            let start = chunk_idx * chunk_size;
+            let end = std::cmp::min(start + chunk_size, array.length);
+            let chunk_len = end - start;
+
+            if chunk_len == 0 {
+                break; // No more elements to chunk
+            }
+
+            // Create a slice of the original array
+            let chunk = plat_array_slice(array_ptr, start as i32, end as i32);
+            chunk_ptrs.push(chunk);
+        }
+
+        // Create the outer array containing all chunks
+        let result = plat_array_create_class(
+            chunk_ptrs.as_ptr() as *const *const u8,
+            chunk_ptrs.len()
+        );
+
+        result
+    }
+}
