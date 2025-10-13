@@ -2731,14 +2731,8 @@ impl CodeGenerator {
                 }
 
                 // Seal blocks after all predecessors are known
-                // If the loop body contains match expressions, the current block
-                // may be different from loop_body (e.g., cont_block from a match).
-                // We need to seal that block too before sealing the loop blocks.
-                if let Some(current) = builder.current_block() {
-                    if current != loop_body && current != loop_header && current != loop_exit {
-                        builder.seal_block(current);
-                    }
-                }
+                // Note: Match expressions now seal their continuation blocks themselves,
+                // so we don't need to seal the current block here. Just seal the loop blocks.
                 builder.seal_block(loop_header);
                 builder.seal_block(loop_body);
 
@@ -2923,14 +2917,9 @@ impl CodeGenerator {
         }
 
         // Seal blocks
-        // If the loop body contains match expressions, the current block
-        // may be different from loop_body (e.g., cont_block from a match).
-        // We need to seal that block too before sealing the loop blocks.
-        if let Some(current) = builder.current_block() {
-            if current != loop_body && current != loop_header && current != loop_exit {
-                builder.seal_block(current);
-            }
-        }
+        // Seal blocks after all predecessors are known
+        // Note: Match expressions now seal their continuation blocks themselves,
+        // so we don't need to seal the current block here. Just seal the loop blocks.
         builder.seal_block(loop_header);
         builder.seal_block(loop_body);
 

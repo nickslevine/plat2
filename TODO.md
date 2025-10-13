@@ -1,10 +1,7 @@
 ## Next
-GENERICS:
 
 cross module generics. 
-get rid of type-specific collections
 
-get rid of list and dict literals? 
 
 -------
 module caching - see todos
@@ -157,5 +154,6 @@ module caching:
 - Match with early returns requires two-step error checking pattern
 only rebuild if file has changed
 
+get rid of list and dict literals? 
 
 cross-platform path class? 

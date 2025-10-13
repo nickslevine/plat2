@@ -166,9 +166,9 @@ for (i: Int32 in 1..len) {
 
 ## Cross-Module Generics
 
-**Status**: ⚠️ PARTIALLY WORKING - Parser/Codegen issues with empty blocks in match expressions
+**Status**: ✅ FULLY WORKING
 
-Generic classes from stdlib modules (e.g., `std::collections::Queue`) work with:
+Generic classes from stdlib modules (e.g., `std::collections::Queue`, `std::collections::Stack`) work with:
 - Generic definition caching in `.plat.cache` files
 - Qualified name resolution: `collections::Queue` → `std::collections::Queue`
 - Specialized method generation: `std::collections::Queue__enqueue__mono__Int32`
@@ -409,4 +409,68 @@ builder.seal_block(cont_block);  // Seal immediately to prevent extra params
 - ✅ Generic Queue<T> and Stack<T> fully functional
 - ✅ All stdlib collection tests pass
 
-**Note**: This differs from the earlier approach documented in GENERICS.md which suggested leaving cont_block unsealed for loops. That approach caused SSA parameter conflicts. Sealing immediately works correctly for both loop and non-loop contexts.
+**Note**: Match expressions seal cont_block immediately, which prevents SSA parameter conflicts. However, loops must NOT attempt to re-seal blocks that match expressions have already sealed. The fix (2025-10-13) removed duplicate sealing attempts from loop code.
+
+### Double Block Sealing in Match-in-Loop (2025-10-13) - FIXED ✅
+
+**Symptom**: Compiling code with match expressions inside loops caused Cranelift panic: "Attempting to seal block18 which is already sealed."
+
+**Root Cause**: Conflicting block sealing between match expressions and loops:
+1. Match expressions seal `cont_block` immediately (line 7499) to prevent SSA parameter issues
+2. Loop code attempted to seal the current block (lines 2737-2741, 2923-2927) to handle match expressions
+3. When current block was `cont_block` from a match, this caused double-sealing
+
+**Investigation**:
+The issue affected cross-module generics like `Queue<T>.dequeue()`:
+```plat
+pub fn dequeue() -> Option<T> {
+  // ...
+  for (i: Int32 in 1..len) {
+    let elem: Option<T> = self.items[i];
+    match elem {
+      Option::Some(v: T) -> new_items.push(item = v),
+      Option::None -> {}
+    };
+  }
+  // ...
+}
+```
+
+**Fix Applied** (`plat-codegen/src/lib.rs`, lines 2733-2737, 2920-2924):
+- Removed loop code that attempted to seal the current block before sealing loop blocks
+- Match expressions now seal their continuation blocks, and loops only seal their own blocks
+- Simplified comment explains that match expressions handle their own sealing
+
+**Before**:
+```rust
+// If the loop body contains match expressions, the current block
+// may be different from loop_body (e.g., cont_block from a match).
+// We need to seal that block too before sealing the loop blocks.
+if let Some(current) = builder.current_block() {
+    if current != loop_body && current != loop_header && current != loop_exit {
+        builder.seal_block(current);  // ❌ Double-seals match cont_block!
+    }
+}
+builder.seal_block(loop_header);
+builder.seal_block(loop_body);
+```
+
+**After**:
+```rust
+// Seal blocks after all predecessors are known
+// Note: Match expressions now seal their continuation blocks themselves,
+// so we don't need to seal the current block here. Just seal the loop blocks.
+builder.seal_block(loop_header);
+builder.seal_block(loop_body);
+```
+
+**Current Status**:
+- ✅ Match expressions in loops compile without errors
+- ✅ Cross-module generic Queue<T> fully functional
+- ✅ Cross-module generic Stack<T> fully functional
+- ✅ All stdlib collection tests pass
+- ✅ Block sealing properly coordinated between match expressions and loops
+
+**Test Results**:
+- `examples/test_generic_queue.plat` - ✅ Queue<T>.dequeue() works correctly
+- `examples/test_generics_comprehensive.plat` - ✅ All tests pass including Stack<T>
