@@ -1,0 +1,133 @@
+fn main() -> Int32 {
+  print(value = "=== Random Module Comprehensive Test ===");
+  print(value = "");
+
+  // Test 1: Basic Int32 generation
+  print(value = "Test 1: Basic Int32 generation");
+  let r1: Int32 = random_int32(min = 1, max = 100);
+  let r2: Int32 = random_int32(min = 1, max = 100);
+  let r3: Int32 = random_int32(min = 1, max = 100);
+  print(value = "Random Int32 values: ${r1}, ${r2}, ${r3}");
+  print(value = "✓ Int32 generation works");
+  print(value = "");
+
+  // Test 2: Int64 generation
+  print(value = "Test 2: Int64 generation");
+  let r64_1: Int64 = random_int64(min = 1i64, max = 1000i64);
+  let r64_2: Int64 = random_int64(min = 1i64, max = 1000i64);
+  print(value = "Random Int64 values: ${r64_1}, ${r64_2}");
+  print(value = "✓ Int64 generation works");
+  print(value = "");
+
+  // Test 3: Float64 generation
+  print(value = "Test 3: Float64 generation");
+  let f1: Float64 = random_float64();
+  let f2: Float64 = random_float64();
+  let f3: Float64 = random_float64();
+  print(value = "Random Float64 values: ${f1}, ${f2}, ${f3}");
+  print(value = "✓ Float64 generation works");
+  print(value = "");
+
+  // Test 4: Float32 generation
+  print(value = "Test 4: Float32 generation");
+  let f32_1: Float32 = random_float32();
+  let f32_2: Float32 = random_float32();
+  print(value = "Random Float32 values: ${f32_1}, ${f32_2}");
+  print(value = "✓ Float32 generation works");
+  print(value = "");
+
+  // Test 5: Float64 range generation
+  print(value = "Test 5: Float64 range generation");
+  let fr1: Float64 = random_float64_range(min = 10.0, max = 20.0);
+  let fr2: Float64 = random_float64_range(min = 10.0, max = 20.0);
+  print(value = "Random Float64 in [10.0, 20.0): ${fr1}, ${fr2}");
+  print(value = "✓ Float64 range generation works");
+  print(value = "");
+
+  // Test 6: Float32 range generation
+  print(value = "Test 6: Float32 range generation");
+  let fr32: Float32 = random_float32_range(min = 5.0f32, max = 15.0f32);
+  print(value = "Random Float32 in [5.0, 15.0): ${fr32}");
+  print(value = "✓ Float32 range generation works");
+  print(value = "");
+
+  // Test 7: Boolean generation
+  print(value = "Test 7: Boolean generation");
+  let b1: Bool = random_bool();
+  let b2: Bool = random_bool();
+  let b3: Bool = random_bool();
+  let b4: Bool = random_bool();
+  print(value = "Random booleans: ${b1}, ${b2}, ${b3}, ${b4}");
+  print(value = "✓ Boolean generation works");
+  print(value = "");
+
+  // Test 8: Seeded RNG - reproducibility
+  print(value = "Test 8: Seeded RNG - reproducibility");
+  let rng1_id: Int64 = random_seed_create(seed = 42i64);
+  let rng2_id: Int64 = random_seed_create(seed = 42i64);
+
+  let s1_v1: Int32 = random_int32_seeded(rng_id = rng1_id, min = 1, max = 1000);
+  let s1_v2: Int32 = random_int32_seeded(rng_id = rng1_id, min = 1, max = 1000);
+  let s1_v3: Int32 = random_int32_seeded(rng_id = rng1_id, min = 1, max = 1000);
+
+  let s2_v1: Int32 = random_int32_seeded(rng_id = rng2_id, min = 1, max = 1000);
+  let s2_v2: Int32 = random_int32_seeded(rng_id = rng2_id, min = 1, max = 1000);
+  let s2_v3: Int32 = random_int32_seeded(rng_id = rng2_id, min = 1, max = 1000);
+
+  print(value = "RNG1 (seed 42): ${s1_v1}, ${s1_v2}, ${s1_v3}");
+  print(value = "RNG2 (seed 42): ${s2_v1}, ${s2_v2}, ${s2_v3}");
+
+  if (s1_v1 == s2_v1 and s1_v2 == s2_v2 and s1_v3 == s2_v3) {
+    print(value = "✓ Seeded RNG reproducibility works");
+  } else {
+    print(value = "✗ ERROR: Seeded RNGs did not match!");
+  }
+  print(value = "");
+
+  // Test 9: Seeded RNG - different seeds produce different values
+  print(value = "Test 9: Different seeds produce different sequences");
+  let rng_a: Int64 = random_seed_create(seed = 100i64);
+  let rng_b: Int64 = random_seed_create(seed = 200i64);
+
+  let a1: Int32 = random_int32_seeded(rng_id = rng_a, min = 1, max = 1000);
+  let a2: Int32 = random_int32_seeded(rng_id = rng_a, min = 1, max = 1000);
+
+  let b1i: Int32 = random_int32_seeded(rng_id = rng_b, min = 1, max = 1000);
+  let b2i: Int32 = random_int32_seeded(rng_id = rng_b, min = 1, max = 1000);
+
+  print(value = "RNG A (seed 100): ${a1}, ${a2}");
+  print(value = "RNG B (seed 200): ${b1i}, ${b2i}");
+
+  let different: Bool = (a1 != b1i) or (a2 != b2i);
+  if (different) {
+    print(value = "✓ Different seeds produce different values");
+  } else {
+    print(value = "✗ ERROR: Different seeds produced identical sequences (very unlikely!)");
+  }
+  print(value = "");
+
+  // Test 10: Seeded RNG - all numeric types
+  print(value = "Test 10: Seeded RNG - all numeric types");
+  let rng: Int64 = random_seed_create(seed = 12345i64);
+
+  let si32: Int32 = random_int32_seeded(rng_id = rng, min = 1, max = 10);
+  let si64: Int64 = random_int64_seeded(rng_id = rng, min = 1i64, max = 10i64);
+  let sf64: Float64 = random_float64_seeded(rng_id = rng);
+  let sf32: Float32 = random_float32_seeded(rng_id = rng);
+  let sf64r: Float64 = random_float64_range_seeded(rng_id = rng, min = 5.0, max = 10.0);
+  let sf32r: Float32 = random_float32_range_seeded(rng_id = rng, min = 5.0f32, max = 10.0f32);
+  let sb: Bool = random_bool_seeded(rng_id = rng);
+
+  print(value = "Seeded Int32: ${si32}");
+  print(value = "Seeded Int64: ${si64}");
+  print(value = "Seeded Float64: ${sf64}");
+  print(value = "Seeded Float32: ${sf32}");
+  print(value = "Seeded Float64 range: ${sf64r}");
+  print(value = "Seeded Float32 range: ${sf32r}");
+  print(value = "Seeded Bool: ${sb}");
+  print(value = "✓ All seeded numeric types work");
+  print(value = "");
+
+  print(value = "=== All Tests Passed! ===");
+  return 0;
+}

@@ -9282,7 +9282,6 @@ impl CodeGenerator {
                 Ok(result)
             }
             Expression::Spawn { body, .. } => {
-                eprintln!("[DEBUG codegen] Processing Spawn expression, symbol_table.is_some() = {}", symbol_table.is_some());
                 // Detect captured variables (variables from outer scope used in spawn body)
                 let mut captured_vars = Vec::new();
                 let empty_locals = HashMap::new();  // Spawn body starts with no local variables

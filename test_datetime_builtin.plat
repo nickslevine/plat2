@@ -1,0 +1,26 @@
+fn main() -> Int32 {
+  // Test datetime_now_utc
+  let timestamp: Int64 = datetime_now_utc();
+  print(value = "Current UTC timestamp: ${timestamp}");
+
+  // Test datetime_from_components
+  let dt: Int64 = datetime_from_components(year = 2024, month = 10, day = 13, hour = 12, minute = 30, second = 0);
+  print(value = "Created timestamp: ${dt}");
+
+  // Test component extraction
+  let year: Int32 = datetime_year(millis = dt);
+  let month: Int32 = datetime_month(millis = dt);
+  let day: Int32 = datetime_day(millis = dt);
+
+  print(value = "Date: ${year}-${month}-${day}");
+
+  // Test leap year
+  let is_leap: Bool = datetime_is_leap_year(year = 2024);
+  print(value = "Is 2024 a leap year? ${is_leap}");
+
+  // Test days in month
+  let days: Int32 = datetime_days_in_month(year = 2024, month = 2);
+  print(value = "Days in February 2024: ${days}");
+
+  return 0;
+}

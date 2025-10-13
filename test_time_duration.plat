@@ -1,0 +1,8 @@
+use std::time;
+
+fn main() -> Int32 {
+  let d: std::time::Duration = std::time::Duration.from_seconds(s = 10i64);
+  let seconds: Int64 = d.as_seconds();
+  print(value = "Duration: ${seconds} seconds");
+  return 0;
+}

@@ -1,0 +1,7 @@
+use std::time;
+
+fn main() -> Int32 {
+  let t: Int64 = time::now();
+  print(value = "Current time: ${t}");
+  return 0;
+}

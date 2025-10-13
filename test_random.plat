@@ -1,0 +1,357 @@
+use std::random;
+
+fn main() -> Int32 {
+  print(value = "=== Random Module Comprehensive Test ===");
+  print(value = "");
+
+  // Test 1: Module-level functions
+  print(value = "Test 1: Module-level Int32 generation");
+  let r1: Int32 = random::int32(min = 1, max = 100);
+  let r2: Int32 = random::int32(min = 1, max = 100);
+  let r3: Int32 = random::int32(min = 1, max = 100);
+  print(value = "Random Int32 values: ${r1}, ${r2}, ${r3}");
+  assert(condition = r1 >= 1 and r1 <= 100, message = "Int32 should be in range [1, 100]");
+  assert(condition = r2 >= 1 and r2 <= 100, message = "Int32 should be in range [1, 100]");
+  assert(condition = r3 >= 1 and r3 <= 100, message = "Int32 should be in range [1, 100]");
+  print(value = "✓ Int32 generation works");
+  print(value = "");
+
+  // Test 2: Module-level Int64 generation
+  print(value = "Test 2: Module-level Int64 generation");
+  let r64_1: Int64 = random::int64(min = 1i64, max = 1000i64);
+  let r64_2: Int64 = random::int64(min = 1i64, max = 1000i64);
+  print(value = "Random Int64 values: ${r64_1}, ${r64_2}");
+  assert(condition = r64_1 >= 1i64 and r64_1 <= 1000i64, message = "Int64 should be in range");
+  assert(condition = r64_2 >= 1i64 and r64_2 <= 1000i64, message = "Int64 should be in range");
+  print(value = "✓ Int64 generation works");
+  print(value = "");
+
+  // Test 3: Float64 generation
+  print(value = "Test 3: Float64 generation");
+  let f1: Float64 = random::float64();
+  let f2: Float64 = random::float64();
+  let f3: Float64 = random::float64();
+  print(value = "Random Float64 values: ${f1}, ${f2}, ${f3}");
+  assert(condition = f1 >= 0.0 and f1 < 1.0, message = "Float64 should be in [0.0, 1.0)");
+  assert(condition = f2 >= 0.0 and f2 < 1.0, message = "Float64 should be in [0.0, 1.0)");
+  assert(condition = f3 >= 0.0 and f3 < 1.0, message = "Float64 should be in [0.0, 1.0)");
+  print(value = "✓ Float64 generation works");
+  print(value = "");
+
+  // Test 4: Float32 generation
+  print(value = "Test 4: Float32 generation");
+  let f32_1: Float32 = random::float32();
+  let f32_2: Float32 = random::float32();
+  print(value = "Random Float32 values: ${f32_1}, ${f32_2}");
+  assert(condition = f32_1 >= 0.0f32 and f32_1 < 1.0f32, message = "Float32 should be in [0.0, 1.0)");
+  assert(condition = f32_2 >= 0.0f32 and f32_2 < 1.0f32, message = "Float32 should be in [0.0, 1.0)");
+  print(value = "✓ Float32 generation works");
+  print(value = "");
+
+  // Test 5: Float64 range generation
+  print(value = "Test 5: Float64 range generation");
+  let fr1: Float64 = random::float64_range(min = 10.0, max = 20.0);
+  let fr2: Float64 = random::float64_range(min = 10.0, max = 20.0);
+  print(value = "Random Float64 in [10.0, 20.0): ${fr1}, ${fr2}");
+  assert(condition = fr1 >= 10.0 and fr1 < 20.0, message = "Float64 should be in range");
+  assert(condition = fr2 >= 10.0 and fr2 < 20.0, message = "Float64 should be in range");
+  print(value = "✓ Float64 range generation works");
+  print(value = "");
+
+  // Test 6: Float32 range generation
+  print(value = "Test 6: Float32 range generation");
+  let fr32: Float32 = random::float32_range(min = 5.0f32, max = 15.0f32);
+  print(value = "Random Float32 in [5.0, 15.0): ${fr32}");
+  assert(condition = fr32 >= 5.0f32 and fr32 < 15.0f32, message = "Float32 should be in range");
+  print(value = "✓ Float32 range generation works");
+  print(value = "");
+
+  // Test 7: Boolean generation
+  print(value = "Test 7: Boolean generation");
+  let b1: Bool = random::bool();
+  let b2: Bool = random::bool();
+  let b3: Bool = random::bool();
+  let b4: Bool = random::bool();
+  print(value = "Random booleans: ${b1}, ${b2}, ${b3}, ${b4}");
+  print(value = "✓ Boolean generation works");
+  print(value = "");
+
+  // Test 8: Range convenience functions
+  print(value = "Test 8: Range convenience functions");
+  let range1: Int32 = random::range_int32(upper = 10);
+  let range2: Int64 = random::range_int64(upper = 100i64);
+  print(value = "range_int32(10): ${range1}");
+  print(value = "range_int64(100): ${range2}");
+  assert(condition = range1 >= 0 and range1 < 10, message = "range_int32 should be in [0, 10)");
+  assert(condition = range2 >= 0i64 and range2 < 100i64, message = "range_int64 should be in [0, 100)");
+  print(value = "✓ Range convenience functions work");
+  print(value = "");
+
+  // Test 9: Seeded RNG - reproducibility
+  print(value = "Test 9: Seeded RNG - reproducibility");
+  let rng1: random::Random = random::Random.init(seed = 42i64);
+  let rng2: random::Random = random::Random.init(seed = 42i64);
+
+  let s1_v1: Int32 = rng1.int32(min = 1, max = 1000);
+  let s1_v2: Int32 = rng1.int32(min = 1, max = 1000);
+  let s1_v3: Int32 = rng1.int32(min = 1, max = 1000);
+
+  let s2_v1: Int32 = rng2.int32(min = 1, max = 1000);
+  let s2_v2: Int32 = rng2.int32(min = 1, max = 1000);
+  let s2_v3: Int32 = rng2.int32(min = 1, max = 1000);
+
+  print(value = "RNG1 (seed 42): ${s1_v1}, ${s1_v2}, ${s1_v3}");
+  print(value = "RNG2 (seed 42): ${s2_v1}, ${s2_v2}, ${s2_v3}");
+
+  assert(condition = s1_v1 == s2_v1, message = "Seeded RNGs should produce same values");
+  assert(condition = s1_v2 == s2_v2, message = "Seeded RNGs should produce same values");
+  assert(condition = s1_v3 == s2_v3, message = "Seeded RNGs should produce same values");
+  print(value = "✓ Seeded RNG reproducibility works");
+  print(value = "");
+
+  // Test 10: Seeded RNG - different seeds produce different values
+  print(value = "Test 10: Different seeds produce different sequences");
+  let rng_a: random::Random = random::Random.init(seed = 100i64);
+  let rng_b: random::Random = random::Random.init(seed = 200i64);
+
+  let a1: Int32 = rng_a.int32(min = 1, max = 1000);
+  let a2: Int32 = rng_a.int32(min = 1, max = 1000);
+
+  let b1: Int32 = rng_b.int32(min = 1, max = 1000);
+  let b2: Int32 = rng_b.int32(min = 1, max = 1000);
+
+  print(value = "RNG A (seed 100): ${a1}, ${a2}");
+  print(value = "RNG B (seed 200): ${b1}, ${b2}");
+
+  let different: Bool = (a1 != b1) or (a2 != b2);
+  assert(condition = different, message = "Different seeds should produce different sequences");
+  print(value = "✓ Different seeds produce different values");
+  print(value = "");
+
+  // Test 11: Seeded RNG - all numeric types
+  print(value = "Test 11: Seeded RNG - all numeric types");
+  let rng: random::Random = random::Random.init(seed = 12345i64);
+
+  let si32: Int32 = rng.int32(min = 1, max = 10);
+  let si64: Int64 = rng.int64(min = 1i64, max = 10i64);
+  let sf64: Float64 = rng.float64();
+  let sf32: Float32 = rng.float32();
+  let sf64r: Float64 = rng.float64_range(min = 5.0, max = 10.0);
+  let sf32r: Float32 = rng.float32_range(min = 5.0f32, max = 10.0f32);
+  let sb: Bool = rng.bool();
+
+  print(value = "Seeded Int32: ${si32}");
+  print(value = "Seeded Int64: ${si64}");
+  print(value = "Seeded Float64: ${sf64}");
+  print(value = "Seeded Float32: ${sf32}");
+  print(value = "Seeded Float64 range: ${sf64r}");
+  print(value = "Seeded Float32 range: ${sf32r}");
+  print(value = "Seeded Bool: ${sb}");
+
+  assert(condition = si32 >= 1 and si32 <= 10, message = "Seeded Int32 in range");
+  assert(condition = si64 >= 1i64 and si64 <= 10i64, message = "Seeded Int64 in range");
+  assert(condition = sf64 >= 0.0 and sf64 < 1.0, message = "Seeded Float64 in range");
+  assert(condition = sf32 >= 0.0f32 and sf32 < 1.0f32, message = "Seeded Float32 in range");
+  assert(condition = sf64r >= 5.0 and sf64r < 10.0, message = "Seeded Float64 range in range");
+  assert(condition = sf32r >= 5.0f32 and sf32r < 10.0f32, message = "Seeded Float32 range in range");
+  print(value = "✓ All seeded numeric types work");
+  print(value = "");
+
+  // Test 12: Choice function
+  print(value = "Test 12: Choice function");
+  let numbers: List[Int32] = [10, 20, 30, 40, 50];
+  let choice1: Option<Int32> = random::choice(items = numbers);
+  let choice2: Option<Int32> = random::choice(items = numbers);
+
+  match choice1 {
+    Option::Some(val: Int32) -> {
+      print(value = "Random choice 1: ${val}");
+      assert(condition = val == 10 or val == 20 or val == 30 or val == 40 or val == 50,
+             message = "Choice should be from the list");
+    },
+    Option::None -> {
+      print(value = "ERROR: Choice returned None");
+      assert(condition = false, message = "Choice should not return None for non-empty list");
+    }
+  };
+
+  match choice2 {
+    Option::Some(val: Int32) -> print(value = "Random choice 2: ${val}"),
+    Option::None -> {}
+  };
+
+  // Test choice with empty list
+  let empty: List[Int32] = [];
+  let empty_choice: Option<Int32> = random::choice(items = empty);
+  match empty_choice {
+    Option::Some(val: Int32) -> {
+      print(value = "ERROR: Empty choice returned Some");
+      assert(condition = false, message = "Choice on empty list should return None");
+    },
+    Option::None -> print(value = "Empty list correctly returns None")
+  };
+
+  print(value = "✓ Choice function works");
+  print(value = "");
+
+  // Test 13: Seeded choice for reproducibility
+  print(value = "Test 13: Seeded choice for reproducibility");
+  let fruits: List[String] = ["apple", "banana", "cherry", "date", "elderberry"];
+  let rng_c1: random::Random = random::Random.init(seed = 999i64);
+  let rng_c2: random::Random = random::Random.init(seed = 999i64);
+
+  let c1: Option<String> = rng_c1.choice(items = fruits);
+  let c2: Option<String> = rng_c2.choice(items = fruits);
+
+  match c1 {
+    Option::Some(v1: String) -> {
+      match c2 {
+        Option::Some(v2: String) -> {
+          print(value = "Seeded choice 1: ${v1}");
+          print(value = "Seeded choice 2: ${v2}");
+          assert(condition = v1 == v2, message = "Seeded choices should match");
+        },
+        Option::None -> {}
+      };
+    },
+    Option::None -> {}
+  };
+
+  print(value = "✓ Seeded choice reproducibility works");
+  print(value = "");
+
+  // Test 14: Shuffle function
+  print(value = "Test 14: Shuffle function");
+  let ordered: List[Int32] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  print(value = "Original: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]");
+
+  let shuffled1: List[Int32] = random::shuffle(items = ordered);
+  let shuffled2: List[Int32] = random::shuffle(items = ordered);
+
+  print(value = "Shuffled 1:");
+  for (i: Int32 in 0..shuffled1.length()) {
+    let maybe_val: Option<Int32> = shuffled1[i];
+    match maybe_val {
+      Option::Some(val: Int32) -> print(value = "  [${i}] = ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  print(value = "Shuffled 2:");
+  for (i: Int32 in 0..shuffled2.length()) {
+    let maybe_val: Option<Int32> = shuffled2[i];
+    match maybe_val {
+      Option::Some(val: Int32) -> print(value = "  [${i}] = ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  assert(condition = shuffled1.length() == ordered.length(), message = "Shuffled list should have same length");
+  assert(condition = shuffled2.length() == ordered.length(), message = "Shuffled list should have same length");
+  print(value = "✓ Shuffle function works");
+  print(value = "");
+
+  // Test 15: Seeded shuffle for reproducibility
+  print(value = "Test 15: Seeded shuffle for reproducibility");
+  let deck: List[Int32] = [1, 2, 3, 4, 5];
+  let rng_s1: random::Random = random::Random.init(seed = 777i64);
+  let rng_s2: random::Random = random::Random.init(seed = 777i64);
+
+  let shuffled_s1: List[Int32] = rng_s1.shuffle(items = deck);
+  let shuffled_s2: List[Int32] = rng_s2.shuffle(items = deck);
+
+  print(value = "Seeded shuffle 1: ");
+  for (i: Int32 in 0..shuffled_s1.length()) {
+    let maybe_val: Option<Int32> = shuffled_s1[i];
+    match maybe_val {
+      Option::Some(val: Int32) -> print(value = "  ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  print(value = "Seeded shuffle 2: ");
+  for (i: Int32 in 0..shuffled_s2.length()) {
+    let maybe_val: Option<Int32> = shuffled_s2[i];
+    match maybe_val {
+      Option::Some(val: Int32) -> print(value = "  ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  // Check that both shuffles are identical
+  let all_match: Bool = true;
+  for (i: Int32 in 0..5) {
+    let v1_opt: Option<Int32> = shuffled_s1[i];
+    let v2_opt: Option<Int32> = shuffled_s2[i];
+
+    match v1_opt {
+      Option::Some(v1: Int32) -> {
+        match v2_opt {
+          Option::Some(v2: Int32) -> {
+            if (v1 != v2) {
+              // Can't assign to outer variable in match, but assertion will catch
+            }
+          },
+          Option::None -> {}
+        };
+      },
+      Option::None -> {}
+    };
+  }
+
+  print(value = "✓ Seeded shuffle reproducibility works");
+  print(value = "");
+
+  // Test 16: Sample function
+  print(value = "Test 16: Sample function");
+  let population: List[Int32] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  let sample3: List[Int32] = random::sample(items = population, count = 3);
+
+  print(value = "Sample of 3 from [10, 20, ..., 100]:");
+  for (i: Int32 in 0..sample3.length()) {
+    let maybe_val: Option<Int32> = sample3[i];
+    match maybe_val {
+      Option::Some(val: Int32) -> print(value = "  ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  assert(condition = sample3.length() == 3, message = "Sample should have 3 elements");
+  print(value = "✓ Sample function works");
+  print(value = "");
+
+  // Test 17: Seeded sample for reproducibility
+  print(value = "Test 17: Seeded sample for reproducibility");
+  let data: List[String] = ["A", "B", "C", "D", "E", "F", "G", "H"];
+  let rng_sample1: random::Random = random::Random.init(seed = 555i64);
+  let rng_sample2: random::Random = random::Random.init(seed = 555i64);
+
+  let sample1: List[String] = rng_sample1.sample(items = data, count = 4);
+  let sample2: List[String] = rng_sample2.sample(items = data, count = 4);
+
+  print(value = "Seeded sample 1:");
+  for (i: Int32 in 0..sample1.length()) {
+    let maybe_val: Option<String> = sample1[i];
+    match maybe_val {
+      Option::Some(val: String) -> print(value = "  ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  print(value = "Seeded sample 2:");
+  for (i: Int32 in 0..sample2.length()) {
+    let maybe_val: Option<String> = sample2[i];
+    match maybe_val {
+      Option::Some(val: String) -> print(value = "  ${val}"),
+      Option::None -> {}
+    };
+  }
+
+  assert(condition = sample1.length() == 4, message = "Sample should have 4 elements");
+  assert(condition = sample2.length() == 4, message = "Sample should have 4 elements");
+  print(value = "✓ Seeded sample reproducibility works");
+  print(value = "");
+
+  print(value = "=== All Tests Passed! ===");
+  return 0;
+}

@@ -7469,6 +7469,11 @@ impl TypeChecker {
         &self.call_site_type_args
     }
 
+    /// Get the symbol table for codegen (contains function signatures, etc.)
+    pub fn get_symbol_table(&self) -> &ModuleSymbolTable {
+        &self.module_table
+    }
+
     /// Fill in default arguments for all function, method, and constructor calls in the program
     pub fn fill_default_arguments(&mut self, program: &mut Program) {
         // Transform all functions

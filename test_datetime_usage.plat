@@ -1,0 +1,32 @@
+use std::datetime;
+
+fn main() -> Int32 {
+  // Test basic creation
+  let dt: std::datetime::DateTime = std::datetime::DateTime.now_utc();
+  print(value = "Current UTC timestamp: ${dt.timestamp}");
+
+  // Test component extraction
+  let year: Int32 = dt.year();
+  let month: Int32 = dt.month();
+  let day: Int32 = dt.day();
+  let hour: Int32 = dt.hour();
+  let minute: Int32 = dt.minute();
+  let second: Int32 = dt.second();
+
+  print(value = "Date: ${year}-${month}-${day}");
+  print(value = "Time: ${hour}:${minute}:${second}");
+
+  // Test formatting
+  let iso: String = dt.format_iso();
+  print(value = "ISO format: ${iso}");
+
+  // Test leap year
+  let is_leap: Bool = std::datetime::is_leap_year(year = 2024);
+  print(value = "Is 2024 a leap year? ${is_leap}");
+
+  // Test days in month
+  let days: Int32 = std::datetime::days_in_month(year = 2024, month = 2);
+  print(value = "Days in February 2024: ${days}");
+
+  return 0;
+}

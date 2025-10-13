@@ -161,23 +161,33 @@ fn build_single_file(file: PathBuf) -> Result<()> {
     // No imports - use simple single-file build
     let mut program = program;
 
-    // Type check the program
+    // Type check the program with two-phase approach
     println!("  {} Type checking...", "→".cyan());
-    let type_checker = plat_hir::TypeChecker::new()
+
+    // Phase 1: Build symbol table from the program
+    let mut global_symbols = plat_hir::ModuleSymbolTable::new(String::new());
+    let mut temp_checker = plat_hir::TypeChecker::new();
+    temp_checker.collect_symbols_from_program(&program, "", &mut global_symbols)
+        .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
+
+    // Phase 2: Type check with the populated symbol table
+    let type_checker = plat_hir::TypeChecker::with_symbols(global_symbols)
         .with_filename(filename.as_ref());
     let type_checker = type_checker.check_program(&mut program)
         .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
 
     println!("  {} Generating code...", "→".cyan());
 
-    // Extract monomorphization data
+    // Extract monomorphization data and symbol table
     let generic_instantiations = type_checker.get_generic_instantiations();
     let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
+    let symbol_table = type_checker.get_symbol_table().clone();
 
     // Generate native code using Cranelift
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
+        .with_symbol_table(symbol_table)
         .with_generic_instantiations(generic_instantiations)
         .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);
@@ -1060,22 +1070,30 @@ fn generate_test_main_with_hooks(test_blocks: &[TestBlockInfo]) -> String {
 
 /// Compile a test program with test mode enabled
 fn compile_test_program(program: &mut plat_ast::Program, output_path: &Path) -> Result<()> {
-    // Type check with test mode enabled
-    let type_checker = plat_hir::TypeChecker::new().with_test_mode();
+    // Phase 1: Build symbol table from the program
+    let mut global_symbols = plat_hir::ModuleSymbolTable::new(String::new());
+    let mut temp_checker = plat_hir::TypeChecker::new();
+    temp_checker.collect_symbols_from_program(program, "", &mut global_symbols)
+        .map_err(|e| anyhow::anyhow!("Symbol collection failed: {:?}", e))?;
+
+    // Phase 2: Type check with the populated symbol table and test mode enabled
+    let type_checker = plat_hir::TypeChecker::with_symbols(global_symbols).with_test_mode();
     let type_checker = match type_checker.check_program(program) {
         Ok(tc) => tc,
         Err(e) => anyhow::bail!("Type checking failed: {:?}", e),
     };
 
-    // Extract monomorphization data
+    // Extract monomorphization data and symbol table
     let generic_instantiations = type_checker.get_generic_instantiations();
     let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
+    let symbol_table = type_checker.get_symbol_table().clone();
 
     // Generate code with test mode enabled
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
         .with_test_mode()
+        .with_symbol_table(symbol_table)
         .with_generic_instantiations(generic_instantiations)
         .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);
@@ -1477,22 +1495,30 @@ fn generate_bench_main(bench_functions: &[(String, String)]) -> String {
 
 /// Compile a bench program with bench mode enabled
 fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) -> Result<()> {
-    // Type check with bench mode enabled
-    let type_checker = plat_hir::TypeChecker::new().with_bench_mode();
+    // Phase 1: Build symbol table from the program
+    let mut global_symbols = plat_hir::ModuleSymbolTable::new(String::new());
+    let mut temp_checker = plat_hir::TypeChecker::new();
+    temp_checker.collect_symbols_from_program(program, "", &mut global_symbols)
+        .map_err(|e| anyhow::anyhow!("Symbol collection failed: {:?}", e))?;
+
+    // Phase 2: Type check with the populated symbol table and bench mode enabled
+    let type_checker = plat_hir::TypeChecker::with_symbols(global_symbols).with_bench_mode();
     let type_checker = match type_checker.check_program(program) {
         Ok(tc) => tc,
         Err(e) => anyhow::bail!("Type checking failed: {:?}", e),
     };
 
-    // Extract monomorphization data
+    // Extract monomorphization data and symbol table
     let generic_instantiations = type_checker.get_generic_instantiations();
     let specialized_classes = type_checker.get_specialized_classes().clone();
     let call_site_type_args = type_checker.get_call_site_type_args().clone();
+    let symbol_table = type_checker.get_symbol_table().clone();
 
     // Generate code with bench mode enabled
     let codegen = plat_codegen::CodeGenerator::new()
         .with_context(|| "Failed to initialize code generator")?
         .with_bench_mode()
+        .with_symbol_table(symbol_table)
         .with_generic_instantiations(generic_instantiations)
         .with_specialized_classes(specialized_classes)
         .with_call_site_type_args(call_site_type_args);

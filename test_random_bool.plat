@@ -1,0 +1,13 @@
+fn main() -> Int32 {
+  print(value = "Testing random bool");
+
+  let b1: Bool = random_bool();
+  let b2: Bool = random_bool();
+  let b3: Bool = random_bool();
+
+  print(value = "Random bool 1: ${b1}");
+  print(value = "Random bool 2: ${b2}");
+  print(value = "Random bool 3: ${b3}");
+
+  return 0;
+}
