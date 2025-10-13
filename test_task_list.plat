@@ -1,0 +1,21 @@
+// Test Task<List[Int32]> without variable capture
+
+fn make_list() -> List[Int32] {
+  let result: List[Int32] = [1, 2, 3];
+  return result;
+}
+
+fn main() -> Int32 {
+  print(value = "Testing Task<List[Int32]>...");
+
+  concurrent {
+    let task: Task<List[Int32]> = spawn {
+      return make_list();
+    };
+
+    let result: List[Int32] = task.await();
+    print(value = "Result size: ${result.length()}");
+  }
+
+  return 0;
+}

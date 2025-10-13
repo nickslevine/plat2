@@ -1,0 +1,38 @@
+// Test chunk + Option extraction + capture with Int32
+
+fn sum_nums(nums: List[Int32]) -> Int32 {
+  print(value = "sum_nums: input size ${nums.length()}");
+  let result: Int32 = 0;
+  for (n: Int32 in nums) {
+    result = result + n;
+  }
+  print(value = "sum_nums: returning ${result}");
+  return result;
+}
+
+fn main() -> Int32 {
+  print(value = "Testing with Int32 return...");
+
+  let numbers: List[Int32] = [10, 20, 30, 40];
+  let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 2);
+
+  let c0: List[Int32] = match chunks[0] {
+    Option::Some(c: List[Int32]) -> c,
+    Option::None -> []
+  };
+
+  print(value = "Extracted c0 size: ${c0.length()}");
+
+  concurrent {
+    let task: Task<Int32> = spawn {
+      print(value = "Spawn: calling sum_nums");
+      return sum_nums(nums = c0);
+    };
+
+    print(value = "About to await...");
+    let result: Int32 = task.await();
+    print(value = "After await, result = ${result}");
+  }
+
+  return 0;
+}

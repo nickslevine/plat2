@@ -1,0 +1,253 @@
+// Comprehensive parallel iteration examples
+// Shows manual parallel processing with chunk() + spawn
+// and demonstrates why syntactic sugar would be valuable
+
+fn sum_chunk(chunk: List[Int32]) -> Int32 {
+  let total: Int32 = 0;
+  for (num: Int32 in chunk) {
+    total = total + num;
+  }
+  return total;
+}
+
+fn square_chunk(chunk: List[Int32]) -> List[Int32] {
+  let result: List[Int32] = [];
+  for (num: Int32 in chunk) {
+    result.push(value = num * num);
+  }
+  return result;
+}
+
+test parallel_reduce {
+  fn test_parallel_sum() {
+    let numbers: List[Int32] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+    // Parallel sum using chunk() + spawn
+    concurrent {
+      let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 4);
+
+      // Extract chunks from Option (using manual unwrap pattern)
+      let chunk0: List[Int32] = match chunks[0] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk1: List[Int32] = match chunks[1] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk2: List[Int32] = match chunks[2] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk3: List[Int32] = match chunks[3] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+
+      // Spawn tasks for each chunk
+      let task0: Task<Int32> = spawn { return sum_chunk(chunk = chunk0); };
+      let task1: Task<Int32> = spawn { return sum_chunk(chunk = chunk1); };
+      let task2: Task<Int32> = spawn { return sum_chunk(chunk = chunk2); };
+      let task3: Task<Int32> = spawn { return sum_chunk(chunk = chunk3); };
+
+      // Await and combine results
+      let sum0: Int32 = task0.await();
+      let sum1: Int32 = task1.await();
+      let sum2: Int32 = task2.await();
+      let sum3: Int32 = task3.await();
+
+      let total: Int32 = sum0 + sum1 + sum2 + sum3;
+
+      // Expected: 1+2+3+4+5+6+7+8+9+10+11+12 = 78
+      assert(condition = total == 78, message = "Parallel sum should equal 78");
+    }
+  }
+
+  fn test_parallel_sum_with_computation() {
+    let numbers: List[Int32] = [10, 20, 30, 40, 50, 60, 70, 80];
+
+    concurrent {
+      let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 2);
+
+      let chunk0: List[Int32] = match chunks[0] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk1: List[Int32] = match chunks[1] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+
+      let task0: Task<Int32> = spawn { return sum_chunk(chunk = chunk0); };
+      let task1: Task<Int32> = spawn { return sum_chunk(chunk = chunk1); };
+
+      let sum0: Int32 = task0.await();
+      let sum1: Int32 = task1.await();
+      let total: Int32 = sum0 + sum1;
+
+      // Expected: 10+20+30+40+50+60+70+80 = 360
+      assert(condition = total == 360, message = "Should sum to 360");
+    }
+  }
+}
+
+test parallel_map {
+  fn test_parallel_square() {
+    let numbers: List[Int32] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    // Parallel map using chunk() + spawn
+    concurrent {
+      let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 4);
+
+      // Extract chunks
+      let chunk0: List[Int32] = match chunks[0] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk1: List[Int32] = match chunks[1] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk2: List[Int32] = match chunks[2] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk3: List[Int32] = match chunks[3] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+
+      // Spawn tasks to process each chunk
+      let task0: Task<List[Int32]> = spawn { return square_chunk(chunk = chunk0); };
+      let task1: Task<List[Int32]> = spawn { return square_chunk(chunk = chunk1); };
+      let task2: Task<List[Int32]> = spawn { return square_chunk(chunk = chunk2); };
+      let task3: Task<List[Int32]> = spawn { return square_chunk(chunk = chunk3); };
+
+      // Await and flatten results
+      let result0: List[Int32] = task0.await();
+      let result1: List[Int32] = task1.await();
+      let result2: List[Int32] = task2.await();
+      let result3: List[Int32] = task3.await();
+
+      // Combine all chunks into final result
+      let final_result: List[Int32] = [];
+      for (num: Int32 in result0) {
+        final_result.push(value = num);
+      }
+      for (num: Int32 in result1) {
+        final_result.push(value = num);
+      }
+      for (num: Int32 in result2) {
+        final_result.push(value = num);
+      }
+      for (num: Int32 in result3) {
+        final_result.push(value = num);
+      }
+
+      // Verify results: [1, 4, 9, 16, 25, 36, 49, 64]
+      assert(condition = final_result.length() == 8, message = "Should have 8 elements");
+
+      let val0: Int32 = match final_result[0] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val1: Int32 = match final_result[1] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val2: Int32 = match final_result[2] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val3: Int32 = match final_result[3] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val4: Int32 = match final_result[4] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val5: Int32 = match final_result[5] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val6: Int32 = match final_result[6] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+      let val7: Int32 = match final_result[7] {
+        Option::Some(v: Int32) -> v,
+        Option::None -> -1
+      };
+
+      assert(condition = val0 == 1, message = "1² = 1");
+      assert(condition = val1 == 4, message = "2² = 4");
+      assert(condition = val2 == 9, message = "3² = 9");
+      assert(condition = val3 == 16, message = "4² = 16");
+      assert(condition = val4 == 25, message = "5² = 25");
+      assert(condition = val5 == 36, message = "6² = 36");
+      assert(condition = val6 == 49, message = "7² = 49");
+      assert(condition = val7 == 64, message = "8² = 64");
+    }
+  }
+}
+
+test parallel_for_each_pattern {
+  fn test_parallel_side_effects() {
+    // This demonstrates that parallel_for_each would be useful
+    // for operations that don't need to return values (side effects)
+    let numbers: List[Int32] = [1, 2, 3, 4, 5, 6];
+
+    concurrent {
+      let chunks: List[List[Int32]] = numbers.chunk(num_chunks = 2);
+
+      let chunk0: List[Int32] = match chunks[0] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+      let chunk1: List[Int32] = match chunks[1] {
+        Option::Some(c: List[Int32]) -> c,
+        Option::None -> []
+      };
+
+      // Process each chunk (for side effects like printing or I/O)
+      let task0: Task<Int32> = spawn {
+        let count: Int32 = 0;
+        for (num: Int32 in chunk0) {
+          count = count + 1;
+        }
+        return count;
+      };
+
+      let task1: Task<Int32> = spawn {
+        let count: Int32 = 0;
+        for (num: Int32 in chunk1) {
+          count = count + 1;
+        }
+        return count;
+      };
+
+      let count0: Int32 = task0.await();
+      let count1: Int32 = task1.await();
+      let total_processed: Int32 = count0 + count1;
+
+      assert(condition = total_processed == 6, message = "Should process all 6 elements");
+    }
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Run tests with: plat test examples/test_parallel_iteration.plat");
+  print(value = "");
+  print(value = "This demonstrates manual parallel iteration using:");
+  print(value = "  1. list.chunk() to split work");
+  print(value = "  2. concurrent {} for scope management");
+  print(value = "  3. spawn {} to create parallel tasks");
+  print(value = "  4. task.await() to collect results");
+  print(value = "");
+  print(value = "Future syntactic sugar could provide:");
+  print(value = "  - parallel_for_each() for side effects");
+  print(value = "  - parallel_map() for transformations");
+  print(value = "  - parallel_reduce() for aggregations");
+  return 0;
+}

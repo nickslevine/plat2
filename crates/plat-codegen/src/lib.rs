@@ -667,6 +667,18 @@ impl CodeGenerator {
         let resolved_ty = Self::resolve_type_alias_static(type_aliases, ty);
         match &resolved_ty {
             AstType::Named(type_name, type_args) if !type_args.is_empty() => {
+                // Special case: Task<T> should be VariableType::Task, not Class
+                if type_name == "Task" && type_args.len() == 1 {
+                    let inner_var_type = Self::ast_type_to_variable_type_static(type_aliases, &type_args[0]);
+                    return VariableType::Task(Box::new(inner_var_type));
+                }
+
+                // Special case: Channel<T> should be VariableType::Channel, not Class
+                if type_name == "Channel" && type_args.len() == 1 {
+                    let inner_var_type = Self::ast_type_to_variable_type_static(type_aliases, &type_args[0]);
+                    return VariableType::Channel(Box::new(inner_var_type));
+                }
+
                 // Check if this is a generic class instantiation (has type arguments)
                 // Convert type args to HirType format for mangling
                 let hir_type_args: Vec<HirType> = type_args.iter().map(|arg| {

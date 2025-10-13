@@ -260,13 +260,27 @@ plat2/
   - `concurrent {}` blocks with automatic scope cleanup
   - `spawn { ... }` for task creation (returns `Task<T>`)
   - `.await()` for blocking on task completion
-  - Full type support: primitives (Int32, Int64, Bool, Float32, Float64), String, classes, collections, enums
+  - **Working Types**: Int32, Int64, Bool, Float32, Float64 (fully functional)
+  - **Partial Support**: String, classes, enums
+  - **KNOWN BUG**: `Task<List[T]>` await returns empty lists when list comes from captured variables
+    - Lists created inside spawn work correctly
+    - Lists passed as captured variables fail (race condition in `plat_task_await_ptr`)
+    - Affects parallel iteration use cases with `chunk()`
   - Variable capture in spawn closures (automatic context passing)
   - Thread-safe task handles with condition variables (no busy-wait)
 - **Parallel Iteration (Foundation):**
   - `List<T>.chunk(num_chunks: Int32) -> List<List<T>>` method for splitting lists
-  - Enables manual parallel processing with `concurrent {}` and `spawn {}`
+  - **STATUS**: Blocked by Task<List[T]> bug - manual parallel processing not yet reliable
   - Foundation for future `parallel_for_each()` and `parallel_map()` syntactic sugar
+  - See `examples/test_parallel_iteration.plat` for comprehensive test suite
+  - **Bug Fixed**: Task/Channel types now correctly converted to VariableType::Task/Channel instead of Class
+
+**📋 TODO (High Priority):**
+- [ ] **FIX CRITICAL BUG**: Task<List[T]> await returns empty lists for captured variables
+  - Race condition in `plat_task_await_ptr` / `TaskHandle<usize>`
+  - Blocks parallel iteration use cases
+  - Int32 tasks work correctly, pointer types fail
+  - See test files: `test_chunk_option.plat`, `test_task_list_literal.plat`
 
 **📋 TODO (Stretch Goals):**
 - [ ] Add Never type to HIR and make it compatible with all types in match arms
@@ -275,6 +289,7 @@ plat2/
 - [ ] `if let` pattern matching
 - [ ] Main function Result/Option return types (codegen support)
 - [ ] unwrap(), unwrap_or(), expect() methods for Result/Option (type checking done, runtime blocked by Never type)
+- [ ] Syntactic sugar for parallel iteration: `parallel_for_each()`, `parallel_map()`, `parallel_reduce()`
 
 ---
 
@@ -797,11 +812,24 @@ Chunk 2 has 3 elements
 Chunk 3 has 3 elements
 ```
 
-**Use with concurrent/spawn for parallel processing:**
+**⚠️ CURRENT LIMITATIONS:**
+Parallel iteration with `chunk()` + `spawn` is currently **NOT WORKING** due to a critical bug in `Task<List[T]>`:
+- The `await()` method returns empty lists when the list comes from captured variables
+- This affects the pattern: `chunk()` → extract from Option → capture in spawn → await
+- **Workaround**: Only works with Int32/Int64/Bool/Float types currently
+
+**Diagnostic Test Files** (for debugging the Task<List[T]> bug):
+- `test_task_list_literal.plat` - Works: List created inside spawn ✅
+- `test_task_func_call.plat` - Works: Calling function that returns List ✅
+- `test_task_capture_param.plat` - Works: Captured List passed to function ✅
+- `test_chunk_option.plat` - **FAILS**: chunk() → Option extract → capture → spawn ❌
+- `test_chunk_int.plat` - Works: Same pattern but with Int32 return ✅
+
+**Use with concurrent/spawn for parallel processing (when bug is fixed):**
 - Iterate over chunks and spawn a task for each chunk
 - Each task processes its chunk independently
 - Use `.await()` to collect results
-- See `examples/test_parallel_manual.plat` for a complete example
+- See `examples/test_parallel_iteration.plat` for a complete example (currently failing)
 
 **Future:** Syntactic sugar for `parallel_for_each()` and `parallel_map()` will provide a more ergonomic API for parallel iteration.
 

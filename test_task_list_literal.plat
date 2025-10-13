@@ -1,0 +1,20 @@
+// Test task returning literal list
+
+fn main() -> Int32 {
+  print(value = "Testing Task<List[Int32]> with literal...");
+
+  concurrent {
+    let task: Task<List[Int32]> = spawn {
+      print(value = "Inside spawn - creating list");
+      let result: List[Int32] = [100, 200, 300];
+      print(value = "Spawn: List size = ${result.length()}");
+      return result;
+    };
+
+    print(value = "Awaiting task...");
+    let result: List[Int32] = task.await();
+    print(value = "After await: List size = ${result.length()}");
+  }
+
+  return 0;
+}

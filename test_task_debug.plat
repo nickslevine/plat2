@@ -1,0 +1,24 @@
+// Debug task with List return
+
+fn main() -> Int32 {
+  print(value = "Creating list...");
+  let mylist: List[Int32] = [10, 20, 30];
+  print(value = "List size before concurrent: ${mylist.length()}");
+
+  concurrent {
+    print(value = "Inside concurrent block");
+
+    let task: Task<Int32> = spawn {
+      print(value = "Inside spawn - returning Int32");
+      return 42;
+    };
+
+    let result: Int32 = task.await();
+    print(value = "Got Int32 result: ${result}");
+  }
+
+  print(value = "After concurrent block");
+  print(value = "List size after concurrent: ${mylist.length()}");
+
+  return 0;
+}
