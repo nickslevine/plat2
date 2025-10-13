@@ -1,0 +1,31 @@
+// Minimal test: matching Option<T> in generic method
+
+class Box<T> {
+  var value: T;
+
+  pub fn set_from_option(opt: Option<T>) -> Int32 {
+    print(value = "set_from_option called");
+
+    // Simplest possible match - just return different values
+    let result: Int32 = match opt {
+      Option::Some(v: T) -> 1,
+      Option::None -> 0
+    };
+
+    print(value = "Match returned: ${result}");
+    return result;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Option Match ===");
+
+  let b: Box<Int32> = Box.init(value = 0);
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+
+  print(value = "About to call set_from_option");
+  let result: Int32 = b.set_from_option(opt = opt);
+  print(value = "Returned: ${result}");
+
+  return 0;
+}

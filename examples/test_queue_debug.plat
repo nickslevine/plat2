@@ -1,0 +1,102 @@
+// Debug Queue<T> dequeue behavior with detailed logging
+
+use std::collections;
+
+fn main() -> Int32 {
+  print(value = "=== Debugging Queue<Int32> Dequeue ===");
+
+  let empty: List[Int32] = [];
+  let q: std::collections::Queue<Int32> = std::collections::Queue.init(items = empty);
+
+  // Add 3 elements
+  q.enqueue(value = 10);
+  q.enqueue(value = 20);
+  q.enqueue(value = 30);
+  print(value = "After enqueuing 3 elements:");
+  print(value = "  Size: ${q.size()}");
+
+  // First peek
+  let peek1: Option<Int32> = q.peek();
+  let peek1_val: Int32 = match peek1 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  First peek: ${peek1_val}");
+
+  // First dequeue
+  print(value = "\nFirst dequeue:");
+  let d1: Option<Int32> = q.dequeue();
+  let d1_val: Int32 = match d1 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Returned: ${d1_val}");
+  print(value = "  Size after: ${q.size()}");
+
+  // Check what peek returns now
+  let peek2: Option<Int32> = q.peek();
+  let peek2_val: Int32 = match peek2 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Next peek: ${peek2_val}");
+
+  // Second dequeue
+  print(value = "\nSecond dequeue:");
+  let d2: Option<Int32> = q.dequeue();
+  let d2_val: Int32 = match d2 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Returned: ${d2_val}");
+  print(value = "  Size after: ${q.size()}");
+
+  // Check what peek returns now
+  let peek3: Option<Int32> = q.peek();
+  let peek3_val: Int32 = match peek3 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Next peek: ${peek3_val}");
+
+  // Third dequeue
+  print(value = "\nThird dequeue:");
+  let d3: Option<Int32> = q.dequeue();
+  let d3_val: Int32 = match d3 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Returned: ${d3_val}");
+  print(value = "  Size after: ${q.size()}");
+
+  // Try to dequeue from empty queue
+  print(value = "\nFourth dequeue (should be empty):");
+  let d4: Option<Int32> = q.dequeue();
+  let d4_val: Int32 = match d4 {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "  Returned: ${d4_val} (expected -1 for None)");
+  print(value = "  Size after: ${q.size()}");
+
+  print(value = "\n=== Analysis ===");
+  if (d1_val == 10) {
+    print(value = "✅ First dequeue correct (10)");
+  } else {
+    print(value = "❌ First dequeue wrong (got ${d1_val}, expected 10)");
+  }
+
+  if (d2_val == 20) {
+    print(value = "✅ Second dequeue correct (20)");
+  } else {
+    print(value = "❌ Second dequeue wrong (got ${d2_val}, expected 20)");
+  }
+
+  if (d3_val == 30) {
+    print(value = "✅ Third dequeue correct (30)");
+  } else {
+    print(value = "❌ Third dequeue wrong (got ${d3_val}, expected 30)");
+  }
+
+  return 0;
+}

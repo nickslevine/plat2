@@ -1,0 +1,61 @@
+// Test generic Queue<T> with multiple elements
+// Should reproduce the hang issue when dequeue() is called on a queue with 2+ elements
+
+use std::collections;
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Queue<Int32> with Multiple Elements ===");
+
+  let empty: List[Int32] = [];
+  let q: std::collections::Queue<Int32> = std::collections::Queue.init(items = empty);
+
+  // Add multiple elements
+  print(value = "Enqueuing 3 elements: 10, 20, 30");
+  q.enqueue(value = 10);
+  q.enqueue(value = 20);
+  q.enqueue(value = 30);
+
+  print(value = "Queue size: ${q.size()}");
+
+  // Peek should work
+  print(value = "Peeking at first element...");
+  let peeked: Option<Int32> = q.peek();
+  let peek_val: Int32 = match peeked {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "Peeked: ${peek_val} (expected 10)");
+
+  // First dequeue should work
+  print(value = "First dequeue...");
+  let first: Option<Int32> = q.dequeue();
+  let first_val: Int32 = match first {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "Dequeued: ${first_val} (expected 10)");
+  print(value = "Queue size after first dequeue: ${q.size()} (expected 2)");
+
+  // Second dequeue - this is where the hang might occur
+  print(value = "Second dequeue...");
+  let second: Option<Int32> = q.dequeue();
+  let second_val: Int32 = match second {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "Dequeued: ${second_val} (expected 20)");
+  print(value = "Queue size after second dequeue: ${q.size()} (expected 1)");
+
+  // Third dequeue
+  print(value = "Third dequeue...");
+  let third: Option<Int32> = q.dequeue();
+  let third_val: Int32 = match third {
+    Option::Some(v: Int32) -> v,
+    Option::None -> -1
+  };
+  print(value = "Dequeued: ${third_val} (expected 30)");
+  print(value = "Queue size after third dequeue: ${q.size()} (expected 0)");
+
+  print(value = "✅ All dequeue operations completed successfully!");
+  return 0;
+}

@@ -212,7 +212,70 @@ match elem {
 - ✅ Generic Queue<T> compiles and works with single elements
 - ⚠️ Generic Queue<T>.dequeue() hangs when queue has 2+ elements (runtime issue)
 
+### Type Substitution in Match Arm Bindings (2025-01-13) - FIXED
+
+**Symptom**: Generic functions and methods with match expressions that extract values from `Option<T>` would hang or crash with Cranelift type mismatch errors. For example:
+```plat
+fn extract_or_default<T>(opt: Option<T>, default: T) -> T {
+  match opt {
+    Option::Some(v: T) -> v,  // Type T never substituted to concrete type!
+    Option::None -> default
+  }
+}
+```
+
+**Root Cause**: The `substitute_types_in_expression()` function in codegen (plat-codegen/src/lib.rs:2096-2098) was not actually substituting types - it just cloned expressions unchanged! This meant match arm pattern bindings with generic type parameters (`v: T`) never got specialized to concrete types (`v: Int32`), causing:
+- Cranelift type mismatches in generic functions
+- Runtime hangs in generic methods
+- Broken cross-module generic instantiation
+
+**Investigation**:
+The monomorphization process worked correctly for:
+1. Function parameters (substituted ✅)
+2. Return types (substituted ✅)
+3. Let/Var statement types (substituted ✅)
+4. **Match arm bindings** (NOT substituted ❌)
+
+The commented-out function literally did nothing:
+```rust
+/// For now, expressions don't contain explicit type annotations that need substitution,
+/// so we just clone them. The type checker will infer the correct types.
+fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<String, HirType>) -> Expression {
+    expr.clone()  // BUG: Never substitutes types in match arm bindings!
+}
+```
+
+**Fix Applied** (plat-codegen/src/lib.rs:2095-2260):
+- Implemented full recursive type substitution for expressions
+- Added handling for `Expression::Match` to substitute types in pattern bindings
+- Recursively processes all expression types: Binary, Unary, Call, MethodCall, Index, MemberAccess, etc.
+- Handles all Pattern variants: EnumVariant (substitutes binding types), Identifier, Literal
+- Example transformation:
+  ```rust
+  Pattern::EnumVariant {
+      bindings: [("v", Type::Named("T"))]  // Before
+  }
+  →
+  Pattern::EnumVariant {
+      bindings: [("v", Type::Int32)]  // After substitution
+  }
+  ```
+
+**Results**:
+- ✅ Generic functions with Option<T> matching work correctly
+- ✅ Generic methods returning Option<T> work correctly
+- ✅ Cross-module generic Stack<T> fully functional
+- ✅ Complex match expressions in generic contexts compile and run
+- ✅ Comprehensive test suite passes (`examples/test_generics_comprehensive.plat`)
+- ⚠️ Specific pattern still hangs: for loops + match + List.push() in generic methods (Queue.dequeue)
+
+**Test Coverage**:
+- `examples/test_generic_option_match.plat` - Generic methods with Option<T> matching ✅
+- `examples/test_generic_fn_option_match.plat` - Generic functions with Option<T> ✅
+- `examples/test_return_option_t.plat` - Returning Option<T> from methods ✅
+- `examples/test_generics_comprehensive.plat` - Full test suite covering local and cross-module generics ✅
+
 **Next Steps**:
-1. Debug why generic Queue<T>.dequeue() hangs when building new list with multiple elements
-2. Add comprehensive tests for cross-module generic usage
-3. Investigate for loop or list operations in generic context
+1. Investigate remaining hang in Queue.dequeue() (for loop + match + push pattern)
+2. Consider adding support for generic functions in user code (currently only stdlib)
+3. Add more edge case tests for nested generic types

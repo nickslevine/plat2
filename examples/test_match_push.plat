@@ -1,0 +1,44 @@
+// Test push() inside match arms
+
+fn main() -> Int32 {
+  print(value = "=== Testing push() in match arms ===");
+
+  // Test 1: Simple match with push in arm
+  print(value = "\n--- Test 1: Push in match arm with Int32 ---");
+  let result_list: List[Int32] = [];
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+
+  match opt {
+    Option::Some(v: Int32) -> result_list.push(item = v),
+    Option::None -> {}
+  };
+
+  print(value = "List length after match: ${result_list.length()}");
+
+  if (result_list.length() > 0) {
+    let val: Option<Int32> = result_list[0];
+    let unwrapped: Int32 = match val {
+      Option::Some(x: Int32) -> x,
+      Option::None -> -1
+    };
+    print(value = "First element: ${unwrapped}");
+  }
+
+  // Test 2: Push in a loop with match
+  print(value = "\n--- Test 2: Push in loop with match ---");
+  let numbers: List[Int32] = [10, 20, 30];
+  let filtered: List[Int32] = [];
+
+  for (i: Int32 in 0..3) {
+    let elem: Option<Int32> = numbers[i];
+    match elem {
+      Option::Some(v: Int32) -> filtered.push(item = v),
+      Option::None -> {}
+    };
+  }
+
+  print(value = "Filtered list length: ${filtered.length()}");
+
+  print(value = "\n✅ Tests completed");
+  return 0;
+}

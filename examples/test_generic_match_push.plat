@@ -1,0 +1,78 @@
+// Test push() in match arms with GENERIC types
+
+class GenericContainer<T> {
+  var items: List[T];
+
+  pub fn add_from_option(opt: Option<T>) {
+    print(value = "add_from_option called");
+    match opt {
+      Option::Some(v: T) -> {
+        print(value = "Matched Some, pushing value");
+        self.items.push(item = v);
+        print(value = "Push completed");
+      },
+      Option::None -> {
+        print(value = "Matched None");
+      }
+    };
+    print(value = "Match completed");
+  }
+
+  pub fn add_many_from_list(source: List[T]) {
+    print(value = "add_many_from_list called");
+    let len: Int32 = source.length();
+    print(value = "Source list length: ${len}");
+
+    for (i: Int32 in 0..len) {
+      print(value = "Loop iteration ${i}");
+      let elem: Option<T> = source[i];
+      print(value = "Got element from source");
+
+      match elem {
+        Option::Some(v: T) -> {
+          print(value = "Matched Some in loop, pushing");
+          self.items.push(item = v);
+          print(value = "Push completed in loop");
+        },
+        Option::None -> {
+          print(value = "Matched None in loop");
+        }
+      };
+      print(value = "Match completed in loop iteration ${i}");
+    }
+    print(value = "Loop completed");
+  }
+
+  pub fn get_size() -> Int32 {
+    return self.items.length();
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Match + Push ===");
+
+  // Test 1: Simple generic match with push
+  print(value = "\n--- Test 1: Simple generic Option<Int32> ---");
+  let empty: List[Int32] = [];
+  let container: GenericContainer<Int32> = GenericContainer.init(items = empty);
+
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+  container.add_from_option(opt = opt);
+
+  print(value = "Container size after add_from_option: ${container.get_size()}");
+
+  // Test 2: Generic match in loop with push
+  print(value = "\n--- Test 2: Generic loop with match + push ---");
+  let empty2: List[Int32] = [];
+  let container2: GenericContainer<Int32> = GenericContainer.init(items = empty2);
+
+  let source: List[Int32] = [10, 20, 30];
+  print(value = "About to call add_many_from_list");
+  container2.add_many_from_list(source = source);
+  print(value = "Returned from add_many_from_list");
+
+  print(value = "Container2 size: ${container2.get_size()}");
+
+  print(value = "\n✅ All tests completed");
+  return 0;
+}

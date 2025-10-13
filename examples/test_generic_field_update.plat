@@ -1,0 +1,64 @@
+// Test field assignment in generic classes
+// This should help us understand why self.items = new_items doesn't work in Queue<T>.dequeue()
+
+class Box<T> {
+  var value: T;
+
+  pub fn get_value() -> T {
+    return self.value;
+  }
+
+  pub fn set_value(new_val: T) {
+    print(value = "Setting value in generic method");
+    self.value = new_val;
+    print(value = "Value set successfully");
+  }
+}
+
+class ListContainer<T> {
+  var items: List[T];
+
+  pub fn get_size() -> Int32 {
+    return self.items.length();
+  }
+
+  pub fn replace_list(new_list: List[T]) {
+    print(value = "Before replace: size = ${self.items.length()}");
+    self.items = new_list;
+    print(value = "After replace: size = ${self.items.length()}");
+  }
+
+  pub fn add_item(item: T) {
+    self.items.push(item = item);
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Field Assignment ===");
+
+  // Test 1: Simple value assignment
+  print(value = "\n--- Test 1: Simple Box<Int32> ---");
+  let b: Box<Int32> = Box.init(value = 10);
+  print(value = "Initial value: ${b.get_value()}");
+
+  b.set_value(new_val = 42);
+  print(value = "After set_value: ${b.get_value()}");
+
+  // Test 2: List field assignment
+  print(value = "\n--- Test 2: ListContainer<Int32> ---");
+  let initial: List[Int32] = [1, 2, 3];
+  let container: ListContainer<Int32> = ListContainer.init(items = initial);
+  print(value = "Initial size: ${container.get_size()}");
+
+  let new_list: List[Int32] = [10, 20];
+  container.replace_list(new_list = new_list);
+  print(value = "After replace_list: ${container.get_size()}");
+
+  // Test 3: List field modification with push
+  print(value = "\n--- Test 3: Adding items ---");
+  container.add_item(item = 30);
+  print(value = "After add_item: ${container.get_size()}");
+
+  print(value = "\n✅ All tests completed");
+  return 0;
+}

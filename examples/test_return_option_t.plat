@@ -1,0 +1,38 @@
+// Test returning Option<T> from generic method with match
+
+class Container<T> {
+  var value: T;
+
+  pub fn get_if_positive() -> Option<T> {
+    print(value = "get_if_positive called");
+
+    let dummy: Option<T> = Option::Some(field0 = self.value);
+    print(value = "Created Option");
+
+    let result: Option<T> = match dummy {
+      Option::Some(v: T) -> Option::Some(field0 = v),
+      Option::None -> Option::None
+    };
+
+    print(value = "Match completed");
+    return result;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Return Option<T> ===");
+
+  let c: Container<Int32> = Container.init(value = 42);
+  print(value = "About to call get_if_positive");
+
+  let opt: Option<Int32> = c.get_if_positive();
+  print(value = "Returned from get_if_positive");
+
+  let val: Int32 = match opt {
+    Option::Some(x: Int32) -> x,
+    Option::None -> -1
+  };
+
+  print(value = "Final value: ${val}");
+  return 0;
+}

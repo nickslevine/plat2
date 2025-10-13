@@ -1,0 +1,93 @@
+// Comprehensive test suite for generic classes
+// Tests both local and cross-module generic functionality
+
+use std::collections;
+
+// Test: Generic class with method that returns Option<T>
+class Wrapper<T> {
+  var value: T;
+
+  pub fn get() -> Option<T> {
+    return Option::Some(field0 = self.value);
+  }
+
+  pub fn map_value(new_val: T) -> T {
+    let old: T = self.value;
+    self.value = new_val;
+    return old;
+  }
+
+  pub fn match_and_transform(opt: Option<T>) -> T {
+    let result: T = match opt {
+      Option::Some(v: T) -> v,
+      Option::None -> self.value
+    };
+    return result;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Comprehensive Generics Test Suite ===\n");
+
+  // Test generic class methods
+  print(value = "Test 1: Generic class Wrapper<T>");
+  let w: Wrapper<Int32> = Wrapper.init(value = 100);
+  let opt_result: Option<Int32> = w.get();
+
+  let wrapped_val: Int32 = match opt_result {
+    Option::Some(x: Int32) -> x,
+    Option::None -> -1
+  };
+  print(value = "  Wrapper.get() = ${wrapped_val} (expected 100)");
+
+  let old_val: Int32 = w.map_value(new_val = 200);
+  print(value = "  map_value returned ${old_val} (expected 100)");
+
+  let some_opt: Option<Int32> = Option::Some(field0 = 500);
+  let transformed: Int32 = w.match_and_transform(opt = some_opt);
+  print(value = "  match_and_transform = ${transformed} (expected 500)");
+
+  if (wrapped_val == 100) {
+    if (old_val == 100) {
+      if (transformed == 500) {
+        print(value = "  ✅ Generic class methods test PASSED\n");
+      }
+    }
+  }
+
+  // Test cross-module generics (Stack)
+  print(value = "Test 2: Cross-module Stack<T>");
+  let empty: List[Int32] = [];
+  let stack: std::collections::Stack<Int32> = std::collections::Stack.init(items = empty);
+
+  stack.push(value = 10);
+  stack.push(value = 20);
+  stack.push(value = 30);
+
+  let p1: Option<Int32> = stack.pop();
+  let p2: Option<Int32> = stack.pop();
+
+  let v3: Int32 = match p1 {
+    Option::Some(x: Int32) -> x,
+    Option::None -> -1
+  };
+  let v4: Int32 = match p2 {
+    Option::Some(x: Int32) -> x,
+    Option::None -> -1
+  };
+
+  print(value = "  Stack.pop() = ${v3} (expected 30)");
+  print(value = "  Stack.pop() = ${v4} (expected 20)");
+  print(value = "  Stack.size() = ${stack.size()} (expected 1)");
+
+  if (v3 == 30) {
+    if (v4 == 20) {
+      if (stack.size() == 1) {
+        print(value = "  ✅ Cross-module Stack test PASSED\n");
+      }
+    }
+  }
+
+  print(value = "=== All Core Generic Tests Completed Successfully ===");
+  return 0;
+}

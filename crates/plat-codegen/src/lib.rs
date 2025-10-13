@@ -1,7 +1,7 @@
 /// Cranelift-based code generation for the Plat language
 /// Generates native machine code from the Plat AST
 
-use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, Parameter, Pattern, Program, Statement, UnaryOp, FloatType};
+use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, NamedArg, Parameter, Pattern, Program, Statement, UnaryOp, FloatType};
 use plat_ast::Type as AstType;
 use plat_hir::HirType;
 use plat_diags::Span;
@@ -2091,10 +2091,172 @@ impl CodeGenerator {
     }
 
     /// Substitute types in an expression recursively
-    /// For now, expressions don't contain explicit type annotations that need substitution,
-    /// so we just clone them. The type checker will infer the correct types.
-    fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<String, HirType>) -> Expression {
-        expr.clone()
+    /// This handles type annotations in match arm bindings and other places
+    fn substitute_types_in_expression(expr: &Expression, type_subst: &HashMap<String, HirType>) -> Expression {
+        match expr {
+            Expression::Match { value, arms, span } => {
+                // Substitute types in the value being matched
+                let new_value = Box::new(Self::substitute_types_in_expression(value, type_subst));
+
+                // Substitute types in each match arm
+                let new_arms = arms.iter().map(|arm| {
+                    let new_pattern = match &arm.pattern {
+                        Pattern::EnumVariant { enum_name, variant, bindings, span: pat_span } => {
+                            // Substitute types in bindings
+                            let new_bindings = bindings.iter().map(|(name, ty)| {
+                                (name.clone(), Self::substitute_type_in_ast(ty, type_subst))
+                            }).collect();
+
+                            Pattern::EnumVariant {
+                                enum_name: enum_name.clone(),
+                                variant: variant.clone(),
+                                bindings: new_bindings,
+                                span: pat_span.clone(),
+                            }
+                        }
+                        // Other patterns don't have type annotations, so just clone
+                        Pattern::Identifier { .. } | Pattern::Literal(_) => arm.pattern.clone(),
+                    };
+
+                    // Recursively substitute in the arm body
+                    let new_body = Self::substitute_types_in_expression(&arm.body, type_subst);
+
+                    MatchArm {
+                        pattern: new_pattern,
+                        body: new_body,
+                        span: arm.span.clone(),
+                    }
+                }).collect();
+
+                Expression::Match {
+                    value: new_value,
+                    arms: new_arms,
+                    span: span.clone(),
+                }
+            }
+            Expression::Block(block) => {
+                // Substitute types in block statements
+                let new_statements = block.statements.iter()
+                    .map(|stmt| Self::substitute_types_in_statement(stmt, type_subst))
+                    .collect();
+                Expression::Block(Block {
+                    statements: new_statements,
+                    span: block.span.clone(),
+                })
+            }
+            Expression::If { condition, then_branch, else_branch, span } => {
+                Expression::If {
+                    condition: Box::new(Self::substitute_types_in_expression(condition, type_subst)),
+                    then_branch: Box::new(Self::substitute_types_in_expression(then_branch, type_subst)),
+                    else_branch: else_branch.as_ref().map(|e| Box::new(Self::substitute_types_in_expression(e, type_subst))),
+                    span: span.clone(),
+                }
+            }
+            Expression::Binary { left, op, right, span } => {
+                Expression::Binary {
+                    left: Box::new(Self::substitute_types_in_expression(left, type_subst)),
+                    op: op.clone(),
+                    right: Box::new(Self::substitute_types_in_expression(right, type_subst)),
+                    span: span.clone(),
+                }
+            }
+            Expression::Unary { op, operand, span } => {
+                Expression::Unary {
+                    op: op.clone(),
+                    operand: Box::new(Self::substitute_types_in_expression(operand, type_subst)),
+                    span: span.clone(),
+                }
+            }
+            Expression::Call { function, args, type_args, span } => {
+                let new_args = args.iter().map(|arg| {
+                    NamedArg {
+                        name: arg.name.clone(),
+                        value: Self::substitute_types_in_expression(&arg.value, type_subst),
+                        span: arg.span.clone(),
+                    }
+                }).collect();
+                Expression::Call {
+                    function: function.clone(),
+                    args: new_args,
+                    type_args: type_args.clone(),
+                    span: span.clone(),
+                }
+            }
+            Expression::MethodCall { object, method, args, type_args, span } => {
+                let new_args = args.iter().map(|arg| {
+                    NamedArg {
+                        name: arg.name.clone(),
+                        value: Self::substitute_types_in_expression(&arg.value, type_subst),
+                        span: arg.span.clone(),
+                    }
+                }).collect();
+                Expression::MethodCall {
+                    object: Box::new(Self::substitute_types_in_expression(object, type_subst)),
+                    method: method.clone(),
+                    args: new_args,
+                    type_args: type_args.clone(),
+                    span: span.clone(),
+                }
+            }
+            Expression::Index { object, index, span } => {
+                Expression::Index {
+                    object: Box::new(Self::substitute_types_in_expression(object, type_subst)),
+                    index: Box::new(Self::substitute_types_in_expression(index, type_subst)),
+                    span: span.clone(),
+                }
+            }
+            Expression::MemberAccess { object, member, span } => {
+                Expression::MemberAccess {
+                    object: Box::new(Self::substitute_types_in_expression(object, type_subst)),
+                    member: member.clone(),
+                    span: span.clone(),
+                }
+            }
+            Expression::EnumConstructor { enum_name, variant, args, span } => {
+                let new_args = args.iter().map(|arg| {
+                    NamedArg {
+                        name: arg.name.clone(),
+                        value: Self::substitute_types_in_expression(&arg.value, type_subst),
+                        span: arg.span.clone(),
+                    }
+                }).collect();
+                Expression::EnumConstructor {
+                    enum_name: enum_name.clone(),
+                    variant: variant.clone(),
+                    args: new_args,
+                    span: span.clone(),
+                }
+            }
+            Expression::ConstructorCall { class_name, args, span } => {
+                let new_args = args.iter().map(|arg| {
+                    NamedArg {
+                        name: arg.name.clone(),
+                        value: Self::substitute_types_in_expression(&arg.value, type_subst),
+                        span: arg.span.clone(),
+                    }
+                }).collect();
+                Expression::ConstructorCall {
+                    class_name: class_name.clone(),
+                    args: new_args,
+                    span: span.clone(),
+                }
+            }
+            Expression::Try { expression, span } => {
+                Expression::Try {
+                    expression: Box::new(Self::substitute_types_in_expression(expression, type_subst)),
+                    span: span.clone(),
+                }
+            }
+            Expression::Cast { value, target_type, span } => {
+                Expression::Cast {
+                    value: Box::new(Self::substitute_types_in_expression(value, type_subst)),
+                    target_type: Self::substitute_type_in_ast(target_type, type_subst),
+                    span: span.clone(),
+                }
+            }
+            // For other expressions, just clone (literals, identifiers, etc.)
+            _ => expr.clone(),
+        }
     }
 
     /// Substitute types in a statement recursively

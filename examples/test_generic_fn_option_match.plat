@@ -1,0 +1,25 @@
+// Test matching Option<T> in generic FUNCTION (not method)
+
+fn extract_or_default<T>(opt: Option<T>, default: T) -> T {
+  print(value = "extract_or_default called");
+
+  let result: T = match opt {
+    Option::Some(v: T) -> v,
+    Option::None -> default
+  };
+
+  print(value = "Match completed");
+  return result;
+}
+
+fn main() -> Int32 {
+  print(value = "=== Testing Generic Function Option Match ===");
+
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+  print(value = "About to call extract_or_default");
+
+  let value: Int32 = extract_or_default(opt = opt, default = 0);
+  print(value = "Returned: ${value}");
+
+  return 0;
+}
