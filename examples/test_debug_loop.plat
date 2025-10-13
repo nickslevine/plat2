@@ -1,0 +1,30 @@
+// Debug enum matching in loop
+class Box<T> {
+  pub var value: T;
+
+  pub fn test_with_loop() -> Int32 {
+    print(value = "Starting loop");
+
+    for (i: Int32 in 0..1) {
+      print(value = "Loop iteration ${i}");
+      let item: Option<T> = Option::Some(field0 = self.value);
+      print(value = "Created Option, about to match");
+
+      let result: Int32 = match item {
+        Option::Some(v: T) -> 42,
+        Option::None -> 0
+      };
+
+      print(value = "After match, result = ${result}");
+      return result;
+    }
+
+    return 99;
+  }
+}
+
+fn main() -> Int32 {
+  let b: Box<Int32> = Box.init(value = 99);
+  let result: Int32 = b.test_with_loop();
+  return result;
+}

@@ -7229,16 +7229,28 @@ impl CodeGenerator {
                     let packed_disc = builder.ins().ushr_imm(value_val, 32);
                     let packed_disc_i32 = builder.ins().ireduce(I32, packed_disc);
 
-                    // Heap format if value looks like a valid pointer address
-                    // Heuristic: heap pointers are typically in range [0x1000, 0x7FFFFFFFFFFF]
-                    // Packed enums have discriminant in high 32 bits, often > 0x7FFFFFFFFFFF
-                    let min_addr = builder.ins().iconst(I64, 0x1000);
-                    let max_pointer = builder.ins().iconst(I64, 0x7FFFFFFFFFFF); // Max 47-bit address
+                    // Improved heuristic: Heap pointers are aligned to 8-16 bytes
+                    // Packed enums store discriminant (hash) in high bits, making them unaligned
+                    // Check if value is 8-byte aligned: (value & 7) == 0
+                    let seven = builder.ins().iconst(I64, 7);
+                    let masked = builder.ins().band(value_val, seven);
+                    let zero = builder.ins().iconst(I64, 0);
+                    let is_aligned = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::Equal,
+                        masked,
+                        zero
+                    );
 
-                    // Check if value is in typical pointer range
-                    let above_min = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan, value_val, min_addr);
-                    let below_max = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedLessThan, value_val, max_pointer);
-                    let use_heap = builder.ins().band(above_min, below_max);
+                    // Also check if it's in valid heap range (> 0x1000)
+                    let min_heap = builder.ins().iconst(I64, 0x1000);
+                    let in_heap_range = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan,
+                        value_val,
+                        min_heap
+                    );
+
+                    // use_heap = is_aligned AND in_heap_range
+                    let use_heap = builder.ins().band(is_aligned, in_heap_range);
 
                     let packed_block = builder.create_block();
                     let heap_block = builder.create_block();
@@ -7344,21 +7356,33 @@ impl CodeGenerator {
                                 // Use runtime detection to handle both packed and heap formats
                                 // This is needed because FFI functions return heap pointers,
                                 // while Plat functions return packed values
-                                // Note: Int64, Float64, List, Dict, Set, and Named types cannot be packed,
+                                // Note: Int64, Float64, String, List, Dict, Set types cannot be packed,
                                 // so they always use heap format (i64 pointers)
+                                // Generic type parameters use runtime detection since they can be any type
                                 let is_always_heap = is_string || matches!(binding_type,
                                     AstType::Int64 | AstType::Float64 |
-                                    AstType::List(_) | AstType::Dict(_, _) | AstType::Set(_) |
-                                    AstType::Named(_, _)
+                                    AstType::List(_) | AstType::Dict(_, _) | AstType::Set(_)
                                 );
                                 let field_val = if bindings.len() == 1 && !is_always_heap {
                                     // Single 32-bit field: detect format at runtime
-                                    let min_addr = builder.ins().iconst(I64, 0x1000);
-                                    let max_pointer = builder.ins().iconst(I64, 0x7FFFFFFFFFFF);
+                                    // Check if value is 8-byte aligned (heap pointer) or unaligned (packed enum)
+                                    let seven = builder.ins().iconst(I64, 7);
+                                    let masked = builder.ins().band(value_val, seven);
+                                    let zero = builder.ins().iconst(I64, 0);
+                                    let is_aligned = builder.ins().icmp(
+                                        cranelift_codegen::ir::condcodes::IntCC::Equal,
+                                        masked,
+                                        zero
+                                    );
 
-                                    let above_min = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan, value_val, min_addr);
-                                    let below_max = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedLessThan, value_val, max_pointer);
-                                    let use_heap = builder.ins().band(above_min, below_max);
+                                    let min_heap = builder.ins().iconst(I64, 0x1000);
+                                    let in_heap_range = builder.ins().icmp(
+                                        cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan,
+                                        value_val,
+                                        min_heap
+                                    );
+
+                                    let use_heap = builder.ins().band(is_aligned, in_heap_range);
 
                                     // Create blocks for packed vs heap extraction
                                     let packed_extract = builder.create_block();
@@ -7503,13 +7527,24 @@ impl CodeGenerator {
                     let packed_disc = builder.ins().ushr_imm(expr_val, 32);
                     let packed_disc_i32 = builder.ins().ireduce(I32, packed_disc);
 
-                    // Detect heap format using pointer range heuristic
-                    let min_addr = builder.ins().iconst(I64, 0x1000);
-                    let max_pointer = builder.ins().iconst(I64, 0x7FFFFFFFFFFF);
+                    // Check if value is 8-byte aligned (heap pointer) or unaligned (packed enum)
+                    let seven = builder.ins().iconst(I64, 7);
+                    let masked = builder.ins().band(expr_val, seven);
+                    let zero = builder.ins().iconst(I64, 0);
+                    let is_aligned = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::Equal,
+                        masked,
+                        zero
+                    );
 
-                    let above_min = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan, expr_val, min_addr);
-                    let below_max = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedLessThan, expr_val, max_pointer);
-                    let use_heap = builder.ins().band(above_min, below_max);
+                    let min_heap = builder.ins().iconst(I64, 0x1000);
+                    let in_heap_range = builder.ins().icmp(
+                        cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan,
+                        expr_val,
+                        min_heap
+                    );
+
+                    let use_heap = builder.ins().band(is_aligned, in_heap_range);
 
                     let packed_block = builder.create_block();
                     let heap_block = builder.create_block();
@@ -7559,12 +7594,23 @@ impl CodeGenerator {
                 builder.seal_block(success_block);
 
                 // Detect format again and extract value accordingly
-                let min_addr2 = builder.ins().iconst(I64, 0x1000);
-                let max_pointer2 = builder.ins().iconst(I64, 0x7FFFFFFFFFFF);
+                let seven2 = builder.ins().iconst(I64, 7);
+                let masked2 = builder.ins().band(expr_val, seven2);
+                let zero2 = builder.ins().iconst(I64, 0);
+                let is_aligned2 = builder.ins().icmp(
+                    cranelift_codegen::ir::condcodes::IntCC::Equal,
+                    masked2,
+                    zero2
+                );
 
-                let above_min2 = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan, expr_val, min_addr2);
-                let below_max2 = builder.ins().icmp(cranelift_codegen::ir::condcodes::IntCC::UnsignedLessThan, expr_val, max_pointer2);
-                let use_heap2 = builder.ins().band(above_min2, below_max2);
+                let min_heap2 = builder.ins().iconst(I64, 0x1000);
+                let in_heap_range2 = builder.ins().icmp(
+                    cranelift_codegen::ir::condcodes::IntCC::UnsignedGreaterThan,
+                    expr_val,
+                    min_heap2
+                );
+
+                let use_heap2 = builder.ins().band(is_aligned2, in_heap_range2);
 
                 let packed_extract = builder.create_block();
                 let heap_extract = builder.create_block();

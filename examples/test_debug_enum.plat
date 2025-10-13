@@ -1,0 +1,24 @@
+// Debug enum creation and matching in generic method
+class Box<T> {
+  pub var value: T;
+
+  pub fn test_no_loop() -> Int32 {
+    print(value = "Creating Option");
+    let item: Option<T> = Option::Some(field0 = self.value);
+    print(value = "Created Option, about to match");
+
+    let result: Int32 = match item {
+      Option::Some(v: T) -> 42,
+      Option::None -> 0
+    };
+
+    print(value = "After match, result = ${result}");
+    return result;
+  }
+}
+
+fn main() -> Int32 {
+  let b: Box<Int32> = Box.init(value = 99);
+  let result: Int32 = b.test_no_loop();
+  return result;
+}

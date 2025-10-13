@@ -1,0 +1,14 @@
+// Minimal test for match expression
+fn main() -> Int32 {
+  print(value = "Creating Option");
+  let opt: Option<Int32> = Option::Some(field0 = 42);
+  print(value = "About to match");
+
+  let result: Int32 = match opt {
+    Option::Some(v: Int32) -> v,
+    Option::None -> 0
+  };
+
+  print(value = "Match done, result = ${result}");
+  return result;
+}

@@ -275,12 +275,12 @@ fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<Strin
 - `examples/test_return_option_t.plat` - Returning Option<T> from methods ✅
 - `examples/test_generics_comprehensive.plat` - Full test suite covering local and cross-module generics ✅
 
-### Match Expressions in Loops with Generic Types (2025-01-13) - PARTIALLY FIXED
+### Match Expressions in Loops with Generic Types (2025-01-13) - FIXED ✅
 
-**Symptom**: Matching on `Option<T>` inside any loop (for or while) in generic methods causes infinite loop/hang at runtime. The match expression itself never completes execution.
+**Symptom**: Matching on `Option<T>` inside any loop (for or while) in generic methods caused infinite loop/hang at runtime. The match expression itself never completed execution.
 
 **Root Cause Investigation** (2025-10-13):
-The issue has two components:
+The issue had three components:
 
 1. **Block Sealing Issue** (FIXED ✅): Match expressions create a continuation block (`cont_block`) that was not being properly sealed in loop contexts. When match expressions appear in loops, the loop's normal flow changes:
    - Before match: loop jumps from `loop_body` back to `loop_header`
@@ -288,7 +288,9 @@ The issue has two components:
 
    The loop sealing code was only sealing `loop_body` and `loop_header`, leaving `cont_block` unsealed, which prevented Cranelift from properly constructing SSA form.
 
-2. **Generic Type Runtime Issue** (OPEN BUG ❌): Even with proper block sealing, matching on generic enum types in loops still causes runtime hangs. The codegen succeeds and generates valid Cranelift IR, but the generated machine code exhibits an infinite loop. The hang occurs during discriminant extraction, before any match arm is reached.
+2. **Discriminant Hash Heuristic Issue** (FIXED ✅): Variant discriminants are computed as hashes (e.g., hash("Some") = 2,582,804), not sequential numbers. The initial heuristic checked if the high 32 bits were < 256 to detect packed enums, but this failed for hash-based discriminants. The fix uses pointer alignment checking: packed enums have discriminants making them unaligned, while heap pointers are 8-byte aligned.
+
+3. **Generic Type Value Extraction Issue** (FIXED ✅): When matching on generic enum types, the codegen incorrectly treated `AstType::Named(_, _)` (which includes type parameters) as always requiring heap allocation. This meant value extraction in match arms always used heap loads even for packed enums, causing segfaults/hangs. The fix removes `AstType::Named` from the always-heap check, allowing runtime format detection for generic types.
 
 **Fixes Applied** (2025-10-13):
 
@@ -302,28 +304,44 @@ The issue has two components:
    - Handles cases where match expressions change the current block from `loop_body` to `cont_block`
    - Applied to both array-based and range-based for loops
 
+3. **Improved Packed vs Heap Enum Detection Heuristic** (`plat-codegen/src/lib.rs`, lines 7226-7278, 7366-7394, 7524-7572, 7596-7621):
+   - Replaced address-range heuristic with pointer alignment checking
+   - Check if value is 8-byte aligned AND in valid heap range (> 0x1000)
+   - Packed enums have discriminants in high 32 bits, making them unaligned
+   - Heap pointers from GC are always aligned to 8 or 16 bytes
+   - Applied to all four locations: discriminant extraction in match expressions, value extraction in match arms, and both in try operator
+
+4. **Generic Type Parameter Handling** (`plat-codegen/src/lib.rs`, lines 7359-7365):
+   - Removed `AstType::Named(_, _)` from the always-heap check
+   - Generic type parameters (like `T` in `Option<T>`) were incorrectly treated as always requiring heap allocation
+   - Now use runtime detection for all generic types, allowing proper handling of both primitive and reference types
+   - Fixes value extraction in match arms for specialized generic methods
+
 **Current Status**:
 - ✅ Match expressions in loops work correctly for non-generic types
 - ✅ Block sealing is now handled properly for match expressions in all contexts
-- ❌ Generic enum matching in loops still causes runtime hangs (deeper Cranelift IR issue)
+- ✅ Generic enum matching in loops works correctly with proper runtime format detection
+- ✅ Packed enum discriminants detected correctly regardless of hash value
+- ✅ Generic type parameters handled correctly in match arm value extraction
 
 **Test Results**:
 - `test_match_loop_nongeneric.plat` - ✅ Works correctly (Int32 in loop)
-- `test_match_loop_debug.plat` - ❌ Hangs (Option<T> in generic method)
-- `test_match_loop_noextract.plat` - ❌ Hangs (even without value extraction)
-- `test_match_loop_direct_option.plat` - ❌ Hangs (directly created Option<T>)
+- `test_match_loop_debug.plat` - ✅ Works correctly (Option<T> in generic method)
+- `test_match_loop_direct_option.plat` - ✅ Works correctly (directly created Option<T>)
+- `test_debug_loop.plat` - ✅ Works correctly (generic method with loop and match)
+- `test_debug_enum.plat` - ✅ Works correctly (generic match without loop)
 
-**Minimal reproduction**:
+**Example Fixed Code**:
 ```plat
 class Box<T> {
   pub var value: T;
 
   pub fn test() {
     for (i: Int32 in 0..2) {
-      // Directly create Option<T> - no list indexing involved
+      // Directly create Option<T> - works correctly now!
       let item: Option<T> = Option::Some(field0 = self.value);
 
-      // This match hangs at runtime - never reaches any arm
+      // This match now works correctly
       match item {
         Option::Some(v: T) -> { print(value = "Some!"); },
         Option::None -> { print(value = "None!"); }
@@ -333,22 +351,9 @@ class Box<T> {
 }
 ```
 
-**Observations**:
-- The issue is NOT related to list indexing or field access
-- The issue is NOT a codegen error (IR generation succeeds)
-- The hang occurs during runtime execution of discriminant extraction
-- Non-generic methods with the same structure work correctly
-- The discriminant extraction creates blocks for packed vs heap format detection
-- The runtime condition check `use_heap` may be evaluating incorrectly for generic types
-
-**Workaround**: Use type-specific implementations instead of generic ones for operations that require matching in loops:
-- Use `Int32Queue` instead of `Queue<Int32>`
-- Use `Int64Queue` instead of `Queue<Int64>`
-- Use `StringQueue` instead of `Queue<String>`
-
-**Next Steps**:
-1. **PRIORITY**: Investigate Cranelift IR for generic vs non-generic match expressions to find differences
-2. Check if discriminant format detection (packed vs heap) is correct for specialized generic enums
-3. Add Cranelift IR dump/debug output to compare working vs hanging cases
-4. Consider if the issue is in how specialized enum types are represented at runtime
-5. Test with simpler generic enums (not Option) to isolate the issue
+**Key Insights**:
+- Variant discriminants are computed as hashes, not sequential numbers
+- Packed enums become unaligned due to discriminant in high 32 bits
+- Heap pointers from GC are always 8-byte aligned
+- Generic type parameters must use runtime format detection, not compile-time assumptions
+- The alignment check is more reliable than address-range checking for distinguishing packed enums from heap pointers
