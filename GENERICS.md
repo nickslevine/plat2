@@ -275,7 +275,50 @@ fn substitute_types_in_expression(expr: &Expression, _type_subst: &HashMap<Strin
 - `examples/test_return_option_t.plat` - Returning Option<T> from methods ✅
 - `examples/test_generics_comprehensive.plat` - Full test suite covering local and cross-module generics ✅
 
+### Match Expressions in Loops with Generic Types (2025-01-13) - OPEN BUG
+
+**Symptom**: Matching on `Option<T>` inside any loop (for or while) in generic methods causes infinite loop/hang at runtime. The match expression itself never completes execution.
+
+**Root Cause**: Codegen bug in how match expressions interact with loop variable scopes when matching on generic enum types. The issue occurs specifically when:
+1. Inside a loop (for or while)
+2. In a generic method context
+3. Matching on a generic enum type (e.g., `Option<T>`)
+4. Attempting to extract and use the generic type parameter value
+
+**Investigation**:
+- Matching `Option<T>` **outside** loops works correctly in generic methods ✅
+- Matching `Option<T>` in loops works correctly in **non-generic** methods ✅
+- The hang occurs at the match expression itself, before any arm is executed ❌
+- Both `for` and `while` loops exhibit the same hang behavior ❌
+
+**Minimal reproduction**:
+```plat
+class Box<T> {
+  pub var items: List[T];
+
+  pub fn process() {
+    for (i: Int32 in 0..self.items.length()) {
+      let item: Option<T> = self.items[i];
+      // This match hangs - never reaches any arm
+      let extracted: T = match item {
+        Option::Some(v: T) -> v,
+        Option::None -> panic(message = "unreachable")
+      };
+    }
+  }
+}
+```
+
+**Workaround**: Use type-specific implementations instead of generic ones for operations that require matching in loops:
+- Use `Int32Queue` instead of `Queue<Int32>`
+- Use `Int64Queue` instead of `Queue<Int64>`
+- Use `StringQueue` instead of `Queue<String>`
+
+**Status**: ⚠️ **OPEN BUG** - Generic `Queue<T>.dequeue()` is currently disabled with a panic message. Type-specific implementations work correctly.
+
 **Next Steps**:
-1. Investigate remaining hang in Queue.dequeue() (for loop + match + push pattern)
-2. Consider adding support for generic functions in user code (currently only stdlib)
-3. Add more edge case tests for nested generic types
+1. **PRIORITY**: Fix codegen bug with match expressions in loops for generic types
+2. Investigate Cranelift IR generation for match expressions in loop contexts
+3. Check variable/block scoping in match arm generation within loops
+4. Consider adding support for generic functions in user code (currently only stdlib)
+5. Add more edge case tests for nested generic types

@@ -345,23 +345,17 @@ pub class Queue<T> {
   }
 
   pub fn dequeue() -> Option<T> {
-    if (self.is_empty()) {
-      return Option::None;
-    } else {
-      let first: Option<T> = self.items[0];
-      // Remove first element by creating new list without it
-      let new_items: List[T] = [];
-      let len: Int32 = self.items.length();
-      for (i: Int32 in 1..len) {
-        let elem: Option<T> = self.items[i];
-        match elem {
-          Option::Some(v: T) -> new_items.push(item = v),
-          Option::None -> {}
-        };
-      }
-      self.items = new_items;
-      return first;
-    }
+    // KNOWN BUG: Generic Queue.dequeue() is currently broken due to a compiler bug
+    // where matching on Option<T> inside loops in generic methods causes infinite loops.
+    //
+    // WORKAROUND: Use type-specific queue implementations instead:
+    // - Int32Queue for Int32 values
+    // - Int64Queue for Int64 values
+    // - StringQueue for String values
+    //
+    // This will be fixed once the codegen bug is resolved.
+
+    panic(message = "Generic Queue.dequeue() is not yet supported - use Int32Queue, Int64Queue, or StringQueue instead");
   }
 
   pub fn peek() -> Option<T> {
