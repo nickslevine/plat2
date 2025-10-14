@@ -388,3 +388,48 @@ pub extern "C" fn plat_regex_free(regex_id: i32) -> i64 {
         unsafe { create_result_bool(false, false, "Regex handle not found") }
     }
 }
+
+/// Finalizer callback for Regex objects
+///
+/// Called by GC when a Regex object is about to be collected.
+/// Automatically cleans up the regex handle from the registry.
+///
+/// # Safety
+/// - obj must point to a valid Regex object with layout: [regex_id: i32, is_freed: i32, ...]
+/// - This runs in the GC thread and must be thread-safe (registry uses Mutex)
+///
+/// # Object Layout
+/// ```
+/// struct Regex {
+///   regex_id: Int32,    // offset 0, 4 bytes
+///   is_freed: Bool,     // offset 4, 4 bytes (i32 representation)
+/// }
+/// ```
+#[no_mangle]
+pub extern "C" fn plat_finalize_regex(obj: *mut std::os::raw::c_void, _client_data: *mut std::os::raw::c_void) {
+    unsafe {
+        if obj.is_null() {
+            return;
+        }
+
+        // Cast to i32 pointer to read fields
+        let obj_ptr = obj as *mut i32;
+
+        // Read regex_id from offset 0
+        let regex_id = *obj_ptr;
+
+        // Read is_freed from offset 1 (4 bytes / sizeof(i32))
+        let is_freed_ptr = obj_ptr.add(1);
+        let is_freed = *is_freed_ptr;
+
+        // Only clean up if not already freed manually
+        if is_freed == 0 {
+            let mut registry = REGEX_REGISTRY.lock().unwrap();
+            registry.remove(regex_id);
+
+            // Mark as freed to prevent double-free if finalizer runs multiple times
+            // (shouldn't happen, but defensive programming)
+            *is_freed_ptr = 1;
+        }
+    }
+}

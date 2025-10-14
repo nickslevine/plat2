@@ -1427,6 +1427,32 @@ impl CodeGenerator {
         None
     }
 
+    /// Determine if a class needs a finalizer for automatic resource cleanup
+    ///
+    /// # Arguments
+    /// * `class_name` - The fully resolved class name
+    ///
+    /// # Returns
+    /// `true` if this class wraps external resources and needs automatic cleanup
+    fn needs_finalizer(class_name: &str) -> bool {
+        // Check if the class name (ignoring module prefix) matches a resource class
+        let base_name = class_name.split("::").last().unwrap_or(class_name);
+        matches!(base_name, "Regex")
+        // Future: Add "File", "Socket", "Database", etc.
+    }
+
+    /// Get the finalizer function name for a class
+    ///
+    /// # Arguments
+    /// * `class_name` - The fully resolved class name
+    ///
+    /// # Returns
+    /// The name of the finalizer function in the runtime
+    fn get_finalizer_name(class_name: &str) -> String {
+        let base_name = class_name.split("::").last().unwrap_or(class_name);
+        format!("plat_finalize_{}", base_name.to_lowercase())
+    }
+
     #[allow(dead_code)]
     fn get_field_info(&self, class_name: &str, field_name: &str) -> Result<(i32, Type), CodegenError> {
         Self::get_field_info_static(&self.class_metadata, class_name, field_name)
@@ -3633,6 +3659,52 @@ impl CodeGenerator {
             builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);
         }
 
+        // Register finalizer for resource-wrapping classes (automatic cleanup)
+        // This makes resource management transparent to the user
+        if Self::needs_finalizer(resolved_class_name) {
+            let finalizer_fn_name = Self::get_finalizer_name(resolved_class_name);
+
+            // Import plat_gc_register_finalizer
+            let register_finalizer_sig = {
+                let mut sig = module.make_signature();
+                sig.call_conv = CallConv::SystemV;
+                sig.params.push(AbiParam::new(I64)); // obj pointer
+                sig.params.push(AbiParam::new(I64)); // finalizer function pointer
+                sig.params.push(AbiParam::new(I64)); // client_data (null)
+                sig
+            };
+
+            let register_finalizer_id = module.declare_function(
+                "plat_gc_register_finalizer",
+                Linkage::Import,
+                &register_finalizer_sig,
+            ).map_err(CodegenError::ModuleError)?;
+            let register_finalizer_ref = module.declare_func_in_func(register_finalizer_id, builder.func);
+
+            // Import the finalizer function
+            let finalizer_sig = {
+                let mut sig = module.make_signature();
+                sig.call_conv = CallConv::SystemV;
+                sig.params.push(AbiParam::new(I64)); // obj pointer
+                sig.params.push(AbiParam::new(I64)); // client_data
+                sig
+            };
+
+            let finalizer_id = module.declare_function(
+                &finalizer_fn_name,
+                Linkage::Import,
+                &finalizer_sig,
+            ).map_err(CodegenError::ModuleError)?;
+            let finalizer_ref = module.declare_func_in_func(finalizer_id, builder.func);
+
+            // Get function pointer as i64
+            let finalizer_fn_ptr = builder.ins().func_addr(I64, finalizer_ref);
+
+            // Call plat_gc_register_finalizer(obj, finalizer, null)
+            let null_ptr = builder.ins().iconst(I64, 0);
+            builder.ins().call(register_finalizer_ref, &[class_ptr, finalizer_fn_ptr, null_ptr]);
+        }
+
         // Return the class pointer
         Ok(class_ptr)
     }
@@ -5118,6 +5190,25 @@ impl CodeGenerator {
 
                     let call = builder.ins().call(func_ref, &[regex_id_val]);
                     return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in plat_gc_collect function
+                if function == "plat_gc_collect" {
+                    // plat_gc_collect() -> Unit
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        // No parameters, no return value
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_gc_collect", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    builder.ins().call(func_ref, &[]);
+                    // Return Unit (represented as 0)
+                    return Ok(builder.ins().iconst(I64, 0));
                 }
 
                 // Handle built-in channel_init function

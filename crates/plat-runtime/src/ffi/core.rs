@@ -205,3 +205,25 @@ pub extern "C" fn plat_gc_stats() -> usize {
     let stats = gc_stats();
     stats.heap_size
 }
+
+/// Register a finalizer for an object
+///
+/// # Arguments
+/// * `obj` - Pointer to GC-allocated object
+/// * `finalizer` - Function pointer to finalizer callback
+/// * `client_data` - Optional data to pass to finalizer (can be null)
+///
+/// # Safety
+/// This function is unsafe because:
+/// - obj must point to a valid GC-allocated object
+/// - finalizer must be a valid function pointer
+/// - The finalizer runs in the GC thread and must be thread-safe
+#[no_mangle]
+pub extern "C" fn plat_gc_register_finalizer(
+    obj: *mut u8,
+    finalizer: extern "C" fn(*mut std::os::raw::c_void, *mut std::os::raw::c_void),
+    client_data: *mut std::os::raw::c_void,
+) {
+    use super::gc_bindings::register_finalizer;
+    register_finalizer(obj as *mut std::os::raw::c_void, finalizer, client_data);
+}

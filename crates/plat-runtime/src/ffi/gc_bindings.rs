@@ -1,5 +1,8 @@
 use std::os::raw::c_void;
 
+/// Finalizer callback type: fn(obj: *mut c_void, client_data: *mut c_void)
+pub type GCFinalizerProc = Option<extern "C" fn(*mut c_void, *mut c_void)>;
+
 // Boehm GC C API declarations
 extern "C" {
     /// Initialize the garbage collector (optional, auto-initializes on first alloc)
@@ -26,6 +29,16 @@ extern "C" {
     /// Enable/disable GC
     pub fn GC_enable();
     pub fn GC_disable();
+
+    /// Register a finalizer for an object
+    /// When obj is about to be collected, fn(obj, client_data) is called
+    pub fn GC_register_finalizer(
+        obj: *mut c_void,
+        fn_: GCFinalizerProc,
+        client_data: *mut c_void,
+        old_fn: *mut GCFinalizerProc,
+        old_cd: *mut *mut c_void,
+    );
 }
 
 /// Safety wrapper for GC initialization
@@ -77,4 +90,31 @@ pub struct GCStats {
     pub heap_size: usize,
     pub total_bytes: usize,
     pub free_bytes: usize,
+}
+
+/// Register a finalizer for an object
+///
+/// # Arguments
+/// * `obj` - Pointer to the GC-allocated object
+/// * `finalizer` - Callback function to run when object is collected
+/// * `client_data` - Optional data to pass to the finalizer
+///
+/// # Safety
+/// - obj must point to a valid GC-allocated object
+/// - finalizer must be thread-safe (runs in GC thread)
+/// - client_data must remain valid until finalizer runs
+pub fn register_finalizer(
+    obj: *mut c_void,
+    finalizer: extern "C" fn(*mut c_void, *mut c_void),
+    client_data: *mut c_void,
+) {
+    unsafe {
+        GC_register_finalizer(
+            obj,
+            Some(finalizer),
+            client_data,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        );
+    }
 }

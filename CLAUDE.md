@@ -146,8 +146,8 @@
   - `regex_split(regex_id: Int32, text: String) -> List<String>` - Split text by pattern
   - Returns list of parts between matches
 - **Resource Management**:
-  - `regex_free(regex_id: Int32) -> Result<Bool, String>` - Free compiled regex
-  - Should be called when done with regex to free resources
+  - **Automatic cleanup** via GC finalizers (no manual free() needed for stdlib Regex class)
+  - Low-level API: `regex_free(regex_id: Int32) -> Result<Bool, String>` for handle-based usage
 - **Regex Handles**: Compiled regexes are tracked by Int32 handle IDs (start at 1, increment)
 - **Thread Safety**: Regex compilation and operations are thread-safe
 - **Common Patterns**:
@@ -155,6 +155,28 @@
   - Emails: `[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}`
   - Word boundaries: `\\bword\\b`
   - Whitespace: `\\s+`
+
+### Automatic Resource Management with GC Finalizers
+- **Zero-Cost Abstraction**: Resource-wrapping classes (Regex, File, Socket) automatically clean up when garbage collected
+- **How It Works**:
+  - Compiler automatically registers finalizers during object construction
+  - GC calls finalizer when object is about to be collected
+  - Finalizer releases external resources (regex handles, file descriptors, sockets)
+  - No manual `free()` calls needed in user code
+- **Built-in Function**:
+  - `plat_gc_collect() -> Unit` - Trigger garbage collection manually (for testing/debugging)
+- **Supported Classes** (automatically registered):
+  - `Regex` - Frees compiled regex handles from registry
+  - Future: `File`, `Socket`, `Database`, etc.
+- **Implementation**:
+  - Uses Boehm GC's `GC_register_finalizer` API
+  - Finalizers run in GC thread (must be thread-safe)
+  - Idempotent cleanup (safe if called multiple times)
+  - Only runs if resource not already manually freed
+- **Benefits**:
+  - Prevents resource leaks (no forgotten `free()` calls)
+  - Simpler API (stdlib classes handle cleanup automatically)
+  - Zero runtime overhead (finalizers only run during GC)
 
 ### Testing
 - **Test Blocks**: `test test_block_name { ... }` groups related tests (snake_case identifier required)
@@ -295,16 +317,21 @@ plat2/
     - regex_replace: Replace first occurrence
     - regex_replace_all: Replace all occurrences
     - regex_split: Split text by pattern
-    - regex_free: Resource cleanup
+    - regex_free: Manual resource cleanup (only for low-level handle API)
     - Handle-based API (Int32 regex IDs)
     - Thread-safe operations
     - Rust regex syntax support (similar to PCRE)
   - **Object-Oriented Interface** (stdlib module std::regex):
     - `regex::Regex` class wrapping regex handles
     - `regex::regex_new(pattern: String) -> Result<Regex, String>` helper function
-    - Methods: `is_match()`, `find()`, `find_all()`, `replace()`, `replace_all()`, `split()`, `free()`, `freed()`
-    - Automatic state tracking for freed regex objects
+    - Methods: `is_match()`, `find()`, `find_all()`, `replace()`, `replace_all()`, `split()`
+    - **Automatic cleanup** via GC finalizers (no manual free() needed)
     - See examples/regex_example.plat for usage
+- **Automatic Resource Management:**
+  - GC finalizers for zero-cost resource cleanup
+  - Compiler automatically registers finalizers for resource-wrapping classes
+  - Built-in function: `plat_gc_collect()` for manual GC triggering
+  - Supported: Regex class (Future: File, Socket, Database)
 - **Structured Concurrency:**
   - Green thread runtime with work-stealing scheduler
   - `concurrent {}` blocks with automatic scope cleanup
@@ -1065,7 +1092,7 @@ fn main() -> Int32 {
 }
 ```
 
-**Regular Expressions:**
+**Regular Expressions (Low-Level Handle API):**
 ```plat
 fn main() -> Int32 {
   // Compile a regex pattern
@@ -1114,9 +1141,40 @@ fn main() -> Int32 {
   let parts: List<String> = regex_split(regex_id = regex_id, text = "one123two456three");
   print(value = "Split into ${parts.length()} parts");  // 3 parts: ["one", "two", "three"]
 
-  // Free the compiled regex
+  // Optional: Manual cleanup for low-level handle API
+  // (stdlib Regex class handles this automatically via GC finalizers)
   let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
 
+  return 0;
+}
+```
+
+**Regular Expressions (Object-Oriented Interface - Recommended):**
+```plat
+use regex;
+
+fn main() -> Int32 {
+  // Create a Regex object (automatic cleanup via GC finalizers)
+  let regex_result: Result<Regex, String> = regex::regex_new(pattern = "[0-9]+");
+
+  var rx: Regex = match regex_result {
+    Result::Ok(r: Regex) -> r,
+    Result::Err(err: String) -> {
+      print(value = "Compilation failed: ${err}");
+      return 1;
+    }
+  };
+
+  // Use the regex (same methods as low-level API)
+  if (rx.is_match(text = "hello 123 world")) {
+    print(value = "Text contains numbers");
+  }
+
+  let found: Option<String> = rx.find(text = "abc 456 def");
+  let all: List<String> = rx.find_all(text = "123 and 456");
+  let replaced: String = rx.replace(text = "price: 100", replacement = "XXX");
+
+  // No manual free() needed! GC finalizer handles cleanup automatically
   return 0;
 }
 ```

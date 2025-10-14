@@ -3112,6 +3112,18 @@ impl TypeChecker {
                     return Ok(HirType::Enum("Result".to_string(), vec![HirType::Bool, HirType::String]));
                 }
 
+                // Handle built-in plat_gc_collect function
+                if function == "plat_gc_collect" {
+                    // plat_gc_collect() -> Unit
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "plat_gc_collect takes no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Unit);
+                }
+
                 // Handle built-in channel_init function
                 if function == "channel_init" {
                     // channel_init<T>(capacity: Int32) -> Channel<T>

@@ -17,6 +17,9 @@
   * atomic, semaphore, async queue. 
 * collections api? base class? 
 
+* static methods. 
+* why does regex need "is_freed" attribute
+
 
 ## Tooling
 Syntax Highlighting
