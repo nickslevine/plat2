@@ -1,0 +1,283 @@
+// Comprehensive tests for regex module
+
+test regex_operations {
+  fn test_compile_valid_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    match result {
+      Result::Ok(id: Int32) -> {
+        assert(condition = id > 0, message = "Regex ID should be positive");
+        let free_result: Result<Bool, String> = regex_free(regex_id = id);
+        match free_result {
+          Result::Ok(success: Bool) -> assert(condition = success == true),
+          Result::Err(err: String) -> assert(condition = false, message = "Failed to free regex")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Should compile valid pattern")
+    };
+  }
+
+  fn test_compile_invalid_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[invalid");
+    match result {
+      Result::Ok(id: Int32) -> assert(condition = false, message = "Should not compile invalid pattern"),
+      Result::Err(err: String) -> assert(condition = true)
+    };
+  }
+
+  fn test_is_match_finds_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let has_match: Bool = regex_is_match(regex_id = regex_id, text = "hello 123 world");
+    assert(condition = has_match == true, message = "Should find numbers in text");
+
+    let no_match: Bool = regex_is_match(regex_id = regex_id, text = "no numbers here");
+    assert(condition = no_match == false, message = "Should not find numbers");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_find_returns_first_match() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let find_result: Option<String> = regex_find(regex_id = regex_id, text = "abc 456 def 789");
+
+    match find_result {
+      Option::Some(found: String) -> {
+        assert(condition = found == "456", message = "Should find first number");
+      },
+      Option::None -> assert(condition = false, message = "Should have found a match")
+    };
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_find_returns_none_when_no_match() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let find_result: Option<String> = regex_find(regex_id = regex_id, text = "no numbers here");
+
+    match find_result {
+      Option::Some(found: String) -> assert(condition = false, message = "Should not find a match"),
+      Option::None -> assert(condition = true)
+    };
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_find_all_returns_multiple_matches() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let matches: List<String> = regex_find_all(regex_id = regex_id, text = "abc 123 def 456 ghi 789");
+    let count: Int32 = matches.length();
+
+    assert(condition = count == 3, message = "Should find 3 matches");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_find_all_returns_empty_when_no_matches() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let matches: List<String> = regex_find_all(regex_id = regex_id, text = "no numbers here");
+    let count: Int32 = matches.length();
+
+    assert(condition = count == 0, message = "Should find 0 matches");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_replace_first_occurrence() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let replaced: String = regex_replace(regex_id = regex_id, text = "price: 100 or 200", replacement = "XXX");
+
+    assert(condition = replaced == "price: XXX or 200", message = "Should replace only first match");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_replace_all_occurrences() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let replaced: String = regex_replace_all(regex_id = regex_id, text = "price: 100 or 200", replacement = "XXX");
+
+    assert(condition = replaced == "price: XXX or XXX", message = "Should replace all matches");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_split_by_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let parts: List<String> = regex_split(regex_id = regex_id, text = "one123two456three");
+    let count: Int32 = parts.length();
+
+    assert(condition = count == 3, message = "Should split into 3 parts");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_split_returns_single_part_when_no_match() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let parts: List<String> = regex_split(regex_id = regex_id, text = "no numbers here");
+    let count: Int32 = parts.length();
+
+    assert(condition = count == 1, message = "Should return single part");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_word_boundary_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "\\bworld\\b");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let has_match1: Bool = regex_is_match(regex_id = regex_id, text = "hello world");
+    assert(condition = has_match1 == true, message = "Should match word boundary");
+
+    let has_match2: Bool = regex_is_match(regex_id = regex_id, text = "helloworld");
+    assert(condition = has_match2 == false, message = "Should not match without boundary");
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+
+  fn test_email_pattern() {
+    let result: Result<Int32, String> = regex_compile(pattern = "[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}");
+    var regex_id: Int32 = 0;
+
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        assert(condition = false, message = "Failed to compile");
+        return;
+      }
+    };
+
+    let find_result: Option<String> = regex_find(regex_id = regex_id, text = "Contact: user@example.com for help");
+
+    match find_result {
+      Option::Some(found: String) -> {
+        assert(condition = found == "user@example.com", message = "Should find email");
+      },
+      Option::None -> assert(condition = false, message = "Should have found email")
+    };
+
+    let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Regex module tests should be run with 'plat test'");
+  return 0;
+}

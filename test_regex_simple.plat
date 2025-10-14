@@ -1,0 +1,29 @@
+fn main() -> Int32 {
+  print(value = "Testing regex_compile...");
+  let compile_result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+
+  var regex_id: Int32 = 0;
+
+  match compile_result {
+    Result::Ok(id: Int32) -> {
+      print(value = "Regex compiled successfully");
+      regex_id = id;
+    },
+    Result::Err(err: String) -> {
+      print(value = "Failed to compile regex");
+      return 1;
+    }
+  };
+
+  print(value = "Testing regex_is_match...");
+  let has_match: Bool = regex_is_match(regex_id = regex_id, text = "hello 123 world");
+  if (has_match) {
+    print(value = "Found match!");
+  } else {
+    print(value = "No match found");
+    return 1;
+  }
+
+  print(value = "All tests passed!");
+  return 0;
+}

@@ -6,19 +6,15 @@
 * colored printing 
 * logging package  
 * json, etc
-* caching
 * cli/tui framework
 * progress bar 
 * serde etc. 
 * regex
 * env vars
-* debugging 
-* sqlite 
-* ffi 
 * networking
   * rate limiting, backoff, etc. 
-* async queue. 
-* parallel loops
+* sync
+  * atomic, semaphore, async queue. 
 * collections api? base class? 
 
 
@@ -34,6 +30,7 @@ Linting
 
 ---
 
+* ffi 
 - Async/non-blocking file I/O - possibly implemented in stdlib? 
 * class to_string default implementation
 * automatic cli
@@ -149,3 +146,7 @@ design. feel free to add any primitives you need in rust. feel free to piggy-bac
 libraries.
 
 
+extend parallel loops to non-list types. 
+sqlite
+
+* caching

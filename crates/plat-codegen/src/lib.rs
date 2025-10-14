@@ -4896,6 +4896,230 @@ impl CodeGenerator {
                     return Ok(builder.inst_results(call)[0]);
                 }
 
+                // Handle built-in regex_compile function
+                if function == "regex_compile" {
+                    // regex_compile(pattern: String) -> Result<Int32, String>
+                    let pattern_arg = args.iter().find(|arg| arg.name == "pattern")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_compile missing 'pattern' parameter".to_string()))?;
+
+                    let pattern_val = Self::generate_expression_helper(builder, &pattern_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // pattern (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // Result enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_compile", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[pattern_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_is_match function
+                if function == "regex_is_match" {
+                    // regex_is_match(regex_id: Int32, text: String) -> Bool
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_is_match missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_is_match missing 'text' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.returns.push(AbiParam::new(I32)); // Bool (0 or 1)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_is_match", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_find function
+                if function == "regex_find" {
+                    // regex_find(regex_id: Int32, text: String) -> Option<String>
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_find missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_find missing 'text' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_find", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_find_all function
+                if function == "regex_find_all" {
+                    // regex_find_all(regex_id: Int32, text: String) -> List<String>
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_find_all missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_find_all missing 'text' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // List array pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_find_all", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_replace function
+                if function == "regex_replace" {
+                    // regex_replace(regex_id: Int32, text: String, replacement: String) -> String
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace missing 'text' parameter".to_string()))?;
+                    let replacement_arg = args.iter().find(|arg| arg.name == "replacement")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace missing 'replacement' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let replacement_val = Self::generate_expression_helper(builder, &replacement_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.params.push(AbiParam::new(I64)); // replacement (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // Result string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_replace", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val, replacement_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_replace_all function
+                if function == "regex_replace_all" {
+                    // regex_replace_all(regex_id: Int32, text: String, replacement: String) -> String
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace_all missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace_all missing 'text' parameter".to_string()))?;
+                    let replacement_arg = args.iter().find(|arg| arg.name == "replacement")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_replace_all missing 'replacement' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let replacement_val = Self::generate_expression_helper(builder, &replacement_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.params.push(AbiParam::new(I64)); // replacement (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // Result string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_replace_all", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val, replacement_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_split function
+                if function == "regex_split" {
+                    // regex_split(regex_id: Int32, text: String) -> List<String>
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_split missing 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_split missing 'text' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+                    let text_val = Self::generate_expression_helper(builder, &text_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.params.push(AbiParam::new(I64)); // text (string pointer)
+                        sig.returns.push(AbiParam::new(I64)); // List array pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_split", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val, text_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in regex_free function
+                if function == "regex_free" {
+                    // regex_free(regex_id: Int32) -> Result<Bool, String>
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("regex_free missing 'regex_id' parameter".to_string()))?;
+
+                    let regex_id_val = Self::generate_expression_helper(builder, &regex_id_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I32)); // regex_id
+                        sig.returns.push(AbiParam::new(I64)); // Result enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_regex_free", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[regex_id_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
                 // Handle built-in channel_init function
                 if function == "channel_init" {
                     // channel_init<T>(capacity: Int32) -> Channel<T>

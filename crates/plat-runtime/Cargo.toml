@@ -20,6 +20,7 @@ num_cpus = "1.16"
 rand = "0.8"
 chrono = "0.4"
 chrono-tz = "0.10"
+regex = "1.10"
 
 [build-dependencies]
 # For linking with system libgc

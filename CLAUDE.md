@@ -125,6 +125,37 @@
 - **File Descriptors**: Files use `Int32` file descriptors (start at 2000, separate from network FDs)
 - **Platform Support**: Cross-platform with platform-specific handling where needed (Unix/Windows)
 
+### Regular Expressions
+- **Built-in Functions**: All regex functions use compiled regex handles for performance
+- **Regex Compilation**:
+  - `regex_compile(pattern: String) -> Result<Int32, String>` - Compile a regex pattern, returns handle ID
+  - Pattern syntax follows Rust regex syntax (similar to PCRE)
+  - Returns error with detailed message if pattern is invalid
+- **Pattern Matching**:
+  - `regex_is_match(regex_id: Int32, text: String) -> Bool` - Check if text matches pattern
+  - Fast boolean check, doesn't extract match text
+- **Finding Matches**:
+  - `regex_find(regex_id: Int32, text: String) -> Option<String>` - Find first match
+  - `regex_find_all(regex_id: Int32, text: String) -> List<String>` - Find all matches
+  - Returns Option::None or empty List if no matches found
+- **Text Replacement**:
+  - `regex_replace(regex_id: Int32, text: String, replacement: String) -> String` - Replace first match
+  - `regex_replace_all(regex_id: Int32, text: String, replacement: String) -> String` - Replace all matches
+  - Returns modified string, or original if no matches
+- **Text Splitting**:
+  - `regex_split(regex_id: Int32, text: String) -> List<String>` - Split text by pattern
+  - Returns list of parts between matches
+- **Resource Management**:
+  - `regex_free(regex_id: Int32) -> Result<Bool, String>` - Free compiled regex
+  - Should be called when done with regex to free resources
+- **Regex Handles**: Compiled regexes are tracked by Int32 handle IDs (start at 1, increment)
+- **Thread Safety**: Regex compilation and operations are thread-safe
+- **Common Patterns**:
+  - Numbers: `[0-9]+` or `\\d+`
+  - Emails: `[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}`
+  - Word boundaries: `\\bword\\b`
+  - Whitespace: `\\s+`
+
 ### Testing
 - **Test Blocks**: `test test_block_name { ... }` groups related tests (snake_case identifier required)
 - **Test Functions**: Functions starting with `test_` are automatically discovered and run
@@ -255,6 +286,18 @@ plat2/
   - Symlinks: symlink_create, symlink_read, symlink_delete
   - File descriptor-based API (Int32 FDs starting at 2000)
   - Result-based error handling with platform-specific support
+- **Regular Expressions:**
+  - regex_compile: Compile patterns with detailed error messages
+  - regex_is_match: Fast boolean pattern matching
+  - regex_find: Find first match returning Option<String>
+  - regex_find_all: Find all matches returning List<String>
+  - regex_replace: Replace first occurrence
+  - regex_replace_all: Replace all occurrences
+  - regex_split: Split text by pattern
+  - regex_free: Resource cleanup
+  - Handle-based API (Int32 regex IDs)
+  - Thread-safe operations
+  - Rust regex syntax support (similar to PCRE)
 - **Structured Concurrency:**
   - Green thread runtime with work-stealing scheduler
   - `concurrent {}` blocks with automatic scope cleanup
@@ -1010,6 +1053,62 @@ fn main() -> Int32 {
     let bin_write: Result<Int32, String> = file_write_binary(fd = bin_fd, data = binary_data);
     let bin_close: Result<Bool, String> = file_close(fd = bin_fd);
   }
+
+  return 0;
+}
+```
+
+**Regular Expressions:**
+```plat
+fn main() -> Int32 {
+  // Compile a regex pattern
+  let compile_result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+
+  var regex_id: Int32 = 0;
+
+  match compile_result {
+    Result::Ok(id: Int32) -> {
+      print(value = "Regex compiled successfully");
+      regex_id = id;
+    },
+    Result::Err(err: String) -> {
+      print(value = "Compilation failed: ${err}");
+      return 1;
+    }
+  };
+
+  // Check if text matches pattern
+  let has_numbers: Bool = regex_is_match(regex_id = regex_id, text = "hello 123 world");
+  if (has_numbers) {
+    print(value = "Text contains numbers");
+  }
+
+  // Find first match
+  let find_result: Option<String> = regex_find(regex_id = regex_id, text = "abc 456 def");
+  match find_result {
+    Option::Some(found: String) -> print(value = "Found: ${found}"),
+    Option::None -> print(value = "No match found")
+  };
+
+  // Find all matches
+  let all_matches: List<String> = regex_find_all(regex_id = regex_id, text = "123 and 456 and 789");
+  let count: Int32 = all_matches.length();
+  print(value = "Found ${count} matches");
+
+  // Replace first occurrence
+  let replaced: String = regex_replace(regex_id = regex_id, text = "price: 100 or 200", replacement = "XXX");
+  print(value = "After replace: ${replaced}");  // "price: XXX or 200"
+
+  // Replace all occurrences
+  let replaced_all: String = regex_replace_all(regex_id = regex_id, text = "price: 100 or 200", replacement = "XXX");
+  print(value = "After replace_all: ${replaced_all}");  // "price: XXX or XXX"
+
+  // Split by pattern
+  let parts: List<String> = regex_split(regex_id = regex_id, text = "one123two456three");
+  print(value = "Split into ${parts.length()} parts");  // 3 parts: ["one", "two", "three"]
+
+  // Free the compiled regex
+  let free_result: Result<Bool, String> = regex_free(regex_id = regex_id);
 
   return 0;
 }

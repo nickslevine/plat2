@@ -2864,6 +2864,254 @@ impl TypeChecker {
                     return Ok(HirType::Enum("Result".to_string(), vec![HirType::Bool, HirType::String]));
                 }
 
+                // Handle built-in regex_compile function
+                if function == "regex_compile" {
+                    // regex_compile(pattern: String) -> Result<Int32, String>
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "regex_compile requires exactly 1 argument: 'pattern'".to_string()
+                        ));
+                    }
+
+                    let pattern_arg = args.iter().find(|arg| arg.name == "pattern")
+                        .ok_or_else(|| DiagnosticError::Type("regex_compile requires a 'pattern' parameter".to_string()))?;
+
+                    let pattern_type = self.check_expression(&pattern_arg.value, None)?;
+
+                    if pattern_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_compile 'pattern' parameter must be String, got {:?}", pattern_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Result".to_string(), vec![HirType::Int32, HirType::String]));
+                }
+
+                // Handle built-in regex_is_match function
+                if function == "regex_is_match" {
+                    // regex_is_match(regex_id: Int32, text: String) -> Bool
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "regex_is_match requires exactly 2 arguments: 'regex_id' and 'text'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_is_match requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_is_match requires a 'text' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_is_match 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_is_match 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in regex_find function
+                if function == "regex_find" {
+                    // regex_find(regex_id: Int32, text: String) -> Option<String>
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "regex_find requires exactly 2 arguments: 'regex_id' and 'text'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_find requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_find requires a 'text' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_find 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_find 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
+                // Handle built-in regex_find_all function
+                if function == "regex_find_all" {
+                    // regex_find_all(regex_id: Int32, text: String) -> List<String>
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "regex_find_all requires exactly 2 arguments: 'regex_id' and 'text'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_find_all requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_find_all requires a 'text' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_find_all 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_find_all 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+
+                    return Ok(HirType::List(Box::new(HirType::String)));
+                }
+
+                // Handle built-in regex_replace function
+                if function == "regex_replace" {
+                    // regex_replace(regex_id: Int32, text: String, replacement: String) -> String
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "regex_replace requires exactly 3 arguments: 'regex_id', 'text', and 'replacement'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace requires a 'text' parameter".to_string()))?;
+                    let replacement_arg = args.iter().find(|arg| arg.name == "replacement")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace requires a 'replacement' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+                    let replacement_type = self.check_expression(&replacement_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+                    if replacement_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace 'replacement' parameter must be String, got {:?}", replacement_type)
+                        ));
+                    }
+
+                    return Ok(HirType::String);
+                }
+
+                // Handle built-in regex_replace_all function
+                if function == "regex_replace_all" {
+                    // regex_replace_all(regex_id: Int32, text: String, replacement: String) -> String
+                    if args.len() != 3 {
+                        return Err(DiagnosticError::Type(
+                            "regex_replace_all requires exactly 3 arguments: 'regex_id', 'text', and 'replacement'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace_all requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace_all requires a 'text' parameter".to_string()))?;
+                    let replacement_arg = args.iter().find(|arg| arg.name == "replacement")
+                        .ok_or_else(|| DiagnosticError::Type("regex_replace_all requires a 'replacement' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+                    let replacement_type = self.check_expression(&replacement_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace_all 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace_all 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+                    if replacement_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_replace_all 'replacement' parameter must be String, got {:?}", replacement_type)
+                        ));
+                    }
+
+                    return Ok(HirType::String);
+                }
+
+                // Handle built-in regex_split function
+                if function == "regex_split" {
+                    // regex_split(regex_id: Int32, text: String) -> List<String>
+                    if args.len() != 2 {
+                        return Err(DiagnosticError::Type(
+                            "regex_split requires exactly 2 arguments: 'regex_id' and 'text'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_split requires a 'regex_id' parameter".to_string()))?;
+                    let text_arg = args.iter().find(|arg| arg.name == "text")
+                        .ok_or_else(|| DiagnosticError::Type("regex_split requires a 'text' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+                    let text_type = self.check_expression(&text_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_split 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+                    if text_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_split 'text' parameter must be String, got {:?}", text_type)
+                        ));
+                    }
+
+                    return Ok(HirType::List(Box::new(HirType::String)));
+                }
+
+                // Handle built-in regex_free function
+                if function == "regex_free" {
+                    // regex_free(regex_id: Int32) -> Result<Bool, String>
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "regex_free requires exactly 1 argument: 'regex_id'".to_string()
+                        ));
+                    }
+
+                    let regex_id_arg = args.iter().find(|arg| arg.name == "regex_id")
+                        .ok_or_else(|| DiagnosticError::Type("regex_free requires a 'regex_id' parameter".to_string()))?;
+
+                    let regex_id_type = self.check_expression(&regex_id_arg.value, None)?;
+
+                    if regex_id_type != HirType::Int32 {
+                        return Err(DiagnosticError::Type(
+                            format!("regex_free 'regex_id' parameter must be Int32, got {:?}", regex_id_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Result".to_string(), vec![HirType::Bool, HirType::String]));
+                }
+
                 // Handle built-in channel_init function
                 if function == "channel_init" {
                     // channel_init<T>(capacity: Int32) -> Channel<T>
