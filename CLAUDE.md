@@ -287,17 +287,24 @@ plat2/
   - File descriptor-based API (Int32 FDs starting at 2000)
   - Result-based error handling with platform-specific support
 - **Regular Expressions:**
-  - regex_compile: Compile patterns with detailed error messages
-  - regex_is_match: Fast boolean pattern matching
-  - regex_find: Find first match returning Option<String>
-  - regex_find_all: Find all matches returning List<String>
-  - regex_replace: Replace first occurrence
-  - regex_replace_all: Replace all occurrences
-  - regex_split: Split text by pattern
-  - regex_free: Resource cleanup
-  - Handle-based API (Int32 regex IDs)
-  - Thread-safe operations
-  - Rust regex syntax support (similar to PCRE)
+  - **Built-in Functions** (low-level handle-based API):
+    - regex_compile: Compile patterns with detailed error messages
+    - regex_is_match: Fast boolean pattern matching
+    - regex_find: Find first match returning Option<String>
+    - regex_find_all: Find all matches returning List<String>
+    - regex_replace: Replace first occurrence
+    - regex_replace_all: Replace all occurrences
+    - regex_split: Split text by pattern
+    - regex_free: Resource cleanup
+    - Handle-based API (Int32 regex IDs)
+    - Thread-safe operations
+    - Rust regex syntax support (similar to PCRE)
+  - **Object-Oriented Interface** (stdlib module std::regex):
+    - `regex::Regex` class wrapping regex handles
+    - `regex::regex_new(pattern: String) -> Result<Regex, String>` helper function
+    - Methods: `is_match()`, `find()`, `find_all()`, `replace()`, `replace_all()`, `split()`, `free()`, `freed()`
+    - Automatic state tracking for freed regex objects
+    - See examples/regex_example.plat for usage
 - **Structured Concurrency:**
   - Green thread runtime with work-stealing scheduler
   - `concurrent {}` blocks with automatic scope cleanup

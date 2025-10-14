@@ -1,0 +1,124 @@
+mod std::regex;
+
+// Object-oriented regex interface wrapping the built-in regex functions
+
+pub class Regex {
+  pub let regex_id: Int32;
+  var is_freed: Bool;
+
+  // Constructor - call regex_new() to create instances easily
+  init(regex_id: Int32) -> Regex {
+    self.regex_id = regex_id;
+    self.is_freed = false;
+    return self;
+  }
+
+  // Check if text matches this pattern
+  pub fn is_match(text: String) -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+    }
+    return regex_is_match(regex_id = self.regex_id, text = text);
+  }
+
+  // Find the first match in text
+  // Returns Option<String>
+  pub fn find(text: String) -> Option<String> {
+    if (self.is_freed) {
+      return Option::None;
+    } else {
+    }
+    return regex_find(regex_id = self.regex_id, text = text);
+  }
+
+  // Find all matches in text
+  // Returns List<String>
+  pub fn find_all(text: String) -> List<String> {
+    if (self.is_freed) {
+      let empty: List<String> = [];
+      return empty;
+    } else {
+    }
+    return regex_find_all(regex_id = self.regex_id, text = text);
+  }
+
+  // Replace the first match with replacement
+  pub fn replace(text: String, replacement: String) -> String {
+    if (self.is_freed) {
+      return text;
+    } else {
+    }
+    return regex_replace(regex_id = self.regex_id, text = text, replacement = replacement);
+  }
+
+  // Replace all matches with replacement
+  pub fn replace_all(text: String, replacement: String) -> String {
+    if (self.is_freed) {
+      return text;
+    } else {
+    }
+    return regex_replace_all(regex_id = self.regex_id, text = text, replacement = replacement);
+  }
+
+  // Split text by this pattern
+  // Returns List<String>
+  pub fn split(text: String) -> List<String> {
+    if (self.is_freed) {
+      let result: List<String> = [];
+      result.push(value = text);
+      return result;
+    } else {
+    }
+    return regex_split(regex_id = self.regex_id, text = text);
+  }
+
+  // Free the compiled regex
+  // Returns Result<Bool, String>
+  pub fn free() -> Result<Bool, String> {
+    if (self.is_freed) {
+      return Result::Err(field0 = "Regex already freed");
+    } else {
+    }
+
+    self.is_freed = true;
+    return regex_free(regex_id = self.regex_id);
+  }
+
+  // Get the internal regex_id (for advanced usage)
+  pub fn id() -> Int32 {
+    return self.regex_id;
+  }
+
+  // Check if this regex has been freed
+  pub fn freed() -> Bool {
+    return self.is_freed;
+  }
+}
+
+// Helper function to create a Regex object from a pattern
+// Returns Result<Regex, String>
+pub fn regex_new(pattern: String) -> Result<Regex, String> {
+  let compile_result: Result<Int32, String> = regex_compile(pattern = pattern);
+
+  var regex_id: Int32 = 0;
+  var error_msg: String = "";
+  var success: Bool = false;
+
+  match compile_result {
+    Result::Ok(id: Int32) -> {
+      regex_id = id;
+      success = true;
+    },
+    Result::Err(err: String) -> {
+      error_msg = err;
+      success = false;
+    }
+  };
+
+  if (success) {
+    return Result::Ok(field0 = Regex.init(regex_id = regex_id));
+  } else {
+    return Result::Err(field0 = error_msg);
+  }
+}
