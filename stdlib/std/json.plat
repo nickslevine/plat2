@@ -587,17 +587,15 @@ fn stringify_object(obj: Dict<String, JsonValue>) -> String {
       Option::None -> ""
     };
 
-    if (key.length() > 0) {
-      result = result.concat(other = stringify_string(s = key));
-      result = result.concat(other = ":");
+    result = result.concat(other = stringify_string(s = key));
+    result = result.concat(other = ":");
 
-      let value: JsonValue = obj.get(key = key);
+    let value: JsonValue = obj.get(key = key);
 
-      result = result.concat(other = stringify(value = value));
+    result = result.concat(other = stringify(value = value));
 
-      if (i < keys.length() - 1) {
-        result = result.concat(other = ",");
-      }
+    if (i < keys.length() - 1) {
+      result = result.concat(other = ",");
     }
 
     i = i + 1;
