@@ -1810,10 +1810,11 @@ impl Parser {
         // Skip the opening brace (we've already consumed it)
         // Look for pattern: (string|ident) : expr
         if self.is_at_end() || self.check(&Token::RightBrace) {
-            // Empty braces: treat as empty block (unit type), not dict
-            // Empty dicts require explicit type annotations
+            // Empty braces: treat as empty dict literal by default
+            // This allows: var obj: Dict[K, V] = {};
+            // For empty blocks, users should use explicit block syntax or statements
             self.current = saved_current;
-            return false;
+            return true;
         }
 
         // Check if we have a key-like token followed by ':'
