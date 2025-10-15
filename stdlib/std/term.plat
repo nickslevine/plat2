@@ -1,0 +1,130 @@
+mod std::term;
+
+// Terminal colors and styles using ANSI escape codes
+// Simple API for colored/styled terminal output
+
+// Color functions
+pub fn red(text: String) -> String {
+  return "\x1b[31m${text}\x1b[0m";
+}
+
+pub fn green(text: String) -> String {
+  return "\x1b[32m${text}\x1b[0m";
+}
+
+pub fn yellow(text: String) -> String {
+  return "\x1b[33m${text}\x1b[0m";
+}
+
+pub fn blue(text: String) -> String {
+  return "\x1b[34m${text}\x1b[0m";
+}
+
+pub fn magenta(text: String) -> String {
+  return "\x1b[35m${text}\x1b[0m";
+}
+
+pub fn cyan(text: String) -> String {
+  return "\x1b[36m${text}\x1b[0m";
+}
+
+pub fn white(text: String) -> String {
+  return "\x1b[37m${text}\x1b[0m";
+}
+
+pub fn black(text: String) -> String {
+  return "\x1b[30m${text}\x1b[0m";
+}
+
+// Bright color variants
+pub fn bright_red(text: String) -> String {
+  return "\x1b[91m${text}\x1b[0m";
+}
+
+pub fn bright_green(text: String) -> String {
+  return "\x1b[92m${text}\x1b[0m";
+}
+
+pub fn bright_yellow(text: String) -> String {
+  return "\x1b[93m${text}\x1b[0m";
+}
+
+pub fn bright_blue(text: String) -> String {
+  return "\x1b[94m${text}\x1b[0m";
+}
+
+pub fn bright_magenta(text: String) -> String {
+  return "\x1b[95m${text}\x1b[0m";
+}
+
+pub fn bright_cyan(text: String) -> String {
+  return "\x1b[96m${text}\x1b[0m";
+}
+
+pub fn bright_white(text: String) -> String {
+  return "\x1b[97m${text}\x1b[0m";
+}
+
+// Style functions
+pub fn bold(text: String) -> String {
+  return "\x1b[1m${text}\x1b[0m";
+}
+
+pub fn dim(text: String) -> String {
+  return "\x1b[2m${text}\x1b[0m";
+}
+
+pub fn italic(text: String) -> String {
+  return "\x1b[3m${text}\x1b[0m";
+}
+
+pub fn underline(text: String) -> String {
+  return "\x1b[4m${text}\x1b[0m";
+}
+
+pub fn strikethrough(text: String) -> String {
+  return "\x1b[9m${text}\x1b[0m";
+}
+
+// Background colors
+pub fn bg_red(text: String) -> String {
+  return "\x1b[41m${text}\x1b[0m";
+}
+
+pub fn bg_green(text: String) -> String {
+  return "\x1b[42m${text}\x1b[0m";
+}
+
+pub fn bg_yellow(text: String) -> String {
+  return "\x1b[43m${text}\x1b[0m";
+}
+
+pub fn bg_blue(text: String) -> String {
+  return "\x1b[44m${text}\x1b[0m";
+}
+
+pub fn bg_magenta(text: String) -> String {
+  return "\x1b[45m${text}\x1b[0m";
+}
+
+pub fn bg_cyan(text: String) -> String {
+  return "\x1b[46m${text}\x1b[0m";
+}
+
+pub fn bg_white(text: String) -> String {
+  return "\x1b[47m${text}\x1b[0m";
+}
+
+pub fn bg_black(text: String) -> String {
+  return "\x1b[40m${text}\x1b[0m";
+}
+
+// Utility functions
+pub fn reset() -> String {
+  return "\x1b[0m";
+}
+
+// Clear screen
+pub fn clear() -> String {
+  return "\x1b[2J\x1b[H";
+}

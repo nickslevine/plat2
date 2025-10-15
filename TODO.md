@@ -2,14 +2,11 @@
 
 
 ## stdlib
-
 * colored printing 
 * logging package  
-* json, etc
 * cli/tui framework
 * progress bar 
 * serde etc. 
-* regex
 * env vars
 * networking
   * rate limiting, backoff, etc. 
@@ -18,7 +15,6 @@
 * collections api? base class? 
 
 * static methods. 
-* why does regex need "is_freed" attribute
 
 
 ## Tooling
@@ -153,3 +149,4 @@ extend parallel loops to non-list types.
 sqlite
 
 * caching
+* double check finalizers for non-regex modules (each file descriptors, etc.)

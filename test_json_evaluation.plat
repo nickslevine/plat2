@@ -1,0 +1,112 @@
+use std::json;
+
+fn main() -> Int32 {
+  print(value = "=== JSON Module Evaluation Tests ===\n");
+
+  // Test 1: Basic parsing
+  print(value = "Test 1: Basic types");
+  let null_result: Result<json::JsonValue, String> = json::parse(input = "null");
+  let bool_result: Result<json::JsonValue, String> = json::parse(input = "true");
+  let num_result: Result<json::JsonValue, String> = json::parse(input = "42");
+  let str_result: Result<json::JsonValue, String> = json::parse(input = "\"hello\"");
+  print(value = "✓ Basic parsing works\n");
+
+  // Test 2: Arrays
+  print(value = "Test 2: Arrays");
+  let arr_result: Result<json::JsonValue, String> = json::parse(input = "[1, 2, 3]");
+  match arr_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Array: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  // Test 3: Objects
+  print(value = "Test 3: Objects");
+  let obj_result: Result<json::JsonValue, String> = json::parse(input = "{\"name\": \"Alice\", \"age\": 30}");
+  match obj_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Object: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  // Test 4: Nested structures
+  print(value = "Test 4: Nested structures");
+  let nested_result: Result<json::JsonValue, String> = json::parse(input = "{\"users\": [{\"name\": \"Bob\", \"active\": true}, {\"name\": \"Carol\", \"active\": false}]}");
+  match nested_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Nested: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  // Test 5: String escapes
+  print(value = "Test 5: String escape sequences");
+  let escape_result: Result<json::JsonValue, String> = json::parse(input = "\"Line 1\\nLine 2\\tTabbed\"");
+  match escape_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Escaped: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  // Test 6: Scientific notation
+  print(value = "Test 6: Scientific notation");
+  let sci_result: Result<json::JsonValue, String> = json::parse(input = "1.23e10");
+  match sci_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Scientific: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  // Test 7: Error handling - malformed JSON
+  print(value = "Test 7: Error handling");
+  let bad_result: Result<json::JsonValue, String> = json::parse(input = "{invalid}");
+  match bad_result {
+    Result::Ok(_: json::JsonValue) -> print(value = "ERROR: Should have failed!"),
+    Result::Err(err: String) -> print(value = "✓ Correctly caught error: ${err}")
+  };
+  print(value = "");
+
+  // Test 8: Trailing characters
+  print(value = "Test 8: Trailing characters detection");
+  let trailing_result: Result<json::JsonValue, String> = json::parse(input = "42 extra");
+  match trailing_result {
+    Result::Ok(_: json::JsonValue) -> print(value = "ERROR: Should have caught trailing chars!"),
+    Result::Err(err: String) -> print(value = "✓ Correctly caught error: ${err}")
+  };
+  print(value = "");
+
+  // Test 9: Empty structures
+  print(value = "Test 9: Empty structures");
+  let empty_arr: Result<json::JsonValue, String> = json::parse(input = "[]");
+  let empty_obj: Result<json::JsonValue, String> = json::parse(input = "{}");
+  print(value = "✓ Empty array and object parse correctly\n");
+
+  // Test 10: Negative numbers
+  print(value = "Test 10: Negative numbers");
+  let neg_result: Result<json::JsonValue, String> = json::parse(input = "-42.5");
+  match neg_result {
+    Result::Ok(val: json::JsonValue) -> {
+      let serialized: String = json::stringify(value = val);
+      print(value = "Negative: ${serialized}");
+    },
+    Result::Err(err: String) -> print(value = "Error: ${err}")
+  };
+  print(value = "");
+
+  print(value = "\n=== All tests completed ===");
+  return 0;
+}

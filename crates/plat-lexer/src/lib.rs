@@ -245,14 +245,34 @@ impl Lexer {
                 self.advance();
                 if let Some(escaped) = self.peek() {
                     self.advance();
-                    current_text.push(match escaped {
-                        'n' => '\n',
-                        't' => '\t',
-                        'r' => '\r',
-                        '\\' => '\\',
-                        '"' => '"',
-                        c => c,
-                    });
+                    match escaped {
+                        'n' => current_text.push('\n'),
+                        't' => current_text.push('\t'),
+                        'r' => current_text.push('\r'),
+                        '\\' => current_text.push('\\'),
+                        '"' => current_text.push('"'),
+                        'x' => {
+                            // Parse hex escape: \xHH (2 hex digits)
+                            let mut hex_str = String::new();
+                            for _ in 0..2 {
+                                if let Some(ch) = self.peek() {
+                                    if ch.is_ascii_hexdigit() {
+                                        hex_str.push(ch);
+                                        self.advance();
+                                    } else {
+                                        break;
+                                    }
+                                }
+                            }
+                            if let Ok(byte_val) = u8::from_str_radix(&hex_str, 16) {
+                                current_text.push(byte_val as char);
+                            } else {
+                                // Invalid hex escape, just keep the 'x'
+                                current_text.push('x');
+                            }
+                        }
+                        c => current_text.push(c),
+                    }
                 }
             } else {
                 current_text.push(self.advance());

@@ -156,6 +156,34 @@
   - Word boundaries: `\\bword\\b`
   - Whitespace: `\\s+`
 
+### Terminal Colors and Styles (std::term)
+- **Simple API**: Functions for colored and styled terminal output using ANSI escape codes
+- **Hex Escape Sequences**: Plat supports `\xHH` escape sequences (e.g., `\x1b` for ESC character)
+- **Colors**:
+  - `red(text: String) -> String` - Red text
+  - `green(text: String) -> String` - Green text
+  - `yellow(text: String) -> String` - Yellow text
+  - `blue(text: String) -> String` - Blue text
+  - `magenta(text: String) -> String` - Magenta text
+  - `cyan(text: String) -> String` - Cyan text
+  - `white(text: String) -> String` - White text
+  - `black(text: String) -> String` - Black text
+- **Bright Colors**:
+  - `bright_red()`, `bright_green()`, `bright_yellow()`, `bright_blue()`, `bright_magenta()`, `bright_cyan()`, `bright_white()`
+- **Styles**:
+  - `bold(text: String) -> String` - Bold text
+  - `dim(text: String) -> String` - Dimmed text
+  - `italic(text: String) -> String` - Italic text
+  - `underline(text: String) -> String` - Underlined text
+  - `strikethrough(text: String) -> String` - Strikethrough text
+- **Background Colors**:
+  - `bg_red()`, `bg_green()`, `bg_yellow()`, `bg_blue()`, `bg_magenta()`, `bg_cyan()`, `bg_white()`, `bg_black()`
+- **Utilities**:
+  - `reset() -> String` - Reset all formatting
+  - `clear() -> String` - Clear screen and move cursor to home
+- **String Interpolation**: Works seamlessly with string interpolation
+- **Composable**: Functions can be nested for combined effects
+
 ### Automatic Resource Management with GC Finalizers
 - **Zero-Cost Abstraction**: Resource-wrapping classes (Regex, File, Socket) automatically clean up when garbage collected
 - **How It Works**:
@@ -1175,6 +1203,45 @@ fn main() -> Int32 {
   let replaced: String = rx.replace(text = "price: 100", replacement = "XXX");
 
   // No manual free() needed! GC finalizer handles cleanup automatically
+  return 0;
+}
+```
+
+**Terminal Colors and Styles:**
+```plat
+use term;
+
+fn main() -> Int32 {
+  // Basic colors
+  print(value = term::red(text = "Error: Something went wrong!"));
+  print(value = term::green(text = "Success: Operation completed!"));
+  print(value = term::yellow(text = "Warning: Check configuration"));
+  print(value = term::blue(text = "Info: Processing data..."));
+
+  // Bright colors for more vibrant output
+  print(value = term::bright_green(text = "✓ All tests passed!"));
+  print(value = term::bright_red(text = "✗ Test failed"));
+
+  // Styles
+  print(value = term::bold(text = "Important message"));
+  print(value = term::italic(text = "Emphasized text"));
+  print(value = term::underline(text = "Highlighted section"));
+  print(value = term::dim(text = "Less important note"));
+
+  // Background colors
+  print(value = term::bg_red(text = " ERROR "));
+  print(value = term::bg_green(text = " PASS "));
+
+  // Works with string interpolation
+  let status: String = "OK";
+  let count: Int32 = 42;
+  print(value = term::cyan(text = "Status: ${status}, Count: ${count}"));
+
+  // Combine styles by nesting
+  print(value = term::bold(text = term::red(text = "Critical Error!")));
+  print(value = term::underline(text = term::blue(text = "Click here")));
+  print(value = term::bg_yellow(text = term::black(text = " WARNING ")));
+
   return 0;
 }
 ```

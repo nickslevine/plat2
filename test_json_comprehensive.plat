@@ -1,0 +1,361 @@
+use std::json;
+
+test json_parsing {
+  fn test_parse_null() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "null");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        let is_null: Bool = match value {
+          json::JsonValue::Null -> true,
+          _ -> false
+        };
+        assert(condition = is_null, message = "Expected Null variant");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+
+  fn test_parse_true() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "true");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Bool(b: Bool) -> assert(condition = b == true, message = "Expected true"),
+          _ -> assert(condition = false, message = "Expected Bool variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_false() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "false");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Bool(b: Bool) -> assert(condition = b == false, message = "Expected false"),
+          _ -> assert(condition = false, message = "Expected Bool variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_integer() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "42");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Number(n: Float64) -> assert(condition = n == 42.0, message = "Expected 42"),
+          _ -> assert(condition = false, message = "Expected Number variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_negative_number() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "-42");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Number(n: Float64) -> assert(condition = n == -42.0, message = "Expected -42"),
+          _ -> assert(condition = false, message = "Expected Number variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_decimal() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "3.14");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Number(n: Float64) -> assert(condition = n > 3.13, message = "Expected ~3.14"),
+          _ -> assert(condition = false, message = "Expected Number variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_scientific_notation() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "1.23e10");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Number(n: Float64) -> assert(condition = n > 1.0e10, message = "Expected large number"),
+          _ -> assert(condition = false, message = "Expected Number variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_string() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "\"hello\"");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::String(s: String) -> assert(condition = s == "hello", message = "Expected 'hello'"),
+          _ -> assert(condition = false, message = "Expected String variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_string_with_escapes() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "\"hello\\nworld\"");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::String(s: String) -> {
+            let expected: String = "hello\nworld";
+            assert(condition = s == expected, message = "Expected string with newline");
+          },
+          _ -> assert(condition = false, message = "Expected String variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_empty_array() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "[]");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Array(arr: List<json::JsonValue>) -> {
+            assert(condition = arr.length() == 0, message = "Expected empty array");
+          },
+          _ -> assert(condition = false, message = "Expected Array variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_array_with_elements() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "[1, 2, 3]");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Array(arr: List<json::JsonValue>) -> {
+            assert(condition = arr.length() == 3, message = "Expected 3 elements");
+          },
+          _ -> assert(condition = false, message = "Expected Array variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_empty_object() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "{}");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Object(obj: Dict<String, json::JsonValue>) -> {
+            assert(condition = obj.length() == 0, message = "Expected empty object");
+          },
+          _ -> assert(condition = false, message = "Expected Object variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_object_with_properties() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "{\"name\": \"Alice\", \"age\": 30}");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Object(obj: Dict<String, json::JsonValue>) -> {
+            assert(condition = obj.length() == 2, message = "Expected 2 properties");
+          },
+          _ -> assert(condition = false, message = "Expected Object variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_nested_object() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "{\"user\": {\"name\": \"Bob\"}}");
+    match result {
+      Result::Ok(value: json::JsonValue) -> {
+        match value {
+          json::JsonValue::Object(obj: Dict<String, json::JsonValue>) -> {
+            assert(condition = obj.length() == 1, message = "Expected 1 property");
+          },
+          _ -> assert(condition = false, message = "Expected Object variant")
+        };
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed: ${err}")
+    };
+  }
+
+  fn test_parse_malformed_json() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "{invalid}");
+    match result {
+      Result::Ok(value: json::JsonValue) -> assert(condition = false, message = "Should have failed"),
+      Result::Err(err: String) -> assert(condition = true, message = "Expected error")
+    };
+  }
+
+  fn test_parse_trailing_characters() {
+    let result: Result<json::JsonValue, String> = json::parse(input = "42 extra");
+    match result {
+      Result::Ok(value: json::JsonValue) -> assert(condition = false, message = "Should reject trailing chars"),
+      Result::Err(err: String) -> assert(condition = true, message = "Expected error")
+    };
+  }
+}
+
+test json_stringify {
+  fn test_stringify_null() {
+    let value: json::JsonValue = json::JsonValue::Null;
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "null", message = "Expected 'null'");
+  }
+
+  fn test_stringify_bool_true() {
+    let value: json::JsonValue = json::JsonValue::Bool(field0 = true);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "true", message = "Expected 'true'");
+  }
+
+  fn test_stringify_bool_false() {
+    let value: json::JsonValue = json::JsonValue::Bool(field0 = false);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "false", message = "Expected 'false'");
+  }
+
+  fn test_stringify_integer() {
+    let value: json::JsonValue = json::JsonValue::Number(field0 = 42.0);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "42", message = "Expected '42'");
+  }
+
+  fn test_stringify_decimal() {
+    let value: json::JsonValue = json::JsonValue::Number(field0 = 3.14);
+    let result: String = json::stringify(value = value);
+    assert(condition = result.contains(substr = "3.14"), message = "Expected decimal representation");
+  }
+
+  fn test_stringify_string() {
+    let value: json::JsonValue = json::JsonValue::String(field0 = "hello");
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "\"hello\"", message = "Expected quoted string");
+  }
+
+  fn test_stringify_string_with_escapes() {
+    let input: String = "hello\nworld";
+    let value: json::JsonValue = json::JsonValue::String(field0 = input);
+    let result: String = json::stringify(value = value);
+    assert(condition = result.contains(substr = "\\n"), message = "Expected escaped newline");
+  }
+
+  fn test_stringify_empty_array() {
+    let arr: List<json::JsonValue> = [];
+    let value: json::JsonValue = json::JsonValue::Array(field0 = arr);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "[]", message = "Expected '[]'");
+  }
+
+  fn test_stringify_array_with_elements() {
+    let arr: List<json::JsonValue> = [
+      json::JsonValue::Number(field0 = 1.0),
+      json::JsonValue::Number(field0 = 2.0),
+      json::JsonValue::Number(field0 = 3.0)
+    ];
+    let value: json::JsonValue = json::JsonValue::Array(field0 = arr);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "[1,2,3]", message = "Expected '[1,2,3]'");
+  }
+
+  fn test_stringify_empty_object() {
+    let obj: Dict<String, json::JsonValue> = {};
+    let value: json::JsonValue = json::JsonValue::Object(field0 = obj);
+    let result: String = json::stringify(value = value);
+    assert(condition = result == "{}", message = "Expected '{}'");
+  }
+
+  fn test_stringify_object_with_properties() {
+    let obj: Dict<String, json::JsonValue> = {};
+    obj.insert(key = "name", value = json::JsonValue::String(field0 = "Alice"));
+    obj.insert(key = "age", value = json::JsonValue::Number(field0 = 30.0));
+    let value: json::JsonValue = json::JsonValue::Object(field0 = obj);
+    let result: String = json::stringify(value = value);
+    assert(condition = result.contains(substr = "name"), message = "Expected 'name' key");
+    assert(condition = result.contains(substr = "Alice"), message = "Expected 'Alice' value");
+  }
+}
+
+test json_roundtrip {
+  fn test_roundtrip_null() {
+    let input: String = "null";
+    let parse_result: Result<json::JsonValue, String> = json::parse(input = input);
+    match parse_result {
+      Result::Ok(value: json::JsonValue) -> {
+        let output: String = json::stringify(value = value);
+        assert(condition = output == "null", message = "Roundtrip failed for null");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+
+  fn test_roundtrip_number() {
+    let input: String = "42";
+    let parse_result: Result<json::JsonValue, String> = json::parse(input = input);
+    match parse_result {
+      Result::Ok(value: json::JsonValue) -> {
+        let output: String = json::stringify(value = value);
+        assert(condition = output == "42", message = "Roundtrip failed for number");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+
+  fn test_roundtrip_string() {
+    let input: String = "\"hello\"";
+    let parse_result: Result<json::JsonValue, String> = json::parse(input = input);
+    match parse_result {
+      Result::Ok(value: json::JsonValue) -> {
+        let output: String = json::stringify(value = value);
+        assert(condition = output == "\"hello\"", message = "Roundtrip failed for string");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+
+  fn test_roundtrip_array() {
+    let input: String = "[1,2,3]";
+    let parse_result: Result<json::JsonValue, String> = json::parse(input = input);
+    match parse_result {
+      Result::Ok(value: json::JsonValue) -> {
+        let output: String = json::stringify(value = value);
+        assert(condition = output == "[1,2,3]", message = "Roundtrip failed for array");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+
+  fn test_roundtrip_object() {
+    let input: String = "{}";
+    let parse_result: Result<json::JsonValue, String> = json::parse(input = input);
+    match parse_result {
+      Result::Ok(value: json::JsonValue) -> {
+        let output: String = json::stringify(value = value);
+        assert(condition = output == "{}", message = "Roundtrip failed for empty object");
+      },
+      Result::Err(err: String) -> assert(condition = false, message = "Parse failed")
+    };
+  }
+}
+
+fn main() -> Int32 {
+  return 0;
+}

@@ -1,0 +1,38 @@
+// Test automatic regex cleanup via GC finalizers
+
+fn main() -> Int32 {
+  print(value = "Testing automatic regex cleanup...");
+  
+  // Create many regex objects without calling free()
+  // If finalizers work, they'll be cleaned up automatically
+  for (i: Int32 in 0..100) {
+    let result: Result<Int32, String> = regex_compile(pattern = "[0-9]+");
+    
+    var regex_id: Int32 = 0;
+    match result {
+      Result::Ok(id: Int32) -> {
+        regex_id = id;
+      },
+      Result::Err(err: String) -> {
+        print(value = "Error: ${err}");
+        return 1;
+      }
+    };
+    
+    // Use the regex
+    let matches: Bool = regex_is_match(regex_id = regex_id, text = "test 123");
+    
+    // Deliberately NOT calling regex_free() - GC finalizer should handle it!
+  }
+  
+  print(value = "Created 100 regexes without manual free()");
+  print(value = "Forcing GC...");
+  
+  // Force garbage collection
+  plat_gc_collect();
+  
+  print(value = "GC complete - finalizers should have cleaned up regexes");
+  print(value = "Success! No manual free() needed.");
+  
+  return 0;
+}

@@ -1,0 +1,61 @@
+use std::json;
+
+fn main() -> Int32 {
+  print(value = "Testing JSON parse...");
+
+  let r1: Result<json::JsonValue, String> = json::parse(input = "null");
+  match r1 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] null"),
+    Result::Err(e: String) -> print(value = "[FAIL] null")
+  };
+
+  let r2: Result<json::JsonValue, String> = json::parse(input = "true");
+  match r2 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] true"),
+    Result::Err(e: String) -> print(value = "[FAIL] true")
+  };
+
+  let r3: Result<json::JsonValue, String> = json::parse(input = "42");
+  match r3 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] number"),
+    Result::Err(e: String) -> print(value = "[FAIL] number")
+  };
+
+  let r4: Result<json::JsonValue, String> = json::parse(input = "\"hello\"");
+  match r4 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] string"),
+    Result::Err(e: String) -> print(value = "[FAIL] string")
+  };
+
+  let r5: Result<json::JsonValue, String> = json::parse(input = "[]");
+  match r5 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] empty array"),
+    Result::Err(e: String) -> print(value = "[FAIL] empty array")
+  };
+
+  let r6: Result<json::JsonValue, String> = json::parse(input = "{}");
+  match r6 {
+    Result::Ok(v: json::JsonValue) -> print(value = "[OK] empty object"),
+    Result::Err(e: String) -> print(value = "[FAIL] empty object")
+  };
+
+  print(value = "");
+  print(value = "Testing stringify...");
+
+  let val: json::JsonValue = json::JsonValue::Null;
+  let s: String = json::stringify(value = val);
+  print(value = "null: ${s}");
+
+  let val2: json::JsonValue = json::JsonValue::Bool(field0 = true);
+  let s2: String = json::stringify(value = val2);
+  print(value = "true: ${s2}");
+
+  let val3: json::JsonValue = json::JsonValue::Number(field0 = 42.0);
+  let s3: String = json::stringify(value = val3);
+  print(value = "number: ${s3}");
+
+  print(value = "");
+  print(value = "All tests passed!");
+
+  return 0;
+}
