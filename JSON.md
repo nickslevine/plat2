@@ -61,7 +61,7 @@ if self.is_at_end() || self.check(&Token::RightBrace) {
 - ✅ The JSON module **now type checks successfully**
 - ✅ `var obj: Dict[String, JsonValue] = {};` works correctly
 - ✅ Empty dict literals work with type annotations
-- ⚠️ Note: There's a separate linker issue with internal function names that needs resolution, but the type checking bug is fixed
+- ✅ **Linker issue FIXED**: Internal function names now use correct module prefixes
 
 ---
 
@@ -275,9 +275,12 @@ if (key.length() > 0) {
   - Result: `var x: Dict[K, V] = {}` now works correctly
 - [x] **Test**: Verify JSON module compiles after fix
   - Status: ✅ JSON module type checks successfully
-- [ ] **Fix**: Resolve linker issue with internal function name mangling
-  - Current: Undefined symbols for private functions like `_float_to_string`
-  - Needed: Fix function name mangling for module-local functions
+- [x] **Fix**: Resolve linker issue with internal function name mangling
+  - Location: `plat-codegen/src/lib.rs:965-977`
+  - Issue: Private functions were declared with simple names instead of module-prefixed names
+  - Root cause: `with_all_programs()` was using `self.module_name` (current module) instead of each program's module name
+  - Fix: Changed to use `program.module_decl.as_ref().map(|m| m.path.join("::"))` to get the correct module prefix
+  - Result: ✅ JSON module now links successfully without undefined symbol errors
 - [ ] **Run**: Create comprehensive test suite for JSON module
 
 ### Priority 2: Investigate Dict.get() Bug

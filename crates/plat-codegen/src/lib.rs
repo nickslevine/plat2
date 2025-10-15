@@ -962,8 +962,19 @@ impl CodeGenerator {
             }
 
             // Pre-declare functions for cross-module calls
+            let program_module_name = program.module_decl.as_ref().map(|m| m.path.join("::"));
             for func in &program.functions {
-                let func_name = func.name.clone();
+                // Use the mangled name to match what was declared earlier
+                // Use the program's module name, not self.module_name
+                let func_name = if let Some(ref mod_name) = program_module_name {
+                    if func.name == "main" {
+                        func.name.clone()
+                    } else {
+                        format!("{}::{}", mod_name, func.name)
+                    }
+                } else {
+                    func.name.clone()
+                };
                 if !self.functions.contains_key(&func_name) {
                     // Convert parameters to (String, Type) tuples
                     let params: Vec<(String, ast::Type)> = func.params.iter()
