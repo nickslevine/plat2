@@ -1,5 +1,0 @@
-use regex;
-
-fn main() -> Int32 {
-  return 0;
-}

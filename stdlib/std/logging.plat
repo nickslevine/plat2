@@ -1,0 +1,929 @@
+mod std::logging;
+
+// Comprehensive logging package for Plat
+// Supports structured logging, multiple output destinations, file rotation, and beautiful colored output
+
+use std::time;
+use std::term;
+use std::io;
+use std::file;
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+pub enum LogLevel {
+  Trace,
+  Debug,
+  Info,
+  Warn,
+  Error,
+  Fatal
+}
+
+pub enum RotationInterval {
+  Hourly,
+  Daily,
+  Weekly
+}
+
+// ============================================================================
+// UTILITY FUNCTIONS FOR LOGLEVEL
+// ============================================================================
+
+pub fn level_to_string(level: LogLevel) -> String {
+  return match level {
+    LogLevel::Trace -> "TRACE",
+    LogLevel::Debug -> "DEBUG",
+    LogLevel::Info -> "INFO",
+    LogLevel::Warn -> "WARN",
+    LogLevel::Error -> "ERROR",
+    LogLevel::Fatal -> "FATAL"
+  };
+}
+
+pub fn level_from_string(s: String) -> Option<LogLevel> {
+  let upper: String = s.to_upper();
+  if (upper == "TRACE") {
+    return Option::Some(field0 = LogLevel::Trace);
+  }
+  if (upper == "DEBUG") {
+    return Option::Some(field0 = LogLevel::Debug);
+  }
+  if (upper == "INFO") {
+    return Option::Some(field0 = LogLevel::Info);
+  }
+  if (upper == "WARN") {
+    return Option::Some(field0 = LogLevel::Warn);
+  }
+  if (upper == "WARNING") {
+    return Option::Some(field0 = LogLevel::Warn);
+  }
+  if (upper == "ERROR") {
+    return Option::Some(field0 = LogLevel::Error);
+  }
+  if (upper == "FATAL") {
+    return Option::Some(field0 = LogLevel::Fatal);
+  }
+  if (upper == "CRITICAL") {
+    return Option::Some(field0 = LogLevel::Fatal);
+  }
+  return Option::None;
+}
+
+pub fn level_to_value(level: LogLevel) -> Int32 {
+  return match level {
+    LogLevel::Trace -> 0,
+    LogLevel::Debug -> 1,
+    LogLevel::Info -> 2,
+    LogLevel::Warn -> 3,
+    LogLevel::Error -> 4,
+    LogLevel::Fatal -> 5
+  };
+}
+
+pub fn level_to_color_fn(level: LogLevel) -> String {
+  return match level {
+    LogLevel::Trace -> "dim",
+    LogLevel::Debug -> "green",
+    LogLevel::Info -> "cyan",
+    LogLevel::Warn -> "yellow",
+    LogLevel::Error -> "red",
+    LogLevel::Fatal -> "bright_red"
+  };
+}
+
+fn apply_color(text: String, level: LogLevel) -> String {
+  let color_name: String = level_to_color_fn(level = level);
+  if (color_name == "dim") {
+    return std::term::dim(text = text);
+  }
+  if (color_name == "green") {
+    return std::term::green(text = text);
+  }
+  if (color_name == "cyan") {
+    return std::term::cyan(text = text);
+  }
+  if (color_name == "yellow") {
+    return std::term::yellow(text = text);
+  }
+  if (color_name == "red") {
+    return std::term::red(text = text);
+  }
+  if (color_name == "bright_red") {
+    return std::term::bright_red(text = text);
+  }
+  return text;
+}
+
+// ============================================================================
+// LOGRECORD CLASS
+// ============================================================================
+
+pub class LogRecord {
+  pub let level: LogLevel;
+  pub let message: String;
+  pub let timestamp: Int64;
+  pub let logger_name: String;
+  pub let fields: Dict[String, String];
+  pub let file: String;
+  pub let line: Int32;
+}
+
+// ============================================================================
+// LOGFORMATTER BASE CLASS AND IMPLEMENTATIONS
+// ============================================================================
+
+pub class LogFormatter {
+  virtual fn format(record: LogRecord) -> String {
+    return record.message;
+  }
+}
+
+// PrettyFormatter: Beautiful colored output with timestamps
+pub class PrettyFormatter : LogFormatter {
+  pub var include_timestamp: Bool;
+  pub var include_logger: Bool;
+  pub var include_location: Bool;
+  pub var use_colors: Bool;
+  pub var timestamp_format: String;
+
+  override fn format(record: LogRecord) -> String {
+    var parts: List[String] = [];
+
+    // Timestamp
+    if (self.include_timestamp) {
+      let ts_str: String = format_timestamp(timestamp = record.timestamp, format = self.timestamp_format);
+      parts.push(item = "[${ts_str}]");
+    }
+
+    // Level (with color)
+    let level_str: String = level_to_string(level = record.level);
+    let level_padded: String = pad_right(text = level_str, width = 5);
+    if (self.use_colors) {
+      parts.push(item = apply_color(text = level_padded, level = record.level));
+    } else {
+      parts.push(item = level_padded);
+    }
+
+    // Logger name
+    if (self.include_logger) {
+      if (record.logger_name.length() > 0) {
+        parts.push(item = "[${record.logger_name}]");
+      }
+    }
+
+    // Location
+    if (self.include_location) {
+      if (record.file.length() > 0) {
+        parts.push(item = "(${record.file}:${record.line})");
+      }
+    }
+
+    // Message
+    parts.push(item = record.message);
+
+    // Structured fields
+    if (record.fields.size() > 0) {
+      let fields_str: String = format_fields(fields = record.fields);
+      parts.push(item = fields_str);
+    }
+
+    return join_strings(parts = parts, separator = " ");
+  }
+}
+
+// JsonFormatter: Structured JSON output
+pub class JsonFormatter : LogFormatter {
+  override fn format(record: LogRecord) -> String {
+    var json: Dict[String, String] = Dict::new();
+
+    json["timestamp"] = "${record.timestamp}";
+    json["level"] = level_to_string(level = record.level);
+    json["logger"] = record.logger_name;
+    json["message"] = record.message;
+
+    if (record.file.length() > 0) {
+      json["file"] = record.file;
+      json["line"] = "${record.line}";
+    }
+
+    // Merge in structured fields
+    let field_keys: List[String] = record.fields.keys();
+    for (key: String in field_keys) {
+      let value_opt: Option<String> = record.fields.get(key = key);
+      let value: String = match value_opt {
+        Option::Some(v: String) -> v,
+        Option::None -> ""
+      };
+      json[key] = value;
+    }
+
+    return dict_to_json_string(d = json);
+  }
+}
+
+// CompactFormatter: Minimal output
+pub class CompactFormatter : LogFormatter {
+  override fn format(record: LogRecord) -> String {
+    let level_str: String = level_to_string(level = record.level);
+    return "${level_str}: ${record.message}";
+  }
+}
+
+// ============================================================================
+// LOGHANDLER BASE CLASS AND IMPLEMENTATIONS
+// ============================================================================
+
+pub class LogHandler {
+  pub var formatter: LogFormatter;
+  pub var min_level: LogLevel;
+
+  virtual fn emit(record: LogRecord) -> Result<Bool, String> {
+    return Result::Ok(field0 = true);
+  }
+
+  virtual fn flush() -> Result<Bool, String> {
+    return Result::Ok(field0 = true);
+  }
+
+  virtual fn close() -> Result<Bool, String> {
+    return Result::Ok(field0 = true);
+  }
+
+  pub fn should_emit(record: LogRecord) -> Bool {
+    return level_to_value(level = record.level) >= level_to_value(level = self.min_level);
+  }
+}
+
+// ConsoleHandler: Writes to stdout/stderr
+pub class ConsoleHandler : LogHandler {
+  pub var use_stderr_for_errors: Bool;
+
+  override fn emit(record: LogRecord) -> Result<Bool, String> {
+    if (self.should_emit(record = record) == false) {
+      return Result::Ok(field0 = true);
+    }
+
+    let formatted: String = self.formatter.format(record = record);
+
+    // ERROR and FATAL go to stderr if configured
+    let is_error: Bool = match record.level {
+      LogLevel::Error -> true,
+      LogLevel::Fatal -> true,
+      LogLevel::Trace -> false,
+      LogLevel::Debug -> false,
+      LogLevel::Info -> false,
+      LogLevel::Warn -> false
+    };
+
+    if (self.use_stderr_for_errors) {
+      if (is_error) {
+        eprintln(value = formatted);
+      } else {
+        println(value = formatted);
+      }
+    } else {
+      println(value = formatted);
+    }
+
+    return Result::Ok(field0 = true);
+  }
+}
+
+// FileHandler: Writes to file with rotation support
+pub class FileHandler : LogHandler {
+  pub var file_path: String;
+  pub var current_fd: Int32;
+  pub var current_size: Int64;
+  pub var max_bytes: Int64;
+  pub var backup_count: Int32;
+  pub var is_open: Bool;
+
+  pub fn open() -> Result<Bool, String> {
+    if (self.is_open) {
+      return Result::Ok(field0 = true);
+    }
+
+    let fd_result: Result<Int32, String> = file_open(path = self.file_path, mode = "a");
+    let has_error: Bool = match fd_result {
+      Result::Ok(fd: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (has_error) {
+      return match fd_result {
+        Result::Ok(fd: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    }
+
+    self.current_fd = match fd_result {
+      Result::Ok(fd: Int32) -> fd,
+      Result::Err(err: String) -> -1
+    };
+
+    self.is_open = true;
+
+    // Get current file size
+    let size_result: Result<Int64, String> = file_size(path = self.file_path);
+    self.current_size = match size_result {
+      Result::Ok(size: Int64) -> size,
+      Result::Err(err: String) -> 0i64
+    };
+
+    return Result::Ok(field0 = true);
+  }
+
+  override fn emit(record: LogRecord) -> Result<Bool, String> {
+    if (self.should_emit(record = record) == false) {
+      return Result::Ok(field0 = true);
+    }
+
+    // Open file if not already open
+    if (self.is_open == false) {
+      let open_result: Result<Bool, String> = self.open();
+      let open_failed: Bool = match open_result {
+        Result::Ok(success: Bool) -> false,
+        Result::Err(err: String) -> true
+      };
+      if (open_failed) {
+        return open_result;
+      }
+    }
+
+    // Check if rotation is needed
+    if (self.should_rotate()) {
+      let rotate_result: Result<Bool, String> = self.rotate();
+      let rotate_failed: Bool = match rotate_result {
+        Result::Ok(success: Bool) -> false,
+        Result::Err(err: String) -> true
+      };
+      if (rotate_failed) {
+        return rotate_result;
+      }
+    }
+
+    // Format and write
+    let formatted: String = self.formatter.format(record = record);
+    let line: String = formatted + "\n";
+
+    let write_result: Result<Int32, String> = file_write(fd = self.current_fd, data = line);
+    let write_failed: Bool = match write_result {
+      Result::Ok(bytes: Int32) -> false,
+      Result::Err(err: String) -> true
+    };
+
+    if (write_failed) {
+      return match write_result {
+        Result::Ok(bytes: Int32) -> Result::Err(field0 = "impossible"),
+        Result::Err(err: String) -> Result::Err(field0 = err)
+      };
+    }
+
+    let bytes_written: Int32 = match write_result {
+      Result::Ok(bytes: Int32) -> bytes,
+      Result::Err(err: String) -> 0
+    };
+
+    self.current_size = self.current_size + cast(value = bytes_written, target = Int64);
+
+    return Result::Ok(field0 = true);
+  }
+
+  fn should_rotate() -> Bool {
+    if (self.max_bytes <= 0i64) {
+      return false;
+    }
+    return self.current_size >= self.max_bytes;
+  }
+
+  fn rotate() -> Result<Bool, String> {
+    // Close current file
+    let close_result: Result<Bool, String> = self.close();
+    let close_failed: Bool = match close_result {
+      Result::Ok(success: Bool) -> false,
+      Result::Err(err: String) -> true
+    };
+    if (close_failed) {
+      return close_result;
+    }
+
+    // Rename files: log.3 -> log.4, log.2 -> log.3, log.1 -> log.2, log -> log.1
+    var i: Int32 = self.backup_count;
+    while (i > 0) {
+      let old_path: String = if (i == 1) {
+        self.file_path
+      } else {
+        "${self.file_path}.${i - 1}"
+      };
+      let new_path: String = "${self.file_path}.${i}";
+
+      // Check if old file exists
+      if (file_exists(path = old_path)) {
+        let rename_result: Result<Bool, String> = file_rename(old_path = old_path, new_path = new_path);
+        // Ignore errors (file might not exist)
+      }
+
+      i = i - 1;
+    }
+
+    // Open new file
+    return self.open();
+  }
+
+  override fn flush() -> Result<Bool, String> {
+    // File operations are not buffered in our runtime, but we keep this for consistency
+    return Result::Ok(field0 = true);
+  }
+
+  override fn close() -> Result<Bool, String> {
+    if (self.is_open == false) {
+      return Result::Ok(field0 = true);
+    }
+
+    let close_result: Result<Bool, String> = file_close(fd = self.current_fd);
+    self.is_open = false;
+    self.current_fd = -1;
+    self.current_size = 0i64;
+
+    return close_result;
+  }
+}
+
+// BufferedHandler: Wraps another handler with buffering
+pub class BufferedHandler : LogHandler {
+  pub var delegate: LogHandler;
+  pub var buffer: List[LogRecord];
+  pub var buffer_size: Int32;
+
+  override fn emit(record: LogRecord) -> Result<Bool, String> {
+    if (self.should_emit(record = record) == false) {
+      return Result::Ok(field0 = true);
+    }
+
+    self.buffer.push(item = record);
+
+    if (self.buffer.length() >= self.buffer_size) {
+      return self.flush();
+    }
+
+    return Result::Ok(field0 = true);
+  }
+
+  override fn flush() -> Result<Bool, String> {
+    for (record: LogRecord in self.buffer) {
+      let emit_result: Result<Bool, String> = self.delegate.emit(record = record);
+      let emit_failed: Bool = match emit_result {
+        Result::Ok(success: Bool) -> false,
+        Result::Err(err: String) -> true
+      };
+      if (emit_failed) {
+        return emit_result;
+      }
+    }
+
+    self.buffer = [];
+
+    return self.delegate.flush();
+  }
+
+  override fn close() -> Result<Bool, String> {
+    let flush_result: Result<Bool, String> = self.flush();
+    return self.delegate.close();
+  }
+}
+
+// MultiHandler: Delegates to multiple handlers
+pub class MultiHandler : LogHandler {
+  pub var handlers: List[LogHandler];
+
+  override fn emit(record: LogRecord) -> Result<Bool, String> {
+    for (handler: LogHandler in self.handlers) {
+      let emit_result: Result<Bool, String> = handler.emit(record = record);
+      // Continue even if one handler fails
+    }
+    return Result::Ok(field0 = true);
+  }
+
+  override fn flush() -> Result<Bool, String> {
+    for (handler: LogHandler in self.handlers) {
+      let flush_result: Result<Bool, String> = handler.flush();
+    }
+    return Result::Ok(field0 = true);
+  }
+
+  override fn close() -> Result<Bool, String> {
+    for (handler: LogHandler in self.handlers) {
+      let close_result: Result<Bool, String> = handler.close();
+    }
+    return Result::Ok(field0 = true);
+  }
+}
+
+// NullHandler: Discards all logs
+pub class NullHandler : LogHandler {
+  override fn emit(record: LogRecord) -> Result<Bool, String> {
+    return Result::Ok(field0 = true);
+  }
+}
+
+// ============================================================================
+// LOGGER CLASS
+// ============================================================================
+
+pub class Logger {
+  pub let name: String;
+  pub var handlers: List[LogHandler];
+  pub var min_level: LogLevel;
+  pub var enabled: Bool;
+  pub var context_fields: Dict[String, String];
+
+  // Logging methods - simple
+  pub fn trace(msg: String) {
+    self.log(level = LogLevel::Trace, msg = msg, fields = Dict::new());
+  }
+
+  pub fn debug(msg: String) {
+    self.log(level = LogLevel::Debug, msg = msg, fields = Dict::new());
+  }
+
+  pub fn info(msg: String) {
+    self.log(level = LogLevel::Info, msg = msg, fields = Dict::new());
+  }
+
+  pub fn warn(msg: String) {
+    self.log(level = LogLevel::Warn, msg = msg, fields = Dict::new());
+  }
+
+  pub fn error(msg: String) {
+    self.log(level = LogLevel::Error, msg = msg, fields = Dict::new());
+  }
+
+  pub fn fatal(msg: String) {
+    self.log(level = LogLevel::Fatal, msg = msg, fields = Dict::new());
+  }
+
+  // Logging methods - with structured data
+  pub fn trace_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Trace, msg = msg, fields = fields);
+  }
+
+  pub fn debug_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Debug, msg = msg, fields = fields);
+  }
+
+  pub fn info_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Info, msg = msg, fields = fields);
+  }
+
+  pub fn warn_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Warn, msg = msg, fields = fields);
+  }
+
+  pub fn error_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Error, msg = msg, fields = fields);
+  }
+
+  pub fn fatal_with(msg: String, fields: Dict[String, String]) {
+    self.log(level = LogLevel::Fatal, msg = msg, fields = fields);
+  }
+
+  // Core logging method
+  fn log(level: LogLevel, msg: String, fields: Dict[String, String]) {
+    if (self.should_log(level = level) == false) {
+      return;
+    }
+
+    // Merge context fields with provided fields
+    var merged_fields: Dict[String, String] = Dict::new();
+
+    // Add context fields first
+    let context_keys: List[String] = self.context_fields.keys();
+    for (key: String in context_keys) {
+      let value_opt: Option<String> = self.context_fields.get(key = key);
+      let value: String = match value_opt {
+        Option::Some(v: String) -> v,
+        Option::None -> ""
+      };
+      merged_fields[key] = value;
+    }
+
+    // Add provided fields (can override context)
+    let field_keys: List[String] = fields.keys();
+    for (key: String in field_keys) {
+      let value_opt: Option<String> = fields.get(key = key);
+      let value: String = match value_opt {
+        Option::Some(v: String) -> v,
+        Option::None -> ""
+      };
+      merged_fields[key] = value;
+    }
+
+    // Create log record
+    let record: LogRecord = LogRecord.init(
+      level = level,
+      message = msg,
+      timestamp = std::time::now(),
+      logger_name = self.name,
+      fields = merged_fields,
+      file = "",
+      line = 0
+    );
+
+    // Emit to all handlers
+    for (handler: LogHandler in self.handlers) {
+      let emit_result: Result<Bool, String> = handler.emit(record = record);
+      // Silently ignore handler errors for now
+    }
+  }
+
+  fn should_log(level: LogLevel) -> Bool {
+    if (self.enabled == false) {
+      return false;
+    }
+    return level_to_value(level = level) >= level_to_value(level = self.min_level);
+  }
+
+  // Handler management
+  pub fn add_handler(handler: LogHandler) {
+    self.handlers.push(item = handler);
+  }
+
+  pub fn clear_handlers() {
+    self.handlers = [];
+  }
+
+  pub fn set_level(level: LogLevel) {
+    self.min_level = level;
+  }
+
+  // Context management
+  pub fn add_context(key: String, value: String) {
+    self.context_fields[key] = value;
+  }
+
+  pub fn remove_context(key: String) {
+    self.context_fields.remove(key = key);
+  }
+
+  pub fn clear_context() {
+    self.context_fields = Dict::new();
+  }
+
+  // Utilities
+  pub fn is_enabled_for(level: LogLevel) -> Bool {
+    return self.should_log(level = level);
+  }
+
+  pub fn flush() {
+    for (handler: LogHandler in self.handlers) {
+      let flush_result: Result<Bool, String> = handler.flush();
+    }
+  }
+
+  pub fn close() {
+    for (handler: LogHandler in self.handlers) {
+      let close_result: Result<Bool, String> = handler.close();
+    }
+  }
+}
+
+// ============================================================================
+// HELPER FUNCTIONS
+// ============================================================================
+
+fn format_timestamp(timestamp: Int64, format: String) -> String {
+  // Simple timestamp formatting
+  // For now, just return the raw timestamp
+  // TODO: Implement proper date/time formatting when datetime module is more mature
+  return "${timestamp}";
+}
+
+fn pad_right(text: String, width: Int32) -> String {
+  let current_len: Int32 = text.length();
+  if (current_len >= width) {
+    return text;
+  }
+
+  var result: String = text;
+  var i: Int32 = current_len;
+  while (i < width) {
+    result = result + " ";
+    i = i + 1;
+  }
+  return result;
+}
+
+fn format_fields(fields: Dict[String, String]) -> String {
+  let keys: List[String] = fields.keys();
+  if (keys.length() == 0) {
+    return "";
+  }
+
+  var parts: List[String] = [];
+  for (key: String in keys) {
+    let value_opt: Option<String> = fields.get(key = key);
+    let value: String = match value_opt {
+      Option::Some(v: String) -> v,
+      Option::None -> ""
+    };
+    parts.push(item = "${key}=${value}");
+  }
+
+  return "{" + join_strings(parts = parts, separator = ", ") + "}";
+}
+
+fn join_strings(parts: List[String], separator: String) -> String {
+  if (parts.length() == 0) {
+    return "";
+  }
+
+  var result: String = "";
+  var i: Int32 = 0;
+  for (part: String in parts) {
+    if (i > 0) {
+      result = result + separator;
+    }
+    result = result + part;
+    i = i + 1;
+  }
+  return result;
+}
+
+fn dict_to_json_string(d: Dict[String, String]) -> String {
+  let keys: List[String] = d.keys();
+  if (keys.length() == 0) {
+    return "{}";
+  }
+
+  var parts: List[String] = [];
+  for (key: String in keys) {
+    let value_opt: Option<String> = d.get(key = key);
+    let value: String = match value_opt {
+      Option::Some(v: String) -> v,
+      Option::None -> ""
+    };
+    // Escape quotes in value
+    let escaped_value: String = value.replace(old = "\"", new = "\\\"");
+    parts.push(item = "\"${key}\": \"${escaped_value}\"");
+  }
+
+  return "{" + join_strings(parts = parts, separator = ", ") + "}";
+}
+
+// ============================================================================
+// CONVENIENCE API
+// ============================================================================
+
+// NOTE: Module-level convenience functions (logging::info(), etc.) are not yet
+// implemented because Plat does not currently support module-level mutable variables.
+//
+// Future enhancement: Once Plat supports module-level state, add convenience functions:
+//   - logging::info(msg: String)
+//   - logging::error(msg: String), etc.
+//   - logging::info_with(msg: String, fields: Dict[String, String])
+//   - logging::get_logger(name: String) -> Logger
+//
+// For now, use the OOP API directly (see examples in tests below)
+
+// ============================================================================
+// TESTS
+// ============================================================================
+
+test logging_tests {
+  fn test_log_levels() {
+    let trace_val: Int32 = level_to_value(level = LogLevel::Trace);
+    let debug_val: Int32 = level_to_value(level = LogLevel::Debug);
+    let info_val: Int32 = level_to_value(level = LogLevel::Info);
+    let warn_val: Int32 = level_to_value(level = LogLevel::Warn);
+    let error_val: Int32 = level_to_value(level = LogLevel::Error);
+    let fatal_val: Int32 = level_to_value(level = LogLevel::Fatal);
+
+    assert(condition = trace_val < debug_val, message = "Trace should be less than Debug");
+    assert(condition = debug_val < info_val, message = "Debug should be less than Info");
+    assert(condition = info_val < warn_val, message = "Info should be less than Warn");
+    assert(condition = warn_val < error_val, message = "Warn should be less than Error");
+    assert(condition = error_val < fatal_val, message = "Error should be less than Fatal");
+  }
+
+  fn test_level_to_string() {
+    let trace_str: String = level_to_string(level = LogLevel::Trace);
+    let info_str: String = level_to_string(level = LogLevel::Info);
+    let error_str: String = level_to_string(level = LogLevel::Error);
+
+    assert(condition = trace_str == "TRACE", message = "Trace should convert to TRACE");
+    assert(condition = info_str == "INFO", message = "Info should convert to INFO");
+    assert(condition = error_str == "ERROR", message = "Error should convert to ERROR");
+  }
+
+  fn test_level_from_string() {
+    let info_opt: Option<LogLevel> = level_from_string(s = "INFO");
+    let has_info: Bool = match info_opt {
+      Option::Some(level: LogLevel) -> true,
+      Option::None -> false
+    };
+    assert(condition = has_info, message = "Should parse INFO");
+
+    let invalid_opt: Option<LogLevel> = level_from_string(s = "INVALID");
+    let has_invalid: Bool = match invalid_opt {
+      Option::Some(level: LogLevel) -> true,
+      Option::None -> false
+    };
+    assert(condition = has_invalid == false, message = "Should not parse INVALID");
+  }
+
+  fn test_logger_filtering() {
+    let logger: Logger = Logger.init(
+      name = "test",
+      handlers = [],
+      min_level = LogLevel::Warn,
+      enabled = true,
+      context_fields = Dict::new()
+    );
+
+    assert(condition = logger.is_enabled_for(level = LogLevel::Trace) == false, message = "Trace should be filtered");
+    assert(condition = logger.is_enabled_for(level = LogLevel::Debug) == false, message = "Debug should be filtered");
+    assert(condition = logger.is_enabled_for(level = LogLevel::Info) == false, message = "Info should be filtered");
+    assert(condition = logger.is_enabled_for(level = LogLevel::Warn), message = "Warn should not be filtered");
+    assert(condition = logger.is_enabled_for(level = LogLevel::Error), message = "Error should not be filtered");
+    assert(condition = logger.is_enabled_for(level = LogLevel::Fatal), message = "Fatal should not be filtered");
+  }
+
+  fn test_compact_formatter() {
+    let formatter: CompactFormatter = CompactFormatter.init();
+    let record: LogRecord = LogRecord.init(
+      level = LogLevel::Info,
+      message = "Test message",
+      timestamp = 1234567890i64,
+      logger_name = "test",
+      fields = Dict::new(),
+      file = "",
+      line = 0
+    );
+
+    let formatted: String = formatter.format(record = record);
+    assert(condition = formatted == "INFO: Test message", message = "Compact format should be 'LEVEL: message'");
+  }
+
+  fn test_structured_logging() {
+    let logger: Logger = Logger.init(
+      name = "test",
+      handlers = [],
+      min_level = LogLevel::Info,
+      enabled = true,
+      context_fields = Dict::new()
+    );
+
+    let fields: Dict[String, String] = Dict::new();
+    fields["user_id"] = "12345";
+    fields["action"] = "login";
+
+    // Just test that it doesn't crash
+    logger.info_with(msg = "User logged in", fields = fields);
+  }
+
+  fn test_context_fields() {
+    let logger: Logger = Logger.init(
+      name = "test",
+      handlers = [],
+      min_level = LogLevel::Info,
+      enabled = true,
+      context_fields = Dict::new()
+    );
+
+    logger.add_context(key = "request_id", value = "abc123");
+    logger.add_context(key = "user", value = "alice");
+
+    let context_size: Int32 = logger.context_fields.size();
+    assert(condition = context_size == 2, message = "Should have 2 context fields");
+
+    logger.clear_context();
+    let cleared_size: Int32 = logger.context_fields.size();
+    assert(condition = cleared_size == 0, message = "Context should be cleared");
+  }
+
+  fn test_null_handler() {
+    let handler: NullHandler = NullHandler.init(
+      formatter = CompactFormatter.init(),
+      min_level = LogLevel::Info
+    );
+
+    let record: LogRecord = LogRecord.init(
+      level = LogLevel::Info,
+      message = "Test",
+      timestamp = 0i64,
+      logger_name = "test",
+      fields = Dict::new(),
+      file = "",
+      line = 0
+    );
+
+    let result: Result<Bool, String> = handler.emit(record = record);
+    let success: Bool = match result {
+      Result::Ok(val: Bool) -> val,
+      Result::Err(err: String) -> false
+    };
+    assert(condition = success, message = "NullHandler should always succeed");
+  }
+}

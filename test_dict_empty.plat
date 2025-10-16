@@ -1,5 +1,0 @@
-fn main() -> Int32 {
-  var obj: Dict[String, Int32] = {};
-  print(value = "Empty dict created!");
-  return 0;
-}

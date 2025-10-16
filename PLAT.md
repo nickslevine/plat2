@@ -277,6 +277,38 @@ print(value = term::bold(text = term::blue(text = "Important")));
 **Background:** `bg_red`, `bg_green`, etc.
 **Utilities:** `reset()`, `clear()`
 
+### Logging (std::logging) ⚠️ Work in Progress
+
+**NOTE:** The logging module is currently under development and not yet functional due to compiler limitations.
+
+**Design Overview:**
+- **Log Levels**: TRACE, DEBUG, INFO, WARN, ERROR, FATAL
+- **Formatters**: PrettyFormatter (colored), JsonFormatter, CompactFormatter
+- **Handlers**: ConsoleHandler, FileHandler (with rotation), BufferedHandler, MultiHandler, NullHandler
+- **Features**: Structured logging with `Dict[String, String]`, context fields, level filtering, file rotation
+
+**Planned API (OOP)**:
+```plat
+use std::logging;
+
+// Create logger with handler
+let formatter: std::logging::PrettyFormatter = std::logging::PrettyFormatter.init(...);
+let handler: std::logging::ConsoleHandler = std::logging::ConsoleHandler.init(...);
+let logger: std::logging::Logger = std::logging::Logger.init(...);
+logger.add_handler(handler = handler);
+
+// Log messages
+logger.info(msg = "Application started");
+logger.error(msg = "An error occurred");
+
+// Structured logging
+let fields: Dict[String, String] = Dict::new();
+fields["user"] = "alice";
+logger.info_with(msg = "User action", fields = fields);
+```
+
+**Status**: Implementation complete but awaiting compiler fixes for complex class hierarchies and polymorphism.
+
 ---
 
 ## Testing & Benchmarking

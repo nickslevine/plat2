@@ -1,11 +1,8 @@
 ## Next
 
-Edit down CLAUDE.md
-
 ## stdlib
 * logging package  
 * cli/tui framework
-* progress bar 
 * serde etc. 
 * env vars
 * networking
