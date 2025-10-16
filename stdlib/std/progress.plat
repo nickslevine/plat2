@@ -1,0 +1,262 @@
+mod std::progress;
+
+use std::time;
+use std::term;
+
+// ProgressBar provides a visual progress indicator for long-running operations
+// Inspired by tqdm (Python) and indicatif (Rust)
+pub class ProgressBar {
+  let total: Int64;
+  var current: Int64;
+  let start_time: Int64;
+  var last_update_time: Int64;
+  var message: String;
+  let bar_width: Int32;
+  var finished: Bool;
+
+  // Create a new progress bar
+  init(total: Int64) -> ProgressBar {
+    self.total = total;
+    self.current = 0i64;
+    self.start_time = std::time::now();
+    self.last_update_time = self.start_time;
+    self.message = "";
+    self.bar_width = 40;
+    self.finished = false;
+    return self;
+  }
+
+  // Set a custom message to display alongside the progress bar
+  pub fn set_message(msg: String) {
+    self.message = msg;
+  }
+
+  // Update progress by incrementing the counter
+  pub fn inc() {
+    self.set_position(pos = self.current + 1i64);
+  }
+
+  // Update progress by a specific delta
+  pub fn inc_by(delta: Int64) {
+    self.set_position(pos = self.current + delta);
+  }
+
+  // Set the current position directly
+  pub fn set_position(pos: Int64) {
+    self.current = pos;
+
+    if (self.finished) {
+      return;
+    }
+
+    let now: Int64 = std::time::now();
+    let elapsed_ms: Int64 = now - self.last_update_time;
+
+    // Update display every 100ms or when complete
+    var should_render: Bool = false;
+    if (elapsed_ms >= 100i64) {
+      should_render = true;
+    }
+    if (self.current >= self.total) {
+      should_render = true;
+    }
+
+    if (should_render) {
+      self.render();
+      self.last_update_time = now;
+    }
+
+    if (self.current >= self.total) {
+      self.finish();
+    }
+  }
+
+  // Mark the progress bar as finished
+  pub fn finish() {
+    if (self.finished == false) {
+      self.current = self.total;
+      self.render();
+      print(value = "");  // New line after completion
+      self.finished = true;
+    }
+  }
+
+  // Render the progress bar to stdout
+  fn render() {
+    let percent: Int64 = 0i64;
+    if (self.total > 0i64) {
+      percent = (self.current * 100i64) / self.total;
+    }
+
+    // Calculate elapsed time
+    let now: Int64 = std::time::now();
+    let elapsed_ms: Int64 = now - self.start_time;
+    let elapsed_s: Int64 = elapsed_ms / 1000i64;
+
+    // Calculate ETA
+    let eta_str: String = self.format_eta(elapsed_ms = elapsed_ms);
+
+    // Build the progress bar
+    let filled_width: Int32 = cast(value = (self.current * cast(value = self.bar_width, target = Int64)) / self.total, target = Int32);
+    let empty_width: Int32 = self.bar_width - filled_width;
+
+    let bar: String = self.build_bar_string(filled = filled_width, empty = empty_width);
+
+    // Format the output
+    let output: String = "";
+    if (self.message.length() > 0) {
+      output = "${self.message} ";
+    }
+
+    let current_str: String = self.format_number(n = self.current);
+    let total_str: String = self.format_number(n = self.total);
+    let percent_str: String = self.format_percent(p = percent);
+
+    output = "${output}${std::term::cyan(text = bar)} ${percent_str}% ${current_str}/${total_str} ${eta_str}";
+
+    // Clear line and print
+    print_no_newline(value = "\r\x1b[K${output}");
+    flush_stdout();
+  }
+
+  // Build the bar string with filled and empty sections
+  fn build_bar_string(filled: Int32, empty: Int32) -> String {
+    var bar: String = "[";
+
+    var i: Int32 = 0;
+    for (i: Int32 in 0..filled) {
+      bar = "${bar}=";
+    }
+
+    if (filled < self.bar_width) {
+      if (self.current < self.total) {
+        bar = "${bar}>";
+        empty = empty - 1;
+      }
+    }
+
+    i = 0;
+    for (i: Int32 in 0..empty) {
+      bar = "${bar} ";
+    }
+
+    bar = "${bar}]";
+    return bar;
+  }
+
+  // Format ETA string
+  fn format_eta(elapsed_ms: Int64) -> String {
+    if (self.current == 0i64) {
+      return "--:--";
+    }
+    if (self.total == 0i64) {
+      return "--:--";
+    }
+
+    let rate: Int64 = (self.current * 1000i64) / elapsed_ms;  // items per second
+    if (rate == 0i64) {
+      return "--:--";
+    }
+
+    let remaining: Int64 = self.total - self.current;
+    let eta_seconds: Int64 = remaining / rate;
+
+    return self.format_duration(seconds = eta_seconds);
+  }
+
+  // Format duration as mm:ss or HH:mm:ss
+  fn format_duration(seconds: Int64) -> String {
+    let hours: Int64 = seconds / 3600i64;
+    let minutes: Int64 = (seconds % 3600i64) / 60i64;
+    let secs: Int64 = seconds % 60i64;
+
+    if (hours > 0i64) {
+      return "${hours}:${self.pad_number(n = minutes)}:${self.pad_number(n = secs)}";
+    }
+
+    return "${minutes}:${self.pad_number(n = secs)}";
+  }
+
+  // Pad a number to 2 digits
+  fn pad_number(n: Int64) -> String {
+    if (n < 10i64) {
+      return "0${n}";
+    }
+    return "${n}";
+  }
+
+  // Format a number with thousands separators
+  fn format_number(n: Int64) -> String {
+    let s: String = "${n}";
+    let len: Int32 = s.length();
+
+    if (len <= 3) {
+      return s;
+    }
+
+    // Simple formatting for now - just return the string
+    // TODO: Add thousands separators when string manipulation is more powerful
+    return s;
+  }
+
+  // Format percentage to fixed width
+  fn format_percent(p: Int64) -> String {
+    if (p < 10i64) {
+      return "  ${p}";
+    } else if (p < 100i64) {
+      return " ${p}";
+    }
+    return "${p}";
+  }
+}
+
+// Helper function to create and return a progress bar
+pub fn progress_bar(total: Int64) -> ProgressBar {
+  return ProgressBar.init(total = total);
+}
+
+// Helper function to create a progress bar with a message
+pub fn progress_bar_with_message(total: Int64, message: String) -> ProgressBar {
+  let pb: ProgressBar = ProgressBar.init(total = total);
+  pb.set_message(msg = message);
+  return pb;
+}
+
+test progress_operations {
+  fn test_progress_bar_creation() {
+    let pb: ProgressBar = progress_bar(total = 100i64);
+    assert(condition = pb.total == 100i64, message = "Total should be 100");
+    assert(condition = pb.current == 0i64, message = "Current should start at 0");
+    assert(condition = pb.finished == false, message = "Should not be finished initially");
+  }
+
+  fn test_progress_bar_increment() {
+    let pb: ProgressBar = progress_bar(total = 10i64);
+    pb.inc();
+    assert(condition = pb.current == 1i64, message = "Current should be 1 after inc");
+
+    pb.inc_by(delta = 3i64);
+    assert(condition = pb.current == 4i64, message = "Current should be 4 after inc_by(3)");
+  }
+
+  fn test_progress_bar_set_position() {
+    let pb: ProgressBar = progress_bar(total = 100i64);
+    pb.set_position(pos = 50i64);
+    assert(condition = pb.current == 50i64, message = "Current should be 50 after set_position");
+  }
+
+  fn test_progress_bar_with_message() {
+    let pb: ProgressBar = progress_bar_with_message(total = 100i64, message = "Processing");
+    assert(condition = pb.message == "Processing", message = "Message should be set");
+
+    pb.set_message(msg = "Updated");
+    assert(condition = pb.message == "Updated", message = "Message should be updated");
+  }
+
+  fn test_progress_bar_finish() {
+    let pb: ProgressBar = progress_bar(total = 10i64);
+    pb.set_position(pos = 10i64);
+    assert(condition = pb.finished == true, message = "Should be finished when reaching total");
+    assert(condition = pb.current == 10i64, message = "Current should equal total");
+  }
+}

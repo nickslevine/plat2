@@ -206,6 +206,32 @@
   - Simpler API (stdlib classes handle cleanup automatically)
   - Zero runtime overhead (finalizers only run during GC)
 
+### Console I/O
+- **Built-in Functions**:
+  - `print(value: String) -> Unit` - Print a string to stdout with a newline
+  - `print_no_newline(value: String) -> Unit` - Print a string to stdout without a newline
+  - `flush_stdout() -> Unit` - Flush the stdout buffer
+- **Use Cases**:
+  - Progress bars and spinners (print without newline, then overwrite with `\r`)
+  - Real-time status updates
+  - Custom formatted output
+- **ANSI Escape Sequences**: Plat supports `\xHH` escape sequences (e.g., `\x1b` for ESC)
+  - `\r` - Carriage return (move cursor to start of line)
+  - `\x1b[K` - Clear from cursor to end of line
+  - `\x1b[2J\x1b[H` - Clear screen and move cursor to home
+- **Example**:
+  ```plat
+  // Simple progress indicator
+  print_no_newline(value = "Processing... ");
+  flush_stdout();
+  // ... do work ...
+  print(value = "Done!");
+
+  // Overwriting line (progress bar style)
+  print_no_newline(value = "\r\x1b[KProgress: 50%");
+  flush_stdout();
+  ```
+
 ### Testing
 - **Test Blocks**: `test test_block_name { ... }` groups related tests (snake_case identifier required)
 - **Test Functions**: Functions starting with `test_` are automatically discovered and run
@@ -375,6 +401,12 @@ plat2/
   - **STATUS**: Fully working with spawn blocks returning List[T]
   - Foundation for future `parallel_for_each()` and `parallel_map()` syntactic sugar
   - See test files: `test_chunk_option.plat`, `test_chunk_int.plat`, `test_task_list_literal.plat`
+
+- **Console I/O:**
+  - `print_no_newline(value: String)` for output without newline
+  - `flush_stdout()` for flushing stdout buffer
+  - Support for ANSI escape sequences (`\r`, `\x1b[K`, etc.)
+  - Enables progress bars, spinners, and dynamic console output
 
 **📋 TODO (High Priority):**
 

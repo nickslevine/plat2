@@ -1,8 +1,8 @@
 ## Next
 
+Edit down CLAUDE.md
 
 ## stdlib
-* colored printing 
 * logging package  
 * cli/tui framework
 * progress bar 
@@ -150,3 +150,4 @@ sqlite
 
 * caching
 * double check finalizers for non-regex modules (each file descriptors, etc.)
+make sure there are simple functions for tqdm, requests.get, etc. 

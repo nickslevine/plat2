@@ -2,6 +2,7 @@ use std::ffi::CStr;
 use std::os::raw::c_char;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{self, Write};
 use super::gc_bindings::{gc_alloc, init_gc, gc_collect, gc_stats};
 
 static GC_INIT: Once = Once::new();
@@ -30,6 +31,38 @@ pub extern "C" fn plat_print(str_ptr: *const c_char) {
             }
         }
     }
+}
+
+/// C-compatible print function without newline
+///
+/// # Safety
+/// This function is unsafe because it deals with raw pointers from generated code
+#[no_mangle]
+pub extern "C" fn plat_print_no_newline(str_ptr: *const c_char) {
+    if str_ptr.is_null() {
+        print!("<null>");
+        let _ = io::stdout().flush();
+        return;
+    }
+
+    unsafe {
+        match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => {
+                print!("{}", s);
+                let _ = io::stdout().flush();
+            }
+            Err(_) => {
+                print!("<invalid UTF-8>");
+                let _ = io::stdout().flush();
+            }
+        }
+    }
+}
+
+/// Flush stdout buffer
+#[no_mangle]
+pub extern "C" fn plat_flush_stdout() {
+    let _ = io::stdout().flush();
 }
 
 /// C-compatible assert function for testing

@@ -3183,6 +3183,41 @@ impl TypeChecker {
                     return Ok(HirType::Bool);
                 }
 
+                // Handle built-in print_no_newline function
+                if function == "print_no_newline" {
+                    // print_no_newline(value: String) -> Unit
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "print_no_newline requires exactly 1 argument: 'value'".to_string()
+                        ));
+                    }
+
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| DiagnosticError::Type("print_no_newline requires a 'value' parameter".to_string()))?;
+
+                    let value_type = self.check_expression(&value_arg.value, None)?;
+
+                    if value_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("print_no_newline 'value' parameter must be String, got {:?}", value_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Unit);
+                }
+
+                // Handle built-in flush_stdout function
+                if function == "flush_stdout" {
+                    // flush_stdout() -> Unit
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "flush_stdout requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Unit);
+                }
+
                 // Handle built-in datetime_from_millis function
                 if function == "datetime_from_millis" {
                     // datetime_from_millis(millis: Int64) -> Int64

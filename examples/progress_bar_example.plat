@@ -1,0 +1,95 @@
+use std::progress;
+use std::time;
+
+fn simulate_work() {
+  // Simulate some work by sleeping
+  std::time::sleep_millis(ms = 10i64);
+}
+
+fn main() -> Int32 {
+  print(value = "=== Progress Bar Examples ===");
+  print(value = "");
+
+  // Example 1: Simple progress bar
+  print(value = "Example 1: Simple progress bar");
+  let pb1: std::progress::ProgressBar = std::progress::progress_bar(total = 100i64);
+
+  var i: Int64 = 0i64;
+  for (i: Int64 in 0i64..100i64) {
+    pb1.inc();
+    simulate_work();
+  }
+  print(value = "");
+
+  // Example 2: Progress bar with message
+  print(value = "Example 2: Progress bar with custom message");
+  let pb2: std::progress::ProgressBar = std::progress::progress_bar_with_message(
+    total = 50i64,
+    message = "Downloading"
+  );
+
+  i = 0i64;
+  for (i: Int64 in 0i64..50i64) {
+    pb2.inc();
+    simulate_work();
+  }
+  print(value = "");
+
+  // Example 3: Progress bar with dynamic message updates
+  print(value = "Example 3: Dynamic message updates");
+  let pb3: std::progress::ProgressBar = std::progress::progress_bar(total = 75i64);
+
+  i = 0i64;
+  for (i: Int64 in 0i64..25i64) {
+    pb3.set_message(msg = "Phase 1");
+    pb3.inc();
+    simulate_work();
+  }
+
+  for (i: Int64 in 25i64..50i64) {
+    pb3.set_message(msg = "Phase 2");
+    pb3.inc();
+    simulate_work();
+  }
+
+  for (i: Int64 in 50i64..75i64) {
+    pb3.set_message(msg = "Phase 3");
+    pb3.inc();
+    simulate_work();
+  }
+  print(value = "");
+
+  // Example 4: Progress bar with inc_by
+  print(value = "Example 4: Increment by custom amounts");
+  let pb4: std::progress::ProgressBar = std::progress::progress_bar_with_message(
+    total = 100i64,
+    message = "Processing batches"
+  );
+
+  i = 0i64;
+  for (i: Int64 in 0i64..10i64) {
+    pb4.inc_by(delta = 10i64);
+    std::time::sleep_millis(ms = 50i64);
+  }
+  print(value = "");
+
+  // Example 5: Large numbers
+  print(value = "Example 5: Large dataset");
+  let pb5: std::progress::ProgressBar = std::progress::progress_bar_with_message(
+    total = 1000i64,
+    message = "Processing items"
+  );
+
+  i = 0i64;
+  for (i: Int64 in 0i64..1000i64) {
+    pb5.inc();
+    if (i % 10i64 == 0i64) {
+      simulate_work();
+    }
+  }
+  print(value = "");
+
+  print(value = "All examples completed!");
+
+  return 0;
+}

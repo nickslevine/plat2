@@ -5292,6 +5292,48 @@ impl CodeGenerator {
                     return Ok(builder.ins().iconst(I32, 1));
                 }
 
+                // Handle built-in print_no_newline function
+                if function == "print_no_newline" {
+                    // print_no_newline(value: String) -> Unit
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("print_no_newline missing 'value' parameter".to_string()))?;
+
+                    let value_val = Self::generate_expression_helper(builder, &value_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // String pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_print_no_newline", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    builder.ins().call(func_ref, &[value_val]);
+                    // Return unit (represented as 0)
+                    return Ok(builder.ins().iconst(I32, 0));
+                }
+
+                // Handle built-in flush_stdout function
+                if function == "flush_stdout" {
+                    // flush_stdout() -> Unit
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_flush_stdout", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    builder.ins().call(func_ref, &[]);
+                    // Return unit (represented as 0)
+                    return Ok(builder.ins().iconst(I32, 0));
+                }
+
                 // Handle built-in datetime_from_millis function
                 if function == "datetime_from_millis" {
                     // datetime_from_millis(millis: Int64) -> Int64

@@ -1,0 +1,147 @@
+// Simple standalone progress bar implementation
+// Inspired by tqdm and indicatif
+
+class ProgressBar {
+  let total: Int64;
+  var current: Int64;
+  let start_time: Int64;
+  var last_update_time: Int64;
+  var message: String;
+  let bar_width: Int32;
+  var finished: Bool;
+
+  pub fn inc() {
+    self.set_position(pos = self.current + 1i64);
+  }
+
+  pub fn set_position(pos: Int64) {
+    self.current = pos;
+
+    if (self.finished) {
+      return;
+    }
+
+    let now: Int64 = time_now();
+    let elapsed_ms: Int64 = now - self.last_update_time;
+
+    // Update display every 100ms or when complete
+    var should_render: Bool = false;
+    if (elapsed_ms >= 100i64) {
+      should_render = true;
+    }
+    if (self.current >= self.total) {
+      should_render = true;
+    }
+
+    if (should_render) {
+      self.render();
+      self.last_update_time = now;
+    }
+
+    if (self.current >= self.total) {
+      self.finish();
+    }
+  }
+
+  fn finish() {
+    if (self.finished == false) {
+      self.current = self.total;
+      self.render();
+      print(value = "");
+      self.finished = true;
+    }
+  }
+
+  fn render() {
+    let percent: Int64 = 0i64;
+    if (self.total > 0i64) {
+      percent = (self.current * 100i64) / self.total;
+    }
+
+    // Build progress bar
+    let filled_width: Int32 = cast(value = (self.current * cast(value = self.bar_width, target = Int64)) / self.total, target = Int32);
+    let empty_width: Int32 = self.bar_width - filled_width;
+    let bar: String = self.build_bar(filled = filled_width, empty = empty_width);
+
+    // Format output
+    var output: String = "";
+    if (self.message.length() > 0) {
+      output = "${self.message} ";
+    }
+
+    output = "${output}${bar} ${percent}% ${self.current}/${self.total}";
+
+    // Clear line and print
+    print_no_newline(value = "\r\x1b[K${output}");
+    flush_stdout();
+  }
+
+  fn build_bar(filled: Int32, empty: Int32) -> String {
+    var bar: String = "[";
+
+    var i: Int32 = 0;
+    for (i: Int32 in 0..filled) {
+      bar = "${bar}=";
+    }
+
+    if (filled < self.bar_width) {
+      if (self.current < self.total) {
+        bar = "${bar}>";
+      }
+    }
+
+    i = 0;
+    for (i: Int32 in 0..empty) {
+      bar = "${bar} ";
+    }
+
+    bar = "${bar}]";
+    return bar;
+  }
+}
+
+fn create_progress_bar(total: Int64, message: String) -> ProgressBar {
+  return ProgressBar.init(
+    total = total,
+    current = 0i64,
+    start_time = time_now(),
+    last_update_time = time_now(),
+    message = message,
+    bar_width = 40,
+    finished = false
+  );
+}
+
+fn simulate_work() {
+  time_sleep(millis = 10i64);
+}
+
+fn main() -> Int32 {
+  print(value = "=== Progress Bar Demo ===");
+  print(value = "");
+
+  // Example 1: Simple progress
+  print(value = "Example 1: Processing items");
+  let pb1: ProgressBar = create_progress_bar(total = 100i64, message = "Processing");
+
+  var i: Int64 = 0i64;
+  for (i: Int64 in 0i64..100i64) {
+    pb1.inc();
+    simulate_work();
+  }
+  print(value = "");
+
+  // Example 2: Faster progress
+  print(value = "Example 2: Downloading files");
+  let pb2: ProgressBar = create_progress_bar(total = 50i64, message = "Download");
+
+  i = 0i64;
+  for (i: Int64 in 0i64..50i64) {
+    pb2.inc();
+    simulate_work();
+  }
+  print(value = "");
+
+  print(value = "All examples completed!");
+  return 0;
+}
