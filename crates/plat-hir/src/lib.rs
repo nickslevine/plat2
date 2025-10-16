@@ -1366,6 +1366,33 @@ impl TypeChecker {
             }
         }
 
+        // Inherit methods from parent class (if any)
+        if let Some(parent_name) = &class_decl.parent_class {
+            if let Some(parent_class) = self.classes.get(parent_name) {
+                eprintln!("DEBUG collect_class_info: Inheriting methods from parent '{}' to child '{}'", parent_name, qualified_class_name);
+
+                // Inherit all parent methods that are not already defined in child
+                for (method_name, parent_method) in &parent_class.methods {
+                    if !methods.contains_key(method_name) {
+                        eprintln!("DEBUG collect_class_info: Inheriting method '{}' from parent '{}'", method_name, parent_name);
+                        methods.insert(method_name.clone(), parent_method.clone());
+
+                        // Also register in global functions map with child's qualified name
+                        let child_method_name = format!("{}::{}", class_decl.name, method_name);
+                        self.functions.insert(child_method_name, parent_method.clone());
+                    }
+                }
+
+                // Inherit virtual methods that are not overridden
+                for (method_name, parent_virtual_method) in &parent_class.virtual_methods {
+                    if !virtual_methods.contains_key(method_name) {
+                        eprintln!("DEBUG collect_class_info: Inheriting virtual method '{}' from parent '{}'", method_name, parent_name);
+                        virtual_methods.insert(method_name.clone(), parent_virtual_method.clone());
+                    }
+                }
+            }
+        }
+
         // Update the existing class info with the collected fields and methods
         let class_info = ClassInfo {
             name: qualified_class_name.clone(),  // Use fully qualified name

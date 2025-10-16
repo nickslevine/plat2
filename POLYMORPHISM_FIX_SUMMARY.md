@@ -111,6 +111,7 @@ Test 5: Variable reassignment
 
 ✅ **Virtual methods** - `virtual fn method()` in base class
 ✅ **Method overriding** - `override fn method()` in derived class
+✅ **Method inheritance** - Child classes automatically inherit parent methods ✨ **NEW!**
 ✅ **Polymorphic assignment** - `let animal: Animal = Dog.init(...)`
 ✅ **Dynamic dispatch** - Correct method called based on actual object type
 ✅ **Multiple virtual methods** - Multiple methods can be virtual/overridden
@@ -119,15 +120,26 @@ Test 5: Variable reassignment
 
 ---
 
-## Remaining Limitations
+## Method Inheritance (FIXED!)
 
-❌ **Method inheritance** - Child classes do NOT inherit parent methods automatically
+✅ **Method inheritance NOW WORKING** - Child classes automatically inherit all parent methods!
 
-**Impact**: Each child class must redeclare all methods. Can override virtual methods but won't get non-virtual methods from parent.
+**Status**: **FULLY IMPLEMENTED** (October 16, 2025)
 
-**Workaround**: Explicitly declare all needed methods in child class.
+### What Was Fixed
 
-**Example**:
+**HIR Phase** (plat-hir/src/lib.rs:1369-1394):
+- After collecting methods from child class, walk up inheritance hierarchy
+- Copy all parent methods not overridden by child into child's method table
+- Register inherited methods in global function namespace
+- Handle both regular methods and virtual methods
+
+**Codegen Phase** (plat-codegen/src/lib.rs:111-131, 7338-7346):
+- Added `find_method_implementation()` helper to walk inheritance chain
+- When method not found on child class, search parent classes recursively
+- Enables correct method resolution for inherited methods at runtime
+
+### Example (Now Works!)
 ```plat
 class Animal {
   pub fn get_name() -> String {  // Non-virtual method
@@ -137,10 +149,13 @@ class Animal {
 }
 
 class Dog : Animal {
-  // ❌ Does NOT inherit get_name() - won't compile if called
+  // ✅ Automatically inherits get_name() - can be called!
   // ✅ Can override speak()
   pub override fn speak() -> String { ... }
 }
+
+let dog = Dog.init(...);
+dog.get_name();  // ✅ Works! Inherited from Animal
 ```
 
 ---
@@ -150,6 +165,7 @@ class Dog : Animal {
 1. **test_virtual_basic.plat** - Basic virtual method test
 2. **test_virtual_no_inheritance.plat** - Comprehensive test (3 test cases)
 3. **test_polymorphism_simple.plat** - Full polymorphism test suite (5 test cases)
+4. **test_method_inheritance.plat** - Method inheritance test suite (5 test cases) ✨ **NEW!**
 
 All tests pass!
 
@@ -157,22 +173,28 @@ All tests pass!
 
 ## Impact
 
-**BEFORE**: Polymorphism completely broken, stdlib logging had to be simplified from 928 lines to 16 lines
+**BEFORE**: Polymorphism broken, no method inheritance, stdlib logging simplified from 928 lines to 16 lines
 
-**AFTER**: Full OOP support with polymorphism, can now build:
-- Class hierarchies with virtual methods
-- Plugin systems
-- Event handlers
-- Proper logging frameworks
-- Any design pattern requiring polymorphism
+**AFTER**: Full OOP support with polymorphism AND method inheritance! Can now build:
+- Class hierarchies with virtual methods and full inheritance
+- Plugin systems with shared functionality
+- Event handlers with default behavior
+- Proper logging frameworks with extensible handlers
+- Any design pattern requiring polymorphism or inheritance
+- Less boilerplate code (no need to redeclare inherited methods)
 
 ---
 
 ## Files Modified
 
+### Polymorphism Fix (Initial)
 - **crates/plat-codegen/src/lib.rs** (lines 1813-1831) - Added vtable init calls
-- **CLAUDE.md** - Updated status from "broken" to "working"
-- **POLYMORPHISM_INVESTIGATION_RESULTS.md** - Investigation results
+
+### Method Inheritance Fix (October 16, 2025)
+- **crates/plat-hir/src/lib.rs** (lines 1369-1394) - Inherit methods from parent classes
+- **crates/plat-codegen/src/lib.rs** (lines 111-131) - Helper to find method implementations
+- **crates/plat-codegen/src/lib.rs** (lines 7338-7346) - Walk inheritance hierarchy in codegen
+- **CLAUDE.md** - Updated to reflect working method inheritance
 - **POLYMORPHISM_FIX_SUMMARY.md** - This file
 
 ---

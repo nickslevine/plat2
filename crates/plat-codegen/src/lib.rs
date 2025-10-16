@@ -106,6 +106,30 @@ impl CodeGenerator {
         }
     }
 
+    /// Find the actual class that implements a method by walking up the inheritance hierarchy
+    /// Returns the class name where the method is actually defined
+    fn find_method_implementation(
+        class_name: &str,
+        method_name: &str,
+        functions: &HashMap<String, FuncId>,
+        class_metadata: &HashMap<String, ClassMetadata>
+    ) -> Option<String> {
+        // First check if the method exists on the current class
+        let func_name = format!("{}__{}", class_name, method_name);
+        if functions.contains_key(&func_name) {
+            return Some(class_name.to_string());
+        }
+
+        // If not found, check parent class recursively
+        if let Some(metadata) = class_metadata.get(class_name) {
+            if let Some(parent_name) = &metadata.parent_class {
+                return Self::find_method_implementation(parent_name, method_name, functions, class_metadata);
+            }
+        }
+
+        None
+    }
+
     /// Determine the variable type that a match expression returns
     fn determine_match_return_type(arms: &[MatchArm], _variable_types: &HashMap<String, VariableType>) -> VariableType {
         if arms.is_empty() {
@@ -7288,7 +7312,7 @@ impl CodeGenerator {
                             }
                         };
 
-                        // Try to find the function, with fallback to stdlib-prefixed names
+                        // Try to find the function, with fallback to stdlib-prefixed names and inherited methods
                         let func_id = functions.get(&func_name).or_else(|| {
                             // If not found, try with std:: prefix for stdlib modules
                             if base_class_name.starts_with("collections::") ||
@@ -7308,6 +7332,15 @@ impl CodeGenerator {
                                 };
                                 eprintln!("DEBUG: Trying stdlib name: {}", stdlib_func_name);
                                 functions.get(&stdlib_func_name)
+                            } else {
+                                None
+                            }
+                        }).or_else(|| {
+                            // If not found, walk up the inheritance hierarchy to find the method
+                            if let Some(impl_class) = Self::find_method_implementation(&base_class_name, method, functions, class_metadata) {
+                                let inherited_func_name = format!("{}__{}", impl_class, method);
+                                eprintln!("DEBUG: Method '{}' not found on '{}', found on parent '{}'", method, base_class_name, impl_class);
+                                functions.get(&inherited_func_name)
                             } else {
                                 None
                             }
