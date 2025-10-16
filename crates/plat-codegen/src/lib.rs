@@ -1809,6 +1809,26 @@ impl CodeGenerator {
 
             // Call runtime init
             builder.ins().call(init_func_ref, &[]);
+
+            // Call all vtable initialization functions
+            // This ensures vtables are populated before any objects are created
+            for (class_name, metadata) in &self.class_metadata {
+                if metadata.has_vtable && !metadata.virtual_methods.is_empty() {
+                    let vtable_init_name = format!("{}_vtable_init", class_name);
+
+                    // Declare the vtable init function
+                    let mut vtable_init_sig = self.module.make_signature();
+                    vtable_init_sig.call_conv = CallConv::SystemV;
+
+                    let vtable_init_id = self.module.declare_function(&vtable_init_name, Linkage::Export, &vtable_init_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let vtable_init_ref = self.module.declare_func_in_func(vtable_init_id, builder.func);
+
+                    // Call the vtable init function
+                    builder.ins().call(vtable_init_ref, &[]);
+                    eprintln!("DEBUG: Calling vtable init function '{}' from main", vtable_init_name);
+                }
+            }
         }
 
         let mut has_return = false;

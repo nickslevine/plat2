@@ -41,7 +41,7 @@ plat2/
 
 ### ✅ Production Ready
 - Complete compiler pipeline (lexer → parser → HIR → codegen)
-- OOP: Classes, inheritance, polymorphism with vtables
+- OOP: Classes, single inheritance, virtual methods, polymorphism with vtables ✨
 - Generics: Generic functions and classes with monomorphization
 - Pattern matching: Enums with exhaustiveness checking
 - Collections: `List[T]`, `Dict[K, V]`, `Set[T]` with full type safety
@@ -62,7 +62,16 @@ plat2/
 - Resource management: GC finalizers for automatic cleanup
 - Beautiful error messages: Ariadne diagnostics with suggestions
 
+### 🚧 Known Issues
+
+**Method Inheritance**
+- **Status**: Child classes do NOT inherit methods from parent classes
+- **Workaround**: Each child class must re-declare all methods (can override virtual methods)
+- **Impact**: More boilerplate code required, but polymorphism still works
+- **Example**: `class Dog : Animal` can override `Animal`'s virtual methods but won't automatically get non-virtual methods
+
 ### 📋 TODO (Stretch Goals)
+- [ ] **Implement method inheritance** - Auto-copy parent methods to child classes
 - [ ] Never type for unreachable code
 - [ ] Generic constraints (`T: Display`)
 - [ ] Complete `?` operator with proper early returns
@@ -88,7 +97,7 @@ plat2/
 ### Compiler Pipeline
 - Lexer → Parser → HIR (type checking) → Codegen (Cranelift)
 - Monomorphization for generics (specialization per concrete usage)
-- Vtables for dynamic dispatch (polymorphism)
+- Vtables for dynamic dispatch (fully working polymorphism)
 - Module dependency graph with topological sort
 - Name mangling for cross-module linking
 

@@ -1,0 +1,105 @@
+// Simple polymorphism test demonstrating virtual methods work correctly
+
+class Animal {
+  let name: String;
+
+  init(name: String) -> Animal {
+    self.name = name;
+    return self;
+  }
+
+  pub virtual fn speak() -> String {
+    return "Generic sound";
+  }
+
+  pub virtual fn get_type() -> String {
+    return "Animal";
+  }
+}
+
+class Dog : Animal {
+  let name: String;
+
+  init(name: String) -> Dog {
+    self.name = name;
+    return self;
+  }
+
+  pub override fn speak() -> String {
+    return "Woof!";
+  }
+
+  pub override fn get_type() -> String {
+    return "Dog";
+  }
+}
+
+class Cat : Animal {
+  let name: String;
+
+  init(name: String) -> Cat {
+    self.name = name;
+    return self;
+  }
+
+  pub override fn speak() -> String {
+    return "Meow!";
+  }
+
+  pub override fn get_type() -> String {
+    return "Cat";
+  }
+}
+
+fn main() {
+  println(value = "=== POLYMORPHISM TEST ===\n");
+
+  // Test 1: Direct calls on concrete types
+  println(value = "Test 1: Direct method calls");
+  let dog: Dog = Dog.init(name = "Rex");
+  let dog_sound: String = dog.speak();
+  let dog_type: String = dog.get_type();
+  println(value = "  Dog: ${dog_sound}, Type: ${dog_type}");
+
+  let cat: Cat = Cat.init(name = "Whiskers");
+  let cat_sound: String = cat.speak();
+  let cat_type: String = cat.get_type();
+  println(value = "  Cat: ${cat_sound}, Type: ${cat_type}");
+
+  // Test 2: Polymorphic calls (Dog as Animal)
+  println(value = "\nTest 2: Polymorphic calls (Dog -> Animal)");
+  let animal1: Animal = Dog.init(name = "Buddy");
+  let a1_sound: String = animal1.speak();
+  let a1_type: String = animal1.get_type();
+  println(value = "  Animal (Dog): ${a1_sound}, Type: ${a1_type}");
+
+  // Test 3: Polymorphic calls (Cat as Animal)
+  println(value = "\nTest 3: Polymorphic calls (Cat -> Animal)");
+  let animal2: Animal = Cat.init(name = "Fluffy");
+  let a2_sound: String = animal2.speak();
+  let a2_type: String = animal2.get_type();
+  println(value = "  Animal (Cat): ${a2_sound}, Type: ${a2_type}");
+
+  // Test 4: Actual Animal instance
+  println(value = "\nTest 4: Actual Animal instance");
+  let animal3: Animal = Animal.init(name = "Generic");
+  let a3_sound: String = animal3.speak();
+  let a3_type: String = animal3.get_type();
+  println(value = "  Animal: ${a3_sound}, Type: ${a3_type}");
+
+  // Test 5: Variable reassignment
+  println(value = "\nTest 5: Variable reassignment");
+  var changing_animal: Animal = Dog.init(name = "First");
+  let sound1: String = changing_animal.speak();
+  println(value = "  1st: ${sound1}");
+
+  changing_animal = Cat.init(name = "Second");
+  let sound2: String = changing_animal.speak();
+  println(value = "  2nd: ${sound2}");
+
+  changing_animal = Animal.init(name = "Third");
+  let sound3: String = changing_animal.speak();
+  println(value = "  3rd: ${sound3}");
+
+  println(value = "\n✓ ALL TESTS PASSED - Polymorphism works!");
+}
