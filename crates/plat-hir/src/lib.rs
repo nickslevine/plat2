@@ -3206,6 +3206,52 @@ impl TypeChecker {
                     return Ok(HirType::Unit);
                 }
 
+                // Handle built-in println function
+                if function == "println" {
+                    // println(value: String) -> Unit
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "println requires exactly 1 argument: 'value'".to_string()
+                        ));
+                    }
+
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| DiagnosticError::Type("println requires a 'value' parameter".to_string()))?;
+
+                    let value_type = self.check_expression(&value_arg.value, None)?;
+
+                    if value_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("println 'value' parameter must be String, got {:?}", value_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Unit);
+                }
+
+                // Handle built-in eprintln function
+                if function == "eprintln" {
+                    // eprintln(value: String) -> Unit
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "eprintln requires exactly 1 argument: 'value'".to_string()
+                        ));
+                    }
+
+                    let value_arg = args.iter().find(|arg| arg.name == "value")
+                        .ok_or_else(|| DiagnosticError::Type("eprintln requires a 'value' parameter".to_string()))?;
+
+                    let value_type = self.check_expression(&value_arg.value, None)?;
+
+                    if value_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("eprintln 'value' parameter must be String, got {:?}", value_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Unit);
+                }
+
                 // Handle built-in flush_stdout function
                 if function == "flush_stdout" {
                     // flush_stdout() -> Unit
@@ -5230,6 +5276,22 @@ impl TypeChecker {
                         if !args.is_empty() {
                             return Err(DiagnosticError::Type(
                                 "trim_right() method takes no arguments".to_string()
+                            ));
+                        }
+                        Ok(HirType::String)
+                    }
+                    (HirType::String, "to_upper") => {
+                        if !args.is_empty() {
+                            return Err(DiagnosticError::Type(
+                                "to_upper() method takes no arguments".to_string()
+                            ));
+                        }
+                        Ok(HirType::String)
+                    }
+                    (HirType::String, "to_lower") => {
+                        if !args.is_empty() {
+                            return Err(DiagnosticError::Type(
+                                "to_lower() method takes no arguments".to_string()
                             ));
                         }
                         Ok(HirType::String)

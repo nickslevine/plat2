@@ -184,7 +184,7 @@ pub class PrettyFormatter : LogFormatter {
     parts.push(item = record.message);
 
     // Structured fields
-    if (record.fields.size() > 0) {
+    if (record.fields.length() > 0) {
       let fields_str: String = format_fields(fields = record.fields);
       parts.push(item = fields_str);
     }
@@ -895,11 +895,11 @@ test logging_tests {
     logger.add_context(key = "request_id", value = "abc123");
     logger.add_context(key = "user", value = "alice");
 
-    let context_size: Int32 = logger.context_fields.size();
+    let context_size: Int32 = logger.context_fields.length();
     assert(condition = context_size == 2, message = "Should have 2 context fields");
 
     logger.clear_context();
-    let cleared_size: Int32 = logger.context_fields.size();
+    let cleared_size: Int32 = logger.context_fields.length();
     assert(condition = cleared_size == 0, message = "Context should be cleared");
   }
 

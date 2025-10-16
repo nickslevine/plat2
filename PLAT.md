@@ -131,6 +131,8 @@ let animal: Animal = Dog.init(name = "Buddy");  // Polymorphic assignment
 
 ### Console I/O
 - `print(value: String) -> Unit` - Print with newline
+- `println(value: String) -> Unit` - Print to stdout with newline (alias for print)
+- `eprintln(value: String) -> Unit` - Print to stderr with newline
 - `print_no_newline(value: String) -> Unit` - Print without newline
 - `flush_stdout() -> Unit` - Flush stdout buffer
 
@@ -207,7 +209,7 @@ rx.find(text = "abc 456");  // Option<String>
 // Automatic cleanup via GC finalizers
 ```
 
-### String Methods (17 methods)
+### String Methods (19 methods)
 - `length() -> Int32`
 - `concat(other: String) -> String`
 - `contains(substring: String) -> Bool`
@@ -216,6 +218,8 @@ rx.find(text = "abc 456");  // Option<String>
 - `trim() -> String`
 - `trim_left() -> String`
 - `trim_right() -> String`
+- `to_upper() -> String` - Convert to uppercase
+- `to_lower() -> String` - Convert to lowercase
 - `replace(from: String, to: String) -> String`
 - `replace_all(from: String, to: String) -> String`
 - `split(delimiter: String) -> List<String>`
@@ -279,7 +283,7 @@ print(value = term::bold(text = term::blue(text = "Important")));
 
 ### Logging (std::logging) ⚠️ Work in Progress
 
-**NOTE:** The logging module is currently under development and not yet functional due to compiler limitations.
+**NOTE:** The logging module is currently under development and not yet functional due to compiler limitations with complex class hierarchies and module parsing.
 
 **Design Overview:**
 - **Log Levels**: TRACE, DEBUG, INFO, WARN, ERROR, FATAL
@@ -307,7 +311,7 @@ fields["user"] = "alice";
 logger.info_with(msg = "User action", fields = fields);
 ```
 
-**Status**: Implementation complete but awaiting compiler fixes for complex class hierarchies and polymorphism.
+**Status**: Implementation complete. All required built-in functions (`println`, `eprintln`, `to_upper`, `to_lower`) have been added to the compiler. Module awaiting compiler fixes for complex class hierarchies and polymorphism.
 
 ---
 

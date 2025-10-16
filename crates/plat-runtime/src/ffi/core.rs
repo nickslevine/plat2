@@ -65,6 +65,52 @@ pub extern "C" fn plat_flush_stdout() {
     let _ = io::stdout().flush();
 }
 
+/// C-compatible println function (prints with newline)
+///
+/// # Safety
+/// This function is unsafe because it deals with raw pointers from generated code
+#[no_mangle]
+pub extern "C" fn plat_println(str_ptr: *const c_char) {
+    if str_ptr.is_null() {
+        println!("<null>");
+        return;
+    }
+
+    unsafe {
+        match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => {
+                println!("{}", s);
+            }
+            Err(_) => {
+                println!("<invalid UTF-8>");
+            }
+        }
+    }
+}
+
+/// C-compatible eprintln function (prints to stderr with newline)
+///
+/// # Safety
+/// This function is unsafe because it deals with raw pointers from generated code
+#[no_mangle]
+pub extern "C" fn plat_eprintln(str_ptr: *const c_char) {
+    if str_ptr.is_null() {
+        eprintln!("<null>");
+        return;
+    }
+
+    unsafe {
+        match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => {
+                eprintln!("{}", s);
+            }
+            Err(_) => {
+                eprintln!("<invalid UTF-8>");
+            }
+        }
+    }
+}
+
 /// C-compatible assert function for testing
 ///
 /// # Arguments

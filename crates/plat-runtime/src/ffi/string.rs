@@ -230,6 +230,64 @@ pub extern "C" fn plat_string_trim_right(str_ptr: *const c_char) -> *const c_cha
     }
 }
 
+/// Convert string to uppercase
+#[no_mangle]
+pub extern "C" fn plat_string_to_upper(str_ptr: *const c_char) -> *const c_char {
+    if str_ptr.is_null() {
+        return std::ptr::null();
+    }
+
+    unsafe {
+        let str_val = match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => s,
+            Err(_) => return std::ptr::null(),
+        };
+
+        let result = str_val.to_uppercase();
+        let mut result_bytes = result.into_bytes();
+        result_bytes.push(0); // null terminator
+
+        let size = result_bytes.len();
+        let gc_ptr = plat_gc_alloc_atomic(size);
+
+        if gc_ptr.is_null() {
+            return std::ptr::null();
+        }
+
+        std::ptr::copy_nonoverlapping(result_bytes.as_ptr(), gc_ptr, size);
+        gc_ptr as *const c_char
+    }
+}
+
+/// Convert string to lowercase
+#[no_mangle]
+pub extern "C" fn plat_string_to_lower(str_ptr: *const c_char) -> *const c_char {
+    if str_ptr.is_null() {
+        return std::ptr::null();
+    }
+
+    unsafe {
+        let str_val = match CStr::from_ptr(str_ptr).to_str() {
+            Ok(s) => s,
+            Err(_) => return std::ptr::null(),
+        };
+
+        let result = str_val.to_lowercase();
+        let mut result_bytes = result.into_bytes();
+        result_bytes.push(0); // null terminator
+
+        let size = result_bytes.len();
+        let gc_ptr = plat_gc_alloc_atomic(size);
+
+        if gc_ptr.is_null() {
+            return std::ptr::null();
+        }
+
+        std::ptr::copy_nonoverlapping(result_bytes.as_ptr(), gc_ptr, size);
+        gc_ptr as *const c_char
+    }
+}
+
 /// Replace first occurrence of substring
 #[no_mangle]
 pub extern "C" fn plat_string_replace(str_ptr: *const c_char, from_ptr: *const c_char, to_ptr: *const c_char) -> *const c_char {
