@@ -313,10 +313,11 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
         let source = fs::read_to_string(file)
             .with_context(|| format!("Failed to read file: {}", file.display()))?;
 
-        let parser = plat_parser::Parser::new(&source)
-            .with_context(|| "Failed to create parser")?;
+        let filename = file.to_string_lossy();
+        let parser = plat_parser::Parser::with_filename(&source, filename.as_ref())
+            .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
         let program = parser.parse()
-            .with_context(|| "Failed to parse program")?;
+            .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
 
         modules.push((file.clone(), program));
     }
@@ -1206,10 +1207,11 @@ fn parse_module_info(file_path: &Path) -> Result<(String, Vec<String>)> {
     let source = fs::read_to_string(file_path)
         .with_context(|| format!("Failed to read file: {}", file_path.display()))?;
 
-    let parser = plat_parser::Parser::new(&source)
-        .with_context(|| "Failed to create parser")?;
+    let filename = file_path.to_string_lossy();
+    let parser = plat_parser::Parser::with_filename(&source, filename.as_ref())
+        .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
     let mut program = parser.parse()
-        .with_context(|| "Failed to parse program")?;
+        .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
 
     let module_path = program.module_decl
         .as_ref()
