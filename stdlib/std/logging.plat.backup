@@ -1,0 +1,15 @@
+mod std::logging;
+
+// Minimal logging package for Plat
+
+pub fn info(msg: String) {
+  println(value = "[INFO] ${msg}");
+}
+
+pub fn warn(msg: String) {
+  println(value = "[WARN] ${msg}");
+}
+
+pub fn error(msg: String) {
+  eprintln(value = "[ERROR] ${msg}");
+}

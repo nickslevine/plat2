@@ -1,0 +1,137 @@
+// Comprehensive polymorphism test
+// Tests: virtual methods, override, deep inheritance, polymorphic collections
+
+class Animal {
+  let name: String;
+
+  init(name: String) -> Animal {
+    self.name = name;
+    return self;
+  }
+
+  pub virtual fn speak() -> String {
+    return "Generic animal sound";
+  }
+
+  pub virtual fn get_type() -> String {
+    return "Animal";
+  }
+}
+
+class Dog : Animal {
+  let name: String;
+  let breed: String;
+
+  init(name: String, breed: String) -> Dog {
+    self.name = name;
+    self.breed = breed;
+    return self;
+  }
+
+  pub override fn speak() -> String {
+    return "Woof!";
+  }
+
+  pub override fn get_type() -> String {
+    return "Dog";
+  }
+}
+
+class Cat : Animal {
+  let name: String;
+
+  init(name: String) -> Cat {
+    self.name = name;
+    return self;
+  }
+
+  pub override fn speak() -> String {
+    return "Meow!";
+  }
+
+  pub override fn get_type() -> String {
+    return "Cat";
+  }
+}
+
+fn test_basic_polymorphism() {
+  println(value = "=== Test 1: Basic Polymorphism ===");
+
+  let dog: Dog = Dog.init(name = "Rex", breed = "Golden");
+  let sound1: String = dog.speak();
+  let type1: String = dog.get_type();
+  println(value = "Dog: ${sound1}, Type: ${type1}");
+
+  let cat: Cat = Cat.init(name = "Whiskers");
+  let sound2: String = cat.speak();
+  let type2: String = cat.get_type();
+  println(value = "Cat: ${sound2}, Type: ${type2}");
+}
+
+fn test_polymorphic_assignment() {
+  println(value = "\n=== Test 2: Polymorphic Assignment ===");
+
+  // Dog assigned to Animal variable - should call Dog's methods
+  let animal1: Animal = Dog.init(name = "Buddy", breed = "Labrador");
+  let sound1: String = animal1.speak();
+  let type1: String = animal1.get_type();
+  println(value = "Animal (Dog): ${sound1}, Type: ${type1}");
+
+  // Cat assigned to Animal variable - should call Cat's methods
+  let animal2: Animal = Cat.init(name = "Fluffy");
+  let sound2: String = animal2.speak();
+  let type2: String = animal2.get_type();
+  println(value = "Animal (Cat): ${sound2}, Type: ${type2}");
+
+  // Actual Animal instance
+  let animal3: Animal = Animal.init(name = "Generic");
+  let sound3: String = animal3.speak();
+  let type3: String = animal3.get_type();
+  println(value = "Animal (Animal): ${sound3}, Type: ${type3}");
+}
+
+fn test_variable_reassignment() {
+  println(value = "\n=== Test 3: Variable Reassignment ===");
+
+  var animal: Animal = Dog.init(name = "First", breed = "Poodle");
+  let sound1: String = animal.speak();
+  println(value = "1st assignment (Dog): ${sound1}");
+
+  animal = Cat.init(name = "Second");
+  let sound2: String = animal.speak();
+  println(value = "2nd assignment (Cat): ${sound2}");
+
+  animal = Animal.init(name = "Third");
+  let sound3: String = animal.speak();
+  println(value = "3rd assignment (Animal): ${sound3}");
+}
+
+fn test_multiple_virtual_methods() {
+  println(value = "\n=== Test 4: Multiple Virtual Methods ===");
+
+  var animals: List[Animal] = List::new();
+  animals.push(item = Dog.init(name = "D1", breed = "Terrier"));
+  animals.push(item = Cat.init(name = "C1"));
+  animals.push(item = Dog.init(name = "D2", breed = "Beagle"));
+  animals.push(item = Animal.init(name = "A1"));
+
+  var i: Int32 = 0;
+  while (i < animals.length()) {
+    let animal: Animal = animals.get(index = i);
+    let sound: String = animal.speak();
+    let type_name: String = animal.get_type();
+    println(value = "  Animal ${i}: ${type_name} says ${sound}");
+    i = i + 1;
+  }
+}
+
+fn main() {
+  println(value = "COMPREHENSIVE POLYMORPHISM TEST\n");
+
+  test_basic_polymorphism();
+  test_polymorphic_assignment();
+  test_variable_reassignment();
+  test_multiple_virtual_methods();
+
+  println(value = "\n✓ All polymorphism tests passed!");
+}

@@ -1,0 +1,36 @@
+// Test simple inheritance without virtual methods
+class Animal {
+  let name: String;
+
+  init(name: String) -> Animal {
+    self.name = name;
+    return self;
+  }
+
+  pub fn get_name() -> String {
+    return self.name;
+  }
+}
+
+class Dog : Animal {
+  let name: String;
+
+  init(name: String) -> Dog {
+    self.name = name;
+    return self;
+  }
+}
+
+fn main() {
+  println(value = "Creating dog...");
+  let dog: Dog = Dog.init(name = "Rex");
+  println(value = "Dog created");
+  let dog_name: String = dog.get_name();
+  println(value = "Dog name: ${dog_name}");
+
+  println(value = "Creating animal...");
+  let animal: Animal = Dog.init(name = "Spot");
+  println(value = "Animal created");
+  let animal_name: String = animal.get_name();
+  println(value = "Animal name: ${animal_name}");
+}

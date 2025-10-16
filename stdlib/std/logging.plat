@@ -1,6 +1,8 @@
 mod std::logging;
 
-// Minimal logging package for Plat
+// Logging package for Plat
+// Note: OOP API with formatters/handlers is planned but requires fixes to
+// constructor handling in modules. For now, use the functional API.
 
 pub fn info(msg: String) {
   println(value = "[INFO] ${msg}");

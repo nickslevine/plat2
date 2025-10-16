@@ -1,0 +1,8 @@
+use std::logging;
+
+fn main() -> Int32 {
+  std::logging::info(msg = "Simple API test");
+  std::logging::warn(msg = "Warning test");
+  std::logging::error(msg = "Error test");
+  return 0;
+}

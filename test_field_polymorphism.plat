@@ -1,0 +1,39 @@
+class Formatter {
+  init() -> Formatter {
+    return self;
+  }
+
+  pub virtual fn format(msg: String) -> String {
+    return "Base: ${msg}";
+  }
+}
+
+class PrettyFormatter : Formatter {
+  init() -> PrettyFormatter {
+    return self;
+  }
+
+  pub override fn format(msg: String) -> String {
+    return "[PRETTY] ${msg}";
+  }
+}
+
+class Logger {
+  var formatter: Formatter;
+
+  init(formatter: Formatter) -> Logger {
+    self.formatter = formatter;
+    return self;
+  }
+
+  pub fn log(msg: String) {
+    let formatted: String = self.formatter.format(msg = msg);
+    println(value = formatted);
+  }
+}
+
+fn main() {
+  let pretty: PrettyFormatter = PrettyFormatter.init();
+  let logger: Logger = Logger.init(formatter = pretty);
+  logger.log(msg = "Test message");
+}

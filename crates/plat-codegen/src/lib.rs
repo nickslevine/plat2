@@ -7168,10 +7168,10 @@ impl CodeGenerator {
                 eprintln!("DEBUG MethodCall: method='{}', object={:?}", method, object);
 
                 // Check if this is a class method call FIRST (before built-in methods)
-                if Self::is_class_type(object, variable_types) {
+                if Self::is_class_type_with_metadata(object, variable_types, class_metadata) {
                     // Handle class methods
                     let object_val = Self::generate_expression_helper(builder, object, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
-                    let unresolved_class_name = Self::get_class_name(object, variable_types).unwrap_or_else(|| "Unknown".to_string());
+                    let unresolved_class_name = Self::get_class_name_with_metadata(object, variable_types, class_metadata).unwrap_or_else(|| "Unknown".to_string());
 
                     // Resolve the class name (e.g., collections::Int64Stack -> Int64Stack or std::collections::Int64Stack)
                     let class_name = Self::resolve_class_name(class_metadata, &unresolved_class_name)
@@ -11146,6 +11146,10 @@ impl CodeGenerator {
         }
     }
 
+    fn is_class_type_with_metadata(expr: &Expression, variable_types: &HashMap<String, VariableType>, class_metadata: &HashMap<String, ClassMetadata>) -> bool {
+        Self::get_class_name_with_metadata(expr, variable_types, class_metadata).is_some()
+    }
+
     fn is_class_type(expr: &Expression, variable_types: &HashMap<String, VariableType>) -> bool {
         match expr {
             Expression::ConstructorCall { .. } => true,
@@ -11185,6 +11189,42 @@ impl CodeGenerator {
                     Some(class_name.clone())
                 } else {
                     None
+                }
+            }
+            _ => None
+        }
+    }
+
+    fn get_class_name_with_metadata(expr: &Expression, variable_types: &HashMap<String, VariableType>, class_metadata: &HashMap<String, ClassMetadata>) -> Option<String> {
+        match expr {
+            Expression::ConstructorCall { class_name, .. } => Some(class_name.clone()),
+            Expression::Identifier { name, .. } => {
+                if let Some(VariableType::Class(class_name)) = variable_types.get(name) {
+                    Some(class_name.clone())
+                } else {
+                    None
+                }
+            }
+            Expression::Self_ { .. } => {
+                // Look up 'self' in variable_types
+                if let Some(VariableType::Class(class_name)) = variable_types.get("self") {
+                    Some(class_name.clone())
+                } else {
+                    None
+                }
+            }
+            Expression::MemberAccess { object, member, .. } => {
+                // Get the class of the object
+                let object_class = Self::get_class_name_with_metadata(object, variable_types, class_metadata)?;
+
+                // Look up the field in that class's metadata
+                let metadata = class_metadata.get(&object_class)?;
+                let field = metadata.fields.iter().find(|f| &f.name == member)?;
+
+                // Extract class name from field type if it's a Named type (classes use Named)
+                match &field.ty {
+                    AstType::Named(class_name, _) => Some(class_name.clone()),
+                    _ => None
                 }
             }
             _ => None

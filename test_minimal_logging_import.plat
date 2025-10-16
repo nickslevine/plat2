@@ -1,0 +1,9 @@
+mod std::logging;
+
+pub enum LogLevel {
+  Info
+}
+
+pub fn level_to_string(level: LogLevel) -> String {
+  return "INFO";
+}
