@@ -16,11 +16,11 @@ fn main() -> Int32 {
 
     // Parse
     let parser = Parser::new(source).unwrap();
-    let program = parser.parse().unwrap();
+    let mut program = parser.parse().unwrap();
 
     // Type check
     let type_checker = TypeChecker::new();
-    type_checker.check_program(&program).unwrap();
+    type_checker.check_program(&mut program).unwrap();
 
     // Generate code
     let codegen = CodeGenerator::new().unwrap();
@@ -47,11 +47,11 @@ fn main() -> Int32 {
 
     // Parse
     let parser = Parser::new(source).unwrap();
-    let program = parser.parse().unwrap();
+    let mut program = parser.parse().unwrap();
 
     // Type check
     let type_checker = TypeChecker::new();
-    type_checker.check_program(&program).unwrap();
+    type_checker.check_program(&mut program).unwrap();
 
     // Generate code
     let codegen = CodeGenerator::new().unwrap();
@@ -74,11 +74,11 @@ fn main() -> Int32 {
 
     // Parse
     let parser = Parser::new(source).unwrap();
-    let program = parser.parse().unwrap();
+    let mut program = parser.parse().unwrap();
 
     // Type check
     let type_checker = TypeChecker::new();
-    type_checker.check_program(&program).unwrap();
+    type_checker.check_program(&mut program).unwrap();
 
     // Generate code
     let codegen = CodeGenerator::new().unwrap();
@@ -99,11 +99,11 @@ fn main() -> Int32 {
 
     // Parse
     let parser = Parser::new(source).unwrap();
-    let program = parser.parse().unwrap();
+    let mut program = parser.parse().unwrap();
 
     // Type check
     let type_checker = TypeChecker::new();
-    type_checker.check_program(&program).unwrap();
+    type_checker.check_program(&mut program).unwrap();
 
     // Generate code
     let codegen = CodeGenerator::new().unwrap();
@@ -124,11 +124,11 @@ fn main() -> Int32 {
 
     // Parse
     let parser = Parser::new(source).unwrap();
-    let program = parser.parse().unwrap();
+    let mut program = parser.parse().unwrap();
 
     // Type check
     let type_checker = TypeChecker::new();
-    type_checker.check_program(&program).unwrap();
+    type_checker.check_program(&mut program).unwrap();
 
     // Generate code
     let codegen = CodeGenerator::new().unwrap();

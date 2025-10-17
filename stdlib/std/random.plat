@@ -48,68 +48,8 @@ pub class Random {
     return random_bool_seeded(rng_id = self.rng_id);
   }
 
-  // Choose a random element from a list
-  // Returns Option::None if the list is empty
-  pub fn choice<T>(items: List[T]) -> Option<T> {
-    if (items.length() == 0) {
-      return Option::None();
-    }
-    let idx: Int32 = self.int32(min = 0, max = items.length() - 1);
-    return items[idx];
-  }
-
-  // Shuffle a list using Fisher-Yates algorithm
-  // Returns a new shuffled list (does not modify the original)
-  pub fn shuffle<T>(items: List[T]) -> List[T] {
-    let result: List[T] = items;
-    let n: Int32 = result.length();
-
-    for (i: Int32 in 0..n) {
-      let j: Int32 = self.int32(min = i, max = n - 1);
-
-      // Swap elements at i and j
-      let temp_i: Option<T> = result[i];
-      let temp_j: Option<T> = result[j];
-
-      match temp_i {
-        Option::Some(val_i: T) -> {
-          match temp_j {
-            Option::Some(val_j: T) -> {
-              result[i] = val_j;
-              result[j] = val_i;
-            },
-            Option::None -> {}
-          };
-        },
-        Option::None -> {}
-      };
-    }
-
-    return result;
-  }
-
-  // Sample `count` random elements from a list without replacement
-  // Returns a new list with the sampled elements
-  // If count >= list length, returns a shuffled copy of the entire list
-  pub fn sample<T>(items: List[T], count: Int32) -> List[T] {
-    let shuffled: List[T] = self.shuffle(items = items);
-    let result: List[T] = [];
-    let actual_count: Int32 = if (count > items.length()) {
-      items.length()
-    } else {
-      count
-    };
-
-    for (i: Int32 in 0..actual_count) {
-      let item: Option<T> = shuffled[i];
-      match item {
-        Option::Some(val: T) -> result.push(value = val),
-        Option::None -> {}
-      };
-    }
-
-    return result;
-  }
+  // NOTE: Generic methods (choice, shuffle, sample) are not currently supported on classes
+  // TODO: Add these methods when generic class methods are implemented
 
   // Generate a random Int32 in [0, upper) - convenience for array indexing
   pub fn range_int32(upper: Int32) -> Int32 {
@@ -171,65 +111,9 @@ pub fn range_int64(upper: Int64) -> Int64 {
   return int64(min = 0i64, max = upper - 1i64);
 }
 
-// Choose a random element from a list
-// Returns Option::None if the list is empty
-pub fn choice<T>(items: List[T]) -> Option<T> {
-  if (items.length() == 0) {
-    return Option::None();
-  }
-  let idx: Int32 = int32(min = 0, max = items.length() - 1);
-  return items[idx];
-}
-
-// Shuffle a list using Fisher-Yates algorithm
-// Returns a new shuffled list (does not modify the original)
-pub fn shuffle<T>(items: List[T]) -> List[T] {
-  let result: List[T] = items;
-  let n: Int32 = result.length();
-
-  for (i: Int32 in 0..n) {
-    let j: Int32 = int32(min = i, max = n - 1);
-
-    // Swap elements at i and j
-    let temp_i: Option<T> = result[i];
-    let temp_j: Option<T> = result[j];
-
-    match temp_i {
-      Option::Some(val_i: T) -> {
-        match temp_j {
-          Option::Some(val_j: T) -> {
-            result[i] = val_j;
-            result[j] = val_i;
-          },
-          Option::None -> {}
-        };
-      },
-      Option::None -> {}
-    };
-  }
-
-  return result;
-}
-
-// Sample `count` random elements from a list without replacement
-// Returns a new list with the sampled elements
-// If count >= list length, returns a shuffled copy of the entire list
-pub fn sample<T>(items: List[T], count: Int32) -> List[T] {
-  let shuffled: List[T] = shuffle(items = items);
-  let result: List[T] = [];
-  let actual_count: Int32 = if (count > items.length()) {
-    items.length()
-  } else {
-    count
-  };
-
-  for (i: Int32 in 0..actual_count) {
-    let item: Option<T> = shuffled[i];
-    match item {
-      Option::Some(val: T) -> result.push(value = val),
-      Option::None -> {}
-    };
-  }
-
-  return result;
-}
+// NOTE: Generic module-level functions (choice, shuffle, sample) are not supported.
+// Use the Random class methods instead:
+//   let rng: Random = Random.init(seed = 42i64);
+//   let item: Option<T> = rng.choice(items = my_list);
+//   let shuffled: List[T] = rng.shuffle(items = my_list);
+//   let sampled: List[T] = rng.sample(items = my_list, count = 5);

@@ -399,7 +399,7 @@ pub extern "C" fn plat_regex_free(regex_id: i32) -> i64 {
 /// - This runs in the GC thread and must be thread-safe (registry uses Mutex)
 ///
 /// # Object Layout
-/// ```
+/// ```text
 /// struct Regex {
 ///   regex_id: Int32,    // offset 0, 4 bytes
 ///   is_freed: Bool,     // offset 4, 4 bytes (i32 representation)

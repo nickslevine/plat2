@@ -1134,17 +1134,22 @@ impl TypeChecker {
             }
         }
 
-        // Register enum with empty variants (skip if already loaded from global symbols)
-        if !self.enums.contains_key(&enum_decl.name) {
-            let enum_info = EnumInfo {
-                name: enum_decl.name.clone(),
-                type_params: enum_decl.type_params.clone(),
-                variants: HashMap::new(), // Empty for now
-                methods: HashMap::new(),
-                is_public: enum_decl.is_public,
-            };
-            self.enums.insert(enum_decl.name.clone(), enum_info);
+        // Check for duplicate enum definition
+        if self.enums.contains_key(&enum_decl.name) {
+            return Err(DiagnosticError::Type(
+                format!("Enum '{}' is defined multiple times", enum_decl.name)
+            ));
         }
+
+        // Register enum with empty variants
+        let enum_info = EnumInfo {
+            name: enum_decl.name.clone(),
+            type_params: enum_decl.type_params.clone(),
+            variants: HashMap::new(), // Empty for now
+            methods: HashMap::new(),
+            is_public: enum_decl.is_public,
+        };
+        self.enums.insert(enum_decl.name.clone(), enum_info);
 
         Ok(())
     }

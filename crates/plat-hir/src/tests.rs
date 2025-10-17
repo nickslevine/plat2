@@ -11,7 +11,7 @@ mod tests {
         if let Err(e) = &result {
             eprintln!("Type check error: {}", e);
         }
-        result
+        result.map(|_| ())
     }
 
     #[test]
