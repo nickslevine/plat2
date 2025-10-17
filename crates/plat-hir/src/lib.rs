@@ -4879,6 +4879,61 @@ impl TypeChecker {
                     return Ok(HirType::Float64);
                 }
 
+                // Check if this looks like a static method call (ClassName::method_name)
+                if let Some(last_double_colon) = function.rfind("::") {
+                    let class_name = &function[..last_double_colon];
+                    let method_name = &function[last_double_colon + 2..];
+
+                    // Try to resolve the class name (handles module-qualified classes)
+                    let resolved_class_name = self.module_table.resolve(class_name)
+                        .unwrap_or_else(|| class_name.to_string());
+
+                    // Check if this is a static method call - clone signature to avoid borrow issues
+                    let method_sig_opt = self.classes.get(&resolved_class_name)
+                        .or_else(|| self.classes.get(class_name))
+                        .and_then(|class_info| class_info.static_methods.get(method_name))
+                        .cloned(); // Clone to release the borrow
+
+                    if let Some(method_sig) = method_sig_opt {
+                        // This is a static method call! Type-check it without implicit self
+
+                        // Check argument types
+                        let mut arg_types = Vec::new();
+                        for arg in args {
+                            let arg_type = self.check_expression(&arg.value, None)?;
+                            arg_types.push((arg.name.clone(), arg_type));
+                        }
+
+                        // Validate arguments match the method signature
+                        if arg_types.len() != method_sig.params.len() {
+                            return Err(DiagnosticError::Type(
+                                format!("Static method '{}::{}' expects {} arguments, got {}",
+                                       class_name, method_name, method_sig.params.len(), arg_types.len())
+                            ));
+                        }
+
+                        // Check each argument type
+                        for ((arg_name, arg_type), (param_name, param_type)) in arg_types.iter().zip(method_sig.params.iter()) {
+                            if arg_name != param_name {
+                                return Err(DiagnosticError::Type(
+                                    format!("Static method '{}::{}' parameter '{}' was given for parameter '{}'",
+                                           class_name, method_name, arg_name, param_name)
+                                ));
+                            }
+
+                            if !self.is_assignable(param_type, arg_type) {
+                                return Err(DiagnosticError::Type(
+                                    format!("Static method '{}::{}' parameter '{}' expects type {:?}, got {:?}",
+                                           class_name, method_name, param_name, param_type, arg_type)
+                                ));
+                            }
+                        }
+
+                        // Return the method's return type
+                        return Ok(method_sig.return_type.clone());
+                    }
+                }
+
                 // Try to resolve the function name (handles both local and qualified names)
                 let resolved_name = self.module_table.resolve(function)
                     .unwrap_or_else(|| function.clone());
