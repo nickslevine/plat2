@@ -1825,8 +1825,9 @@ impl CodeGenerator {
         for class_decl in &program.classes {
             for method in &class_decl.methods {
                 let method_name = format!("{}__{}", class_decl.name, method.name);
-                // Track as method (needs implicit self) - but not for static methods
-                if !method.is_static {
+                // Track as method (needs implicit self) - but not for static methods or init
+                // Init methods are special: they allocate self and return it, so they don't receive self as a parameter
+                if !method.is_static && method.name != "init" {
                     self.method_names.insert(method_name.clone());
                 }
                 self.declare_function_with_name(&method_name, method)?;
@@ -1945,6 +1946,9 @@ impl CodeGenerator {
                 let ret_type = self.ast_type_to_cranelift(return_type);
                 sig.returns.push(AbiParam::new(ret_type));
             }
+        } else if function.name == "init" || name.ends_with("__init") {
+            // Init methods return a pointer to the class instance (I64)
+            sig.returns.push(AbiParam::new(I64));
         } else if function.name == "main" || name == "main" {
             // Main function returns i32 (exit code) if no return type specified
             sig.returns.push(AbiParam::new(I32));
@@ -2077,6 +2081,65 @@ impl CodeGenerator {
             variable_types.insert(param.name.clone(), var_type);
         }
 
+        // Special handling for init methods: allocate self and set up vtable
+        let is_init_method = name.ends_with("__init");
+        if is_init_method {
+            // Extract class name from method name (e.g., "Point__init" -> "Point")
+            let class_name = name.strip_suffix("__init").unwrap();
+
+            // Look up class metadata
+            if let Some(metadata) = self.class_metadata.get(class_name) {
+                let class_size = metadata.size as i64;
+                let has_vtable = metadata.has_vtable;
+
+                // Allocate memory using GC
+                let gc_alloc_sig = {
+                    let mut sig = self.module.make_signature();
+                    sig.call_conv = CallConv::SystemV;
+                    sig.params.push(AbiParam::new(I64)); // size
+                    sig.returns.push(AbiParam::new(I64)); // pointer
+                    sig
+                };
+
+                let gc_alloc_id = self.module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
+                    .map_err(CodegenError::ModuleError)?;
+                let gc_alloc_ref = self.module.declare_func_in_func(gc_alloc_id, builder.func);
+
+                let size_val = builder.ins().iconst(I64, class_size);
+                let call = builder.ins().call(gc_alloc_ref, &[size_val]);
+                let class_ptr = builder.inst_results(call)[0];
+
+                // If this class has a vtable, store the vtable pointer at offset 0
+                if has_vtable {
+                    let vtable_name = format!("{}_vtable", class_name);
+
+                    // Get the address of the vtable global
+                    let vtable_data_id = self.module.declare_data(
+                        &vtable_name,
+                        Linkage::Export,
+                        true,
+                        false,
+                    ).map_err(CodegenError::ModuleError)?;
+
+                    let vtable_ref = self.module.declare_data_in_func(vtable_data_id, builder.func);
+                    let vtable_addr = builder.ins().global_value(I64, vtable_ref);
+
+                    // Store vtable pointer at offset 0
+                    builder.ins().store(MemFlags::new(), vtable_addr, class_ptr, 0);
+                }
+
+                // Create self variable pointing to the allocated memory
+                let self_var = Variable::from_u32(variable_counter);
+                variable_counter += 1;
+                builder.declare_var(self_var, I64);
+                builder.def_var(self_var, class_ptr);
+                variables.insert("self".to_string(), self_var);
+                variable_types.insert("self".to_string(), VariableType::Class(class_name.to_string()));
+
+                eprintln!("DEBUG init: Allocated memory for class '{}', size={}", class_name, class_size);
+            }
+        }
+
         // Generate function body - we need to avoid borrowing conflicts
         // Extract the functions HashMap and type_aliases to avoid borrowing self while builder exists
         let functions_copy = self.functions.clone();
@@ -2160,7 +2223,18 @@ impl CodeGenerator {
 
         // If no explicit return, add default return
         if !has_return {
-            if function.return_type.is_some() || function.name == "main" {
+            if is_init_method {
+                // Init methods must return self
+                if let Some(&self_var) = variables.get("self") {
+                    let self_val = builder.use_var(self_var);
+                    builder.ins().return_(&[self_val]);
+                    eprintln!("DEBUG init: Added implicit return of self for init method '{}'", name);
+                } else {
+                    return Err(CodegenError::UnsupportedFeature(
+                        format!("Init method '{}' has no self variable", name)
+                    ));
+                }
+            } else if function.return_type.is_some() || function.name == "main" {
                 // Return 0 as default for functions that should return a value
                 // Main always needs to return an exit code even if no return type is specified
                 let zero = builder.ins().iconst(I32, 0);
@@ -3969,115 +4043,76 @@ impl CodeGenerator {
         let resolved_class_name = Self::resolve_class_name(class_metadata, &actual_class_name)
             .unwrap_or(&actual_class_name);
 
-        // Look up class size from metadata
-        let metadata = class_metadata.get(resolved_class_name)
-            .ok_or_else(|| CodegenError::UnsupportedFeature(
-                format!("Unknown class '{}' in constructor", resolved_class_name)
-            ))?;
-        let class_size = metadata.size as i64;
-        let has_vtable = metadata.has_vtable;
+        // Call the init method to create and initialize the instance
+        // Construct the mangled init method name
+        let init_method_name = format!("{}__init", resolved_class_name);
 
-        // Allocate memory using GC
-        let gc_alloc_sig = {
-            let mut sig = module.make_signature();
-            sig.call_conv = CallConv::SystemV;
-            sig.params.push(AbiParam::new(I64)); // size
-            sig.returns.push(AbiParam::new(I64)); // pointer
-            sig
+        // Check if the init function exists in the functions map
+        let init_func_id = if let Some(&func_id) = functions.get(&init_method_name) {
+            func_id
+        } else {
+            // Declare the init function dynamically
+            // Look up init method signature from symbol table if available
+            if let Some(st) = symbol_table {
+                if let Some(plat_hir::Symbol::Class(class_info)) = st.global_symbols.get(resolved_class_name) {
+                    if let Some(init_sig) = class_info.methods.get("init") {
+                        // Create the function signature for the init method
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+
+                        // Add parameters from init signature
+                        for (_param_name, param_type) in &init_sig.params {
+                            let cranelift_type = Self::hir_type_to_cranelift(param_type);
+                            sig.params.push(AbiParam::new(cranelift_type));
+                        }
+
+                        // Init methods return a pointer to the class instance
+                        sig.returns.push(AbiParam::new(I64));
+
+                        // Declare the init function
+                        let func_id = module.declare_function(&init_method_name, Linkage::Import, &sig)
+                            .map_err(CodegenError::ModuleError)?;
+                        func_id
+                    } else {
+                        return Err(CodegenError::UnsupportedFeature(
+                            format!("Class '{}' has no init method", resolved_class_name)
+                        ));
+                    }
+                } else {
+                    return Err(CodegenError::UnsupportedFeature(
+                        format!("Unknown class '{}' in constructor", resolved_class_name)
+                    ));
+                }
+            } else {
+                return Err(CodegenError::UnsupportedFeature(
+                    "Symbol table not available for constructor call".to_string()
+                ));
+            }
         };
 
-        let gc_alloc_id = module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
-            .map_err(CodegenError::ModuleError)?;
-        let gc_alloc_ref = module.declare_func_in_func(gc_alloc_id, builder.func);
+        // Get function reference in current function
+        let init_func_ref = module.declare_func_in_func(init_func_id, builder.func);
 
-        let size_val = builder.ins().iconst(I64, class_size);
-        let call = builder.ins().call(gc_alloc_ref, &[size_val]);
+        // Generate argument values in the order they appear in args
+        let mut arg_values = Vec::new();
+        for arg in args {
+            let arg_val = Self::generate_expression_helper(
+                builder, &arg.value, variables, variable_types, functions, module,
+                string_counter, variable_counter, class_metadata, test_mode,
+                symbol_table, call_site_type_args, current_specialized_context,
+                type_aliases, function_name, function_return_type
+            )?;
+            arg_values.push(arg_val);
+        }
+
+        // Call the init function
+        let call = builder.ins().call(init_func_ref, &arg_values);
         let class_ptr = builder.inst_results(call)[0];
 
-        // If this class has a vtable, store the vtable pointer at offset 0
-        if has_vtable {
-            let vtable_name = format!("{}_vtable", resolved_class_name);
+        eprintln!("DEBUG typed_constructor: Calling init method '{}' for class '{}'",
+                 init_method_name, resolved_class_name);
 
-            // Get the address of the vtable global
-            let vtable_data_id = module.declare_data(
-                &vtable_name,
-                Linkage::Export,
-                true,
-                false,
-            ).map_err(CodegenError::ModuleError)?;
-
-            let vtable_ref = module.declare_data_in_func(vtable_data_id, builder.func);
-            let vtable_addr = builder.ins().global_value(I64, vtable_ref);
-
-            // Store vtable pointer at offset 0
-            builder.ins().store(MemFlags::new(), vtable_addr, class_ptr, 0);
-        }
-
-        // Set each field from the named arguments using direct memory stores
-        for arg in args {
-            let field_name = &arg.name;
-            let field_value_expr = &arg.value;
-
-            // Evaluate the field value
-            let field_value = Self::generate_expression_helper(
-                builder, field_value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type
-            )?;
-
-            // Look up field offset from class metadata
-            let (offset, _field_type) = Self::get_field_info_static(class_metadata, resolved_class_name, field_name)?;
-            eprintln!("DEBUG typed_constructor: class='{}', field='{}', offset={}", resolved_class_name, field_name, offset);
-
-            // Store the value at the computed offset
-            builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);
-        }
-
-        // Register finalizer for resource-wrapping classes (automatic cleanup)
-        // This makes resource management transparent to the user
-        if Self::needs_finalizer(resolved_class_name) {
-            let finalizer_fn_name = Self::get_finalizer_name(resolved_class_name);
-
-            // Import plat_gc_register_finalizer
-            let register_finalizer_sig = {
-                let mut sig = module.make_signature();
-                sig.call_conv = CallConv::SystemV;
-                sig.params.push(AbiParam::new(I64)); // obj pointer
-                sig.params.push(AbiParam::new(I64)); // finalizer function pointer
-                sig.params.push(AbiParam::new(I64)); // client_data (null)
-                sig
-            };
-
-            let register_finalizer_id = module.declare_function(
-                "plat_gc_register_finalizer",
-                Linkage::Import,
-                &register_finalizer_sig,
-            ).map_err(CodegenError::ModuleError)?;
-            let register_finalizer_ref = module.declare_func_in_func(register_finalizer_id, builder.func);
-
-            // Import the finalizer function
-            let finalizer_sig = {
-                let mut sig = module.make_signature();
-                sig.call_conv = CallConv::SystemV;
-                sig.params.push(AbiParam::new(I64)); // obj pointer
-                sig.params.push(AbiParam::new(I64)); // client_data
-                sig
-            };
-
-            let finalizer_id = module.declare_function(
-                &finalizer_fn_name,
-                Linkage::Import,
-                &finalizer_sig,
-            ).map_err(CodegenError::ModuleError)?;
-            let finalizer_ref = module.declare_func_in_func(finalizer_id, builder.func);
-
-            // Get function pointer as i64
-            let finalizer_fn_ptr = builder.ins().func_addr(I64, finalizer_ref);
-
-            // Call plat_gc_register_finalizer(obj, finalizer, null)
-            let null_ptr = builder.ins().iconst(I64, 0);
-            builder.ins().call(register_finalizer_ref, &[class_ptr, finalizer_fn_ptr, null_ptr]);
-        }
-
-        // Return the class pointer
+        // Return the initialized class instance
         Ok(class_ptr)
     }
 
@@ -9979,79 +10014,84 @@ impl CodeGenerator {
                 Ok(field_value)
             }
             Expression::ConstructorCall { class_name, args, .. } => {
-                // Create a new class instance using direct memory allocation
+                // Call the init method to create and initialize a new class instance
                 // Resolve the class name (handles qualified names like collections::Int64Stack)
                 let resolved_class_name = Self::resolve_class_name(class_metadata, class_name)
                     .ok_or_else(|| CodegenError::UnsupportedFeature(
                         format!("Unknown class '{}' in constructor", class_name)
                     ))?;
 
-                // Look up class size from metadata
-                let metadata = class_metadata.get(resolved_class_name)
-                    .ok_or_else(|| CodegenError::UnsupportedFeature(
-                        format!("Unknown class '{}' in constructor", class_name)
-                    ))?;
-                let class_size = metadata.size as i64;
-                let has_vtable = metadata.has_vtable;
+                // Construct the mangled init method name
+                let init_method_name = format!("{}__init", resolved_class_name);
 
-                // Allocate memory using GC
-                let gc_alloc_sig = {
-                    let mut sig = module.make_signature();
-                    sig.call_conv = CallConv::SystemV;
-                    sig.params.push(AbiParam::new(I64)); // size
-                    sig.returns.push(AbiParam::new(I64)); // pointer
-                    sig
+                // Check if the init function exists in the functions map
+                // If not, we need to declare it dynamically
+                let init_func_id = if let Some(&func_id) = functions.get(&init_method_name) {
+                    func_id
+                } else {
+                    // Declare the init function dynamically
+                    // Look up init method signature from symbol table if available
+                    if let Some(st) = symbol_table {
+                        if let Some(plat_hir::Symbol::Class(class_info)) = st.global_symbols.get(resolved_class_name) {
+                            if let Some(init_sig) = class_info.methods.get("init") {
+                                // Create the function signature for the init method
+                                let mut sig = module.make_signature();
+                                sig.call_conv = CallConv::SystemV;
+
+                                // Add parameters from init signature
+                                for (_param_name, param_type) in &init_sig.params {
+                                    let cranelift_type = Self::hir_type_to_cranelift(param_type);
+                                    sig.params.push(AbiParam::new(cranelift_type));
+                                }
+
+                                // Init methods return a pointer to the class instance
+                                sig.returns.push(AbiParam::new(I64));
+
+                                // Declare the init function
+                                let func_id = module.declare_function(&init_method_name, Linkage::Import, &sig)
+                                    .map_err(CodegenError::ModuleError)?;
+                                func_id
+                            } else {
+                                return Err(CodegenError::UnsupportedFeature(
+                                    format!("Class '{}' has no init method", class_name)
+                                ));
+                            }
+                        } else {
+                            return Err(CodegenError::UnsupportedFeature(
+                                format!("Unknown class '{}' in constructor", class_name)
+                            ));
+                        }
+                    } else {
+                        return Err(CodegenError::UnsupportedFeature(
+                            "Symbol table not available for constructor call".to_string()
+                        ));
+                    }
                 };
 
-                let gc_alloc_id = module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
-                    .map_err(CodegenError::ModuleError)?;
-                let gc_alloc_ref = module.declare_func_in_func(gc_alloc_id, builder.func);
+                // Get function reference in current function
+                let init_func_ref = module.declare_func_in_func(init_func_id, builder.func);
 
-                let size_val = builder.ins().iconst(I64, class_size);
-                let call = builder.ins().call(gc_alloc_ref, &[size_val]);
-                let class_ptr = builder.inst_results(call)[0];
-
-                // If this class has a vtable, store the vtable pointer at offset 0
-                if has_vtable {
-                    let vtable_name = format!("{}_vtable", resolved_class_name);
-
-                    // Get the address of the vtable global
-                    let vtable_data_id = module.declare_data(
-                        &vtable_name,
-                        Linkage::Export,
-                        true,
-                        false,
-                    ).map_err(CodegenError::ModuleError)?;
-
-                    let vtable_ref = module.declare_data_in_func(vtable_data_id, builder.func);
-                    let vtable_addr = builder.ins().global_value(I64, vtable_ref);
-
-                    // Store vtable pointer at offset 0
-                    builder.ins().store(MemFlags::new(), vtable_addr, class_ptr, 0);
-
-                    eprintln!("DEBUG: Stored vtable pointer for class '{}' at offset 0", class_name);
-                }
-
-                // Set each field from the named arguments using direct memory stores
+                // Generate argument values in the order they appear in args
+                let mut arg_values = Vec::new();
                 for arg in args {
-                    let field_name = &arg.name;
-                    let field_value_expr = &arg.value;
-
-                    // Evaluate the field value
-                    let field_value = Self::generate_expression_helper(
-                        builder, field_value_expr, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type
-            )?;
-
-                    // Look up field offset from class metadata
-                    let (offset, _field_type) = Self::get_field_info_static(class_metadata, resolved_class_name, field_name)?;
-                    eprintln!("DEBUG ConstructorCall: class='{}', field='{}', offset={}", resolved_class_name, field_name, offset);
-
-                    // Store the value at the computed offset
-                    builder.ins().store(MemFlags::new(), field_value, class_ptr, offset);
+                    let arg_val = Self::generate_expression_helper(
+                        builder, &arg.value, variables, variable_types, functions, module,
+                        string_counter, variable_counter, class_metadata, test_mode,
+                        symbol_table, call_site_type_args, current_specialized_context,
+                        type_aliases, function_name, function_return_type
+                    )?;
+                    arg_values.push(arg_val);
                 }
 
-                // Return the class pointer
-                Ok(class_ptr)
+                // Call the init function
+                let call = builder.ins().call(init_func_ref, &arg_values);
+                let result = builder.inst_results(call)[0];
+
+                eprintln!("DEBUG ConstructorCall: Calling init method '{}' for class '{}'",
+                         init_method_name, class_name);
+
+                // Return the initialized class instance
+                Ok(result)
             }
             Expression::Self_ { .. } => {
                 // Look up 'self' in the variables map

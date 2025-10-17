@@ -7,7 +7,7 @@ class Point {
     self.name = name;
   }
 
-  fn change_name(new_name: String) {
+  pub fn change_name(new_name: String) {
     self.name = new_name;
   }
 }
