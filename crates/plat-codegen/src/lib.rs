@@ -1023,8 +1023,8 @@ impl CodeGenerator {
                         let params: Vec<(String, ast::Type)> = method.params.iter()
                             .map(|p| (p.name.clone(), p.ty.clone()))
                             .collect();
-                        // Create signature for this method (with implicit self parameter)
-                        let sig = self.create_method_signature(&params, &method.return_type)
+                        // Create signature for this method (with implicit self parameter unless static)
+                        let sig = self.create_method_signature(&params, &method.return_type, method.is_static)
                             .map_err(CodegenError::ModuleError)?;
                         // Declare as import (cross-module method)
                         let func_id = self.module.declare_function(&method_name, Linkage::Import, &sig)
@@ -1059,13 +1059,15 @@ impl CodeGenerator {
         Ok(sig)
     }
 
-    /// Create a Cranelift signature for a method (includes implicit self parameter)
-    fn create_method_signature(&self, params: &[(String, ast::Type)], return_type: &Option<ast::Type>) -> cranelift_module::ModuleResult<cranelift_codegen::ir::Signature> {
+    /// Create a Cranelift signature for a method (includes implicit self parameter unless static)
+    fn create_method_signature(&self, params: &[(String, ast::Type)], return_type: &Option<ast::Type>, is_static: bool) -> cranelift_module::ModuleResult<cranelift_codegen::ir::Signature> {
         let mut sig = self.module.make_signature();
         sig.call_conv = CallConv::SystemV;
 
-        // Add implicit self parameter
-        sig.params.push(AbiParam::new(I64));
+        // Add implicit self parameter (skip for static methods)
+        if !is_static {
+            sig.params.push(AbiParam::new(I64));
+        }
 
         // Add other parameters
         for (_name, param_type) in params {
@@ -1574,7 +1576,10 @@ impl CodeGenerator {
         for class_decl in &program.classes {
             for method in &class_decl.methods {
                 let method_name = format!("{}__{}", class_decl.name, method.name);
-                self.method_names.insert(method_name.clone()); // Track as method (needs implicit self)
+                // Track as method (needs implicit self) - but not for static methods
+                if !method.is_static {
+                    self.method_names.insert(method_name.clone());
+                }
                 self.declare_function_with_name(&method_name, method)?;
             }
         }
