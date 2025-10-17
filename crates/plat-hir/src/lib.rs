@@ -745,20 +745,45 @@ impl TypeChecker {
             let old_type_params = self.type_parameters.clone();
             self.type_parameters.extend(class_decl.type_params.iter().cloned());
 
-            // Collect field information
-            let mut fields = HashMap::new();
+            // IMPORTANT: First inherit fields from parent class (if any)
+            // This must happen BEFORE we populate our own fields so child fields can override
+            if let Some(parent_name) = &class_decl.parent_class {
+                let resolved_parent = self.module_table.resolve(parent_name)
+                    .unwrap_or_else(|| parent_name.clone());
+
+                // If parent doesn't have "::", qualify it with current module
+                let qualified_parent = if !resolved_parent.contains("::") && !global_symbols.current_module.is_empty() {
+                    format!("{}::{}", global_symbols.current_module, resolved_parent)
+                } else {
+                    resolved_parent
+                };
+
+                if let Some(parent_class) = self.classes.get(&qualified_parent) {
+                    let parent_fields = parent_class.fields.clone();
+
+                    // Inherit all parent fields first
+                    if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
+                        for (field_name, parent_field) in parent_fields {
+                            eprintln!("DEBUG collect_symbols_from_program: Inheriting field '{}' from '{}' to '{}'",
+                                field_name, qualified_parent, qualified_class_name);
+                            class_info.fields.insert(field_name, parent_field);
+                        }
+                    }
+                }
+            }
+
+            // Collect field information - insert individually (overwrites inherited fields with same name)
             for field in &class_decl.fields {
                 let field_info = FieldInfo {
                     ty: self.ast_type_to_hir_type(&field.ty)?,
                     is_mutable: field.is_mutable,
                     is_public: field.is_public,
                 };
-                fields.insert(field.name.clone(), field_info);
-            }
 
-            // Update the class with resolved fields
-            if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
-                class_info.fields = fields;
+                // Insert field into class info (overwrites inherited fields with same name)
+                if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
+                    class_info.fields.insert(field.name.clone(), field_info);
+                }
             }
 
             // Collect method signatures
@@ -1440,10 +1465,18 @@ impl TypeChecker {
             }
         }
 
-        // Inherit methods from parent class (if any)
+        // Inherit fields and methods from parent class (if any)
         if let Some(parent_name) = &resolved_parent {
             if let Some(parent_class) = self.classes.get(parent_name) {
-                eprintln!("DEBUG collect_class_info: Inheriting methods from parent '{}' to child '{}'", parent_name, qualified_class_name);
+                eprintln!("DEBUG collect_class_info: Inheriting from parent '{}' to child '{}'", parent_name, qualified_class_name);
+
+                // Inherit all parent fields that are not already defined in child
+                for (field_name, parent_field) in &parent_class.fields {
+                    if !fields.contains_key(field_name) {
+                        eprintln!("DEBUG collect_class_info: Inheriting field '{}' from parent '{}'", field_name, parent_name);
+                        fields.insert(field_name.clone(), parent_field.clone());
+                    }
+                }
 
                 // Inherit all parent methods that are not already defined in child
                 for (method_name, parent_method) in &parent_class.methods {

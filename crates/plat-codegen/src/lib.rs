@@ -975,28 +975,56 @@ impl CodeGenerator {
     fn topological_sort_classes(all_programs: &[&ast::Program]) -> Result<Vec<ast::ClassDecl>, CodegenError> {
         use std::collections::{HashMap, HashSet, VecDeque};
 
-        // Collect all class declarations
+        // Collect all class declarations with fully qualified names
         let mut all_classes: HashMap<String, ast::ClassDecl> = HashMap::new();
+        let mut name_mapping: HashMap<String, String> = HashMap::new(); // simple name -> qualified name
+
         for program in all_programs {
+            let module_name = program.module_decl.as_ref().map(|m| m.path.join("::"));
+
             for class_decl in &program.classes {
-                all_classes.insert(class_decl.name.clone(), class_decl.clone());
+                let qualified_name = if let Some(ref mod_name) = module_name {
+                    format!("{}::{}", mod_name, class_decl.name)
+                } else {
+                    class_decl.name.clone()
+                };
+
+                all_classes.insert(qualified_name.clone(), class_decl.clone());
+
+                // Also map simple name and potential partial qualifications
+                name_mapping.insert(class_decl.name.clone(), qualified_name.clone());
+                if let Some(ref mod_name) = module_name {
+                    // Map both "module::Class" and "std::module::Class" formats
+                    let parts: Vec<&str> = mod_name.split("::").collect();
+                    if parts.len() > 1 {
+                        // For "std::iterator", also map "iterator::Class"
+                        let short_module = parts[parts.len() - 1];
+                        let short_qualified = format!("{}::{}", short_module, class_decl.name);
+                        name_mapping.insert(short_qualified, qualified_name.clone());
+                    }
+                }
             }
         }
 
-        // Build adjacency list (child -> parent edges)
+        // Build adjacency list (child -> parent edges) using qualified names
         let mut children_to_parent: HashMap<String, Vec<String>> = HashMap::new();
         let mut parent_to_children: HashMap<String, Vec<String>> = HashMap::new();
 
-        for class_decl in all_classes.values() {
+        for (qualified_child_name, class_decl) in &all_classes {
             if let Some(ref parent_name) = class_decl.parent_class {
+                // Resolve parent name to fully qualified name
+                let qualified_parent_name = name_mapping.get(parent_name)
+                    .cloned()
+                    .unwrap_or_else(|| parent_name.clone());
+
                 children_to_parent
-                    .entry(class_decl.name.clone())
+                    .entry(qualified_child_name.clone())
                     .or_insert_with(Vec::new)
-                    .push(parent_name.clone());
+                    .push(qualified_parent_name.clone());
                 parent_to_children
-                    .entry(parent_name.clone())
+                    .entry(qualified_parent_name)
                     .or_insert_with(Vec::new)
-                    .push(class_decl.name.clone());
+                    .push(qualified_child_name.clone());
             }
         }
 
@@ -1302,7 +1330,22 @@ impl CodeGenerator {
 
         // If we have a parent class, inherit its fields
         if let Some(parent_name) = &class_decl.parent_class {
-            if let Some(parent_metadata) = self.class_metadata.get(parent_name) {
+            // Try to find parent metadata - parent_name might be "iterator::Iterator" but stored as "std::iterator::Iterator"
+            let parent_metadata = self.class_metadata.get(parent_name)
+                .or_else(|| {
+                    // Try finding by simple class name (last component)
+                    let simple_name = parent_name.split("::").last().unwrap_or(parent_name);
+                    self.class_metadata.iter()
+                        .find(|(k, _)| k.ends_with(&format!("::{}", simple_name)) || k == &simple_name)
+                        .map(|(_, v)| v)
+                })
+                .or_else(|| {
+                    // Try exact match with simple name
+                    let simple_name = parent_name.split("::").last().unwrap_or(parent_name);
+                    self.class_metadata.get(simple_name)
+                });
+
+            if let Some(parent_metadata) = parent_metadata {
                 // Copy parent's fields (they already have correct offsets including vtable)
                 for parent_field in &parent_metadata.fields {
                     fields.push(parent_field.clone());
@@ -1358,7 +1401,20 @@ impl CodeGenerator {
 
         // If we have a parent, inherit its virtual methods
         if let Some(parent_name) = &class_decl.parent_class {
-            if let Some(parent_metadata) = self.class_metadata.get(parent_name) {
+            // Try to find parent metadata - same resolution as above
+            let parent_metadata = self.class_metadata.get(parent_name)
+                .or_else(|| {
+                    let simple_name = parent_name.split("::").last().unwrap_or(parent_name);
+                    self.class_metadata.iter()
+                        .find(|(k, _)| k.ends_with(&format!("::{}", simple_name)) || k == &simple_name)
+                        .map(|(_, v)| v)
+                })
+                .or_else(|| {
+                    let simple_name = parent_name.split("::").last().unwrap_or(parent_name);
+                    self.class_metadata.get(simple_name)
+                });
+
+            if let Some(parent_metadata) = parent_metadata {
                 virtual_methods = parent_metadata.virtual_methods.clone();
             }
         }

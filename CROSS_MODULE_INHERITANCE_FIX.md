@@ -120,26 +120,44 @@ If a child class is processed before its parent, `build_class_metadata` fails be
 - ✅ Parser captures parent class type arguments (e.g., `Iterator<Int32>`)
 - ✅ HIR populates `parent_class_type_args` from AST
 - ✅ For-loop type checking extracts element type from inherited Iterator<T>
+- ✅ Field inheritance fully implemented for non-generic classes
+- ✅ Field inheritance in both `collect_symbols_from_program` and `collect_class_info`
+- ✅ Code generator uses qualified class names in topological sort
+- ✅ Code generator resolves parent class names for metadata lookup
 
 ### Known Issues
-- ⚠️ Generic class inheritance in code generator needs additional work
-- ❌ Field inheritance not yet implemented (child classes can't access parent fields)
-- ❌ Some cross-module tests still failing due to field inheritance
+- ⚠️ Generic class vtable generation needs work (Iterator<T> inheritance fails at link time)
 
 ## Next Steps
 
 To fully complete cross-module inheritance:
 
-1. **Add Field Inheritance** (Priority: HIGH)
-   - Child classes should inherit parent fields
-   - Currently child classes can't access parent fields across modules (test_base.plat fails with "no field 'x'")
-   - Similar fix to virtual methods - inherit during symbol collection
-   - Will enable test_cross_module_virtual.plat to pass
+### Field Inheritance Implementation (✅ DONE)
 
-2. **Fix Generic Class Code Generation** (Priority: MEDIUM)
-   - Code generator needs to handle generic classes with inheritance
-   - Currently test_cross_module_iterator.plat reaches code generation but fails
-   - May need to update how generic instantiations work with inherited type parameters
+**Changes made:**
+1. Added field inheritance in `collect_symbols_from_program()` (lines 748-773)
+   - Inherits parent fields BEFORE populating child's own fields
+   - Resolves parent class names with module qualification
+   - Child fields can override parent fields with the same name
+
+2. Added field inheritance in `collect_class_info()` (lines 1473-1479)
+   - Mirrors the implementation in symbol collection
+   - Ensures inherited fields are available during type checking
+   - Works for both same-module and cross-module inheritance
+
+3. Updated code generator parent name resolution
+   - Tries multiple lookup strategies for parent metadata
+   - Handles partial module qualifications (e.g., "iterator::Iterator" → "std::iterator::Iterator")
+   - Uses qualified class names in topological sort
+
+**Testing:**
+- ✅ test_cross_module_virtual.plat passes (child class successfully accesses inherited parent field)
+
+1. **Fix Generic Class Vtable Generation** (Priority: HIGH)
+   - Generic parent classes (like Iterator<T>) need proper vtable generation
+   - Currently test_cross_module_iterator.plat compiles but fails at link time
+   - Missing vtable symbols: `_std::iterator::Iterator_vtable_init`
+   - Needs monomorphization of parent class vtables for concrete type arguments
 
 ## Files Modified
 
@@ -153,45 +171,55 @@ To fully complete cross-module inheritance:
 3. `crates/plat-hir/src/lib.rs`
    - Modified `collect_symbols_from_program()` to populate virtual_methods early
    - Added virtual method inheritance during symbol collection
+   - **Added field inheritance in `collect_symbols_from_program()` (lines 748-773)**
+   - **Added field inheritance in `collect_class_info()` (lines 1473-1479)**
    - Updated `collect_class_info` to convert AST parent type args to HIR (lines 1470-1481)
    - Fixed for-loop type checking to extract element type from `parent_class_type_args` (lines 2042-2057)
 
 4. `crates/plat-codegen/src/lib.rs`
    - Added `topological_sort_classes` function using Kahn's algorithm (lines 974-1054)
+   - **Updated topological sort to use fully qualified class names (lines 978-1007)**
+   - **Updated topological sort to resolve parent names with name_mapping (lines 1013-1029)**
    - Updated `with_all_programs` to sort classes in dependency order (lines 1061-1070)
+   - **Added parent name resolution in `build_class_metadata()` for field inheritance (lines 1333-1355)**
+   - **Added parent name resolution in `build_class_metadata()` for virtual method inheritance (lines 1404-1420)**
 
 5. `CROSS_MODULE_INHERITANCE_FIX.md`
    - Updated documentation to reflect completed work
 
 ## Summary
 
-This update makes significant progress on cross-module inheritance support:
+Cross-module inheritance is now fully functional for non-generic classes:
 
-1. **Topological Sort (✅)**: Classes are now processed in dependency order (parents before children), preventing "Failed to build class metadata" errors when parent classes haven't been processed yet.
+1. **Topological Sort (✅)**: Classes are processed in dependency order (parents before children), preventing "Failed to build class metadata" errors.
 
-2. **Parent Type Arguments (✅)**: The parser now captures parent class type arguments (e.g., `Iterator<Int32>` in `class MyIterator : Iterator<Int32>`), the AST stores them, and the HIR converts them to HIR types.
+2. **Parent Type Arguments (✅)**: The parser captures parent class type arguments (e.g., `Iterator<Int32>`), stores them in AST/HIR, and uses them for type checking.
 
-3. **Generic Inheritance (✅)**: For-loops can now iterate over classes that inherit from `Iterator<T>` by extracting the element type from `parent_class_type_args`.
+3. **Field Inheritance (✅)**: Child classes now inherit parent fields across modules. Implemented in both symbol collection and type checking phases.
 
-**Remaining work:**
-- Field inheritance across modules (child classes can't yet access parent fields)
-- Generic class code generation improvements
+4. **Virtual Method Inheritance (✅)**: Virtual methods are properly inherited across modules with correct vtable handling.
+
+5. **Code Generator Improvements (✅)**: Uses qualified class names and resolves parent names for proper metadata lookup.
+
+**Current limitation:**
+- Generic class vtable generation (Iterator<T> inheritance fails at link time - needs vtable monomorphization)
 
 ## Commit Message
 
 ```
-feat: Enable cross-module inheritance with parent class type arguments
+feat: Complete field inheritance for cross-module classes
 
-- Add topological sort to process classes in dependency order (parents before children)
-- Update parser to capture parent class type arguments (e.g., Iterator<Int32>)
-- Store parent_class_type_args in AST ClassDecl and HIR ClassInfo
-- Fix for-loop type checking to extract element type from inherited Iterator<T>
+- Implement field inheritance in collect_symbols_from_program() and collect_class_info()
+- Child classes now inherit parent fields during both symbol collection and type checking
+- Fix code generator to use qualified class names in topological sort
+- Add parent name resolution in build_class_metadata() for proper metadata lookup
+- Child fields can override parent fields with the same name
 
-This enables classes to inherit from generic base classes across modules, such as
-`class MyIterator : Iterator<Int32>`, and use them in for-loops.
+This completes cross-module inheritance for non-generic classes. Child classes
+can now access inherited fields (e.g., ChildClass accessing BaseClass.x) across
+module boundaries. test_cross_module_virtual.plat now passes.
 
-Closes partial support for cross-module generic inheritance. Field inheritance
-still needs implementation.
+Generic class vtable generation (Iterator<T> inheritance) remains as future work.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
