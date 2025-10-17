@@ -1,0 +1,542 @@
+mod std::ratelimit;
+
+use std::sync;
+use std::time;
+use std::random;
+
+// std::ratelimit - Rate Limiting and Backoff Utilities
+//
+// This module provides high-level networking utilities for common patterns:
+// - RateLimiter: Token bucket algorithm for rate limiting (thread-safe)
+// - Backoff: Exponential backoff with jitter for retry logic
+//
+// Example usage:
+//
+// Rate limiting:
+//   let limiter: RateLimiter = RateLimiter.new(capacity = 10i64, refill_rate = 2i64);
+//   if (limiter.try_acquire(tokens = 1i64)) {
+//     // Make request
+//   } else {
+//     // Rate limited
+//   }
+//
+// Backoff:
+//   let backoff: Backoff = Backoff.new(
+//     initial_millis = 100i64,
+//     max_millis = 30000i64,
+//     multiplier = 2.0,
+//     max_attempts = 5i64
+//   );
+//   while (not backoff.is_exhausted()) {
+//     let result: Bool = try_operation();
+//     if (result) {
+//       break;
+//     } else {
+//       let delay: Int64 = backoff.next_delay();
+//       time::sleep_millis(ms = delay);
+//     }
+//   }
+
+// ============================================================================
+// RateLimiter - Token Bucket Algorithm (Thread-Safe)
+// ============================================================================
+
+// RateLimiter implements a thread-safe token bucket algorithm for rate limiting.
+// Tokens are refilled at a constant rate, and operations can only proceed if
+// sufficient tokens are available. This works correctly across multiple concurrent
+// threads/green threads.
+//
+// Algorithm:
+// - capacity: Maximum number of tokens the bucket can hold
+// - refill_rate: Number of tokens added per second
+// - Tokens are automatically refilled based on elapsed time
+// - Thread-safety via atomic operations and mutexes
+pub class RateLimiter {
+  pub let capacity: Int64;
+  pub let refill_rate: Int64;  // tokens per second
+  let tokens: sync::AtomicInt64;
+  let last_refill: sync::MutexInt64;  // timestamp in milliseconds
+
+  // Create a new rate limiter
+  // capacity: Maximum tokens the bucket can hold
+  // refill_rate: Number of tokens to add per second
+  pub fn new(capacity: Int64, refill_rate: Int64) -> RateLimiter {
+    let now: Int64 = time::now();
+    return RateLimiter.init(
+      capacity = capacity,
+      refill_rate = refill_rate,
+      tokens = sync::AtomicInt64.new(value = capacity),
+      last_refill = sync::MutexInt64.new(value = now)
+    );
+  }
+
+  // Refill tokens based on elapsed time
+  // This is called internally before token acquisition
+  fn refill() -> Void {
+    let now: Int64 = time::now();
+    let guard: sync::MutexGuardInt64 = self.last_refill.lock();
+    let last: Int64 = guard.get();
+    let elapsed_ms: Int64 = now - last;
+
+    // Calculate tokens to add based on elapsed time
+    // refill_rate is tokens per second, elapsed_ms is milliseconds
+    let tokens_to_add: Int64 = (elapsed_ms * self.refill_rate) / 1000i64;
+
+    if (tokens_to_add > 0i64) {
+      // Add tokens up to capacity
+      let current: Int64 = self.tokens.load();
+      let new_tokens: Int64 = current + tokens_to_add;
+      let capped: Int64 = if (new_tokens > self.capacity) {
+        self.capacity
+      } else {
+        new_tokens
+      };
+
+      // Update tokens and timestamp
+      self.tokens.store(value = capped);
+      guard.set(value = now);
+    } else {
+    }
+
+    guard.unlock();
+  }
+
+  // Try to acquire the specified number of tokens (non-blocking)
+  // Returns true if tokens were acquired, false otherwise
+  pub fn try_acquire(tokens: Int64) -> Bool {
+    self.refill();
+
+    // Try to atomically decrease tokens
+    var success: Bool = false;
+    var attempts: Int32 = 0;
+
+    // Retry loop for compare-and-swap
+    while (attempts < 100) {
+      let current: Int64 = self.tokens.load();
+
+      if (current >= tokens) {
+        let new_val: Int64 = current - tokens;
+        let swapped: Bool = self.tokens.compare_and_swap(
+          expected = current,
+          new_val = new_val
+        );
+
+        if (swapped) {
+          success = true;
+          break;
+        } else {
+          // CAS failed, retry
+        }
+      } else {
+        // Not enough tokens
+        break;
+      }
+
+      attempts = attempts + 1;
+    }
+
+    return success;
+  }
+
+  // Acquire tokens with blocking and timeout
+  // Blocks until tokens are available or timeout is reached
+  // Returns true if tokens were acquired, false on timeout
+  pub fn acquire(tokens: Int64, timeout_ms: Int64) -> Bool {
+    let start: Int64 = time::now();
+
+    while (true) {
+      if (self.try_acquire(tokens = tokens)) {
+        return true;
+      } else {
+      }
+
+      // Check timeout
+      let elapsed: Int64 = time::elapsed_since(timestamp = start);
+      if (elapsed >= timeout_ms) {
+        return false;
+      } else {
+      }
+
+      // Sleep a bit before retrying
+      time::sleep_millis(ms = 10i64);
+    }
+
+    return false;
+  }
+
+  // Get the current number of available tokens
+  pub fn available() -> Int64 {
+    self.refill();
+    return self.tokens.load();
+  }
+
+  // Reset the rate limiter to full capacity
+  pub fn reset() -> Void {
+    self.tokens.store(value = self.capacity);
+    let now: Int64 = time::now();
+    let guard: sync::MutexGuardInt64 = self.last_refill.lock();
+    guard.set(value = now);
+    guard.unlock();
+  }
+
+  // Get the capacity
+  pub fn get_capacity() -> Int64 {
+    return self.capacity;
+  }
+
+  // Get the refill rate (tokens per second)
+  pub fn get_refill_rate() -> Int64 {
+    return self.refill_rate;
+  }
+
+  // Free resources
+  pub fn free() -> Void {
+    self.tokens.free();
+    self.last_refill.free();
+  }
+}
+
+// ============================================================================
+// Backoff - Exponential Backoff with Jitter
+// ============================================================================
+
+// Backoff implements exponential backoff with jitter for retry logic.
+// This is useful for retrying failed operations (e.g., network requests)
+// with increasing delays between attempts.
+//
+// Features:
+// - Exponential increase: delay *= multiplier
+// - Jitter: randomization to avoid thundering herd
+// - Max delay cap: prevents delays from growing too large
+// - Max attempts: limits total retry attempts
+pub class Backoff {
+  pub let initial_millis: Int64;
+  pub let max_millis: Int64;
+  pub let multiplier: Float64;
+  pub let max_attempts: Int64;
+  var current_attempt: Int64;
+  var current_delay: Int64;
+
+  // Create a new backoff strategy
+  // initial_millis: Initial delay in milliseconds
+  // max_millis: Maximum delay in milliseconds
+  // multiplier: Factor to multiply delay by each attempt (e.g., 2.0 for doubling)
+  // max_attempts: Maximum number of attempts (0 = unlimited)
+  pub fn new(
+    initial_millis: Int64,
+    max_millis: Int64,
+    multiplier: Float64,
+    max_attempts: Int64
+  ) -> Backoff {
+    return Backoff.init(
+      initial_millis = initial_millis,
+      max_millis = max_millis,
+      multiplier = multiplier,
+      max_attempts = max_attempts,
+      current_attempt = 0i64,
+      current_delay = initial_millis
+    );
+  }
+
+  // Get the next delay in milliseconds with jitter
+  // Advances to the next attempt
+  // Returns 0 if max attempts reached
+  pub fn next_delay() -> Int64 {
+    if (self.is_exhausted()) {
+      return 0i64;
+    } else {
+    }
+
+    self.current_attempt = self.current_attempt + 1i64;
+
+    // Get base delay
+    let delay: Int64 = self.current_delay;
+
+    // Add jitter: random value between delay/2 and delay
+    // This prevents all clients from retrying at the exact same time
+    let jitter_range: Int64 = delay / 2i64;
+    let jitter: Int64 = random::random_range(min = 0i64, max = jitter_range);
+    let delay_with_jitter: Int64 = (delay / 2i64) + jitter;
+
+    // Calculate next delay for subsequent call
+    let next_delay_float: Float64 = int64_to_float64(value = self.current_delay) * self.multiplier;
+    let next_delay: Int64 = float64_to_int64(value = next_delay_float);
+
+    // Cap at max_millis
+    if (next_delay > self.max_millis) {
+      self.current_delay = self.max_millis;
+    } else {
+      self.current_delay = next_delay;
+    }
+
+    return delay_with_jitter;
+  }
+
+  // Check if backoff is exhausted (max attempts reached)
+  pub fn is_exhausted() -> Bool {
+    if (self.max_attempts == 0i64) {
+      return false;  // Unlimited attempts
+    } else {
+      return self.current_attempt >= self.max_attempts;
+    }
+  }
+
+  // Reset backoff to initial state
+  pub fn reset() -> Void {
+    self.current_attempt = 0i64;
+    self.current_delay = self.initial_millis;
+  }
+
+  // Get current attempt number
+  pub fn get_attempt() -> Int64 {
+    return self.current_attempt;
+  }
+
+  // Get remaining attempts (returns -1 if unlimited)
+  pub fn remaining_attempts() -> Int64 {
+    if (self.max_attempts == 0i64) {
+      return -1i64;  // Unlimited
+    } else {
+      let remaining: Int64 = self.max_attempts - self.current_attempt;
+      if (remaining < 0i64) {
+        return 0i64;
+      } else {
+        return remaining;
+      }
+    }
+  }
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+test rate_limiter_tests {
+  fn test_rate_limiter_creation() {
+    let limiter: RateLimiter = RateLimiter.new(capacity = 10i64, refill_rate = 5i64);
+    assert(condition = limiter.get_capacity() == 10i64, message = "Capacity should be 10");
+    assert(condition = limiter.get_refill_rate() == 5i64, message = "Refill rate should be 5");
+    let available: Int64 = limiter.available();
+    assert(condition = available == 10i64, message = "Should start with full capacity");
+    limiter.free();
+  }
+
+  fn test_rate_limiter_try_acquire() {
+    let limiter: RateLimiter = RateLimiter.new(capacity = 5i64, refill_rate = 1i64);
+
+    // Acquire 3 tokens
+    let success1: Bool = limiter.try_acquire(tokens = 3i64);
+    assert(condition = success1, message = "Should acquire 3 tokens");
+
+    let available1: Int64 = limiter.available();
+    assert(condition = available1 == 2i64, message = "Should have 2 tokens left");
+
+    // Acquire 2 more tokens
+    let success2: Bool = limiter.try_acquire(tokens = 2i64);
+    assert(condition = success2, message = "Should acquire 2 tokens");
+
+    let available2: Int64 = limiter.available();
+    assert(condition = available2 == 0i64, message = "Should have 0 tokens left");
+
+    // Try to acquire when empty
+    let success3: Bool = limiter.try_acquire(tokens = 1i64);
+    assert(condition = not success3, message = "Should fail to acquire when empty");
+
+    limiter.free();
+  }
+
+  fn test_rate_limiter_refill() {
+    let limiter: RateLimiter = RateLimiter.new(capacity = 10i64, refill_rate = 10i64);
+
+    // Use all tokens
+    let success1: Bool = limiter.try_acquire(tokens = 10i64);
+    assert(condition = success1, message = "Should acquire all tokens");
+
+    let available1: Int64 = limiter.available();
+    assert(condition = available1 == 0i64, message = "Should have 0 tokens");
+
+    // Wait for refill (10 tokens per second = 1 token per 100ms)
+    time::sleep_millis(ms = 250i64);  // Wait 250ms = ~2.5 tokens
+
+    let available2: Int64 = limiter.available();
+    assert(condition = available2 >= 2i64, message = "Should have refilled at least 2 tokens");
+    assert(condition = available2 <= 3i64, message = "Should have refilled at most 3 tokens");
+
+    limiter.free();
+  }
+
+  fn test_rate_limiter_reset() {
+    let limiter: RateLimiter = RateLimiter.new(capacity = 10i64, refill_rate = 1i64);
+
+    limiter.try_acquire(tokens = 10i64);
+    let available1: Int64 = limiter.available();
+    assert(condition = available1 == 0i64, message = "Should be empty");
+
+    limiter.reset();
+    let available2: Int64 = limiter.available();
+    assert(condition = available2 == 10i64, message = "Should be full after reset");
+
+    limiter.free();
+  }
+
+  fn test_rate_limiter_acquire_timeout() {
+    let limiter: RateLimiter = RateLimiter.new(capacity = 5i64, refill_rate = 100i64);
+
+    // Use all tokens
+    limiter.try_acquire(tokens = 5i64);
+
+    // Try to acquire with short timeout (should fail)
+    let start: Int64 = time::now();
+    let success1: Bool = limiter.acquire(tokens = 1i64, timeout_ms = 50i64);
+    let elapsed1: Int64 = time::elapsed_since(timestamp = start);
+
+    assert(condition = not success1, message = "Should timeout");
+    assert(condition = elapsed1 >= 45i64, message = "Should wait close to timeout");
+    assert(condition = elapsed1 < 100i64, message = "Should not wait too long");
+
+    // Try with longer timeout (should succeed due to refill)
+    let success2: Bool = limiter.acquire(tokens = 1i64, timeout_ms = 200i64);
+    assert(condition = success2, message = "Should succeed after refill");
+
+    limiter.free();
+  }
+}
+
+test backoff_tests {
+  fn test_backoff_creation() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 100i64,
+      max_millis = 10000i64,
+      multiplier = 2.0,
+      max_attempts = 5i64
+    );
+
+    assert(condition = backoff.get_attempt() == 0i64, message = "Should start at attempt 0");
+    assert(condition = not backoff.is_exhausted(), message = "Should not be exhausted");
+    assert(condition = backoff.remaining_attempts() == 5i64, message = "Should have 5 attempts");
+  }
+
+  fn test_backoff_exponential_growth() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 100i64,
+      max_millis = 10000i64,
+      multiplier = 2.0,
+      max_attempts = 5i64
+    );
+
+    // First delay should be around 100ms (with jitter: 50-100ms)
+    let delay1: Int64 = backoff.next_delay();
+    assert(condition = delay1 >= 50i64, message = "First delay should be >= 50ms");
+    assert(condition = delay1 <= 100i64, message = "First delay should be <= 100ms");
+    assert(condition = backoff.get_attempt() == 1i64, message = "Should be at attempt 1");
+
+    // Second delay should be around 200ms (with jitter: 100-200ms)
+    let delay2: Int64 = backoff.next_delay();
+    assert(condition = delay2 >= 100i64, message = "Second delay should be >= 100ms");
+    assert(condition = delay2 <= 200i64, message = "Second delay should be <= 200ms");
+    assert(condition = backoff.get_attempt() == 2i64, message = "Should be at attempt 2");
+
+    // Third delay should be around 400ms (with jitter: 200-400ms)
+    let delay3: Int64 = backoff.next_delay();
+    assert(condition = delay3 >= 200i64, message = "Third delay should be >= 200ms");
+    assert(condition = delay3 <= 400i64, message = "Third delay should be <= 400ms");
+  }
+
+  fn test_backoff_max_delay() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 1000i64,
+      max_millis = 3000i64,
+      multiplier = 3.0,
+      max_attempts = 10i64
+    );
+
+    // First: ~1000ms
+    let delay1: Int64 = backoff.next_delay();
+    assert(condition = delay1 <= 1000i64, message = "First delay should be <= 1000ms");
+
+    // Second: ~3000ms (capped at max)
+    let delay2: Int64 = backoff.next_delay();
+    assert(condition = delay2 <= 3000i64, message = "Second delay should be <= 3000ms");
+
+    // Third: should still be capped at max
+    let delay3: Int64 = backoff.next_delay();
+    assert(condition = delay3 <= 3000i64, message = "Third delay should be capped at 3000ms");
+  }
+
+  fn test_backoff_max_attempts() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 100i64,
+      max_millis = 10000i64,
+      multiplier = 2.0,
+      max_attempts = 3i64
+    );
+
+    assert(condition = not backoff.is_exhausted(), message = "Should not be exhausted initially");
+
+    backoff.next_delay();
+    assert(condition = not backoff.is_exhausted(), message = "Should not be exhausted after 1");
+    assert(condition = backoff.remaining_attempts() == 2i64, message = "Should have 2 remaining");
+
+    backoff.next_delay();
+    assert(condition = not backoff.is_exhausted(), message = "Should not be exhausted after 2");
+    assert(condition = backoff.remaining_attempts() == 1i64, message = "Should have 1 remaining");
+
+    backoff.next_delay();
+    assert(condition = backoff.is_exhausted(), message = "Should be exhausted after 3");
+    assert(condition = backoff.remaining_attempts() == 0i64, message = "Should have 0 remaining");
+
+    let delay_after_exhausted: Int64 = backoff.next_delay();
+    assert(condition = delay_after_exhausted == 0i64, message = "Should return 0 when exhausted");
+  }
+
+  fn test_backoff_unlimited_attempts() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 100i64,
+      max_millis = 10000i64,
+      multiplier = 2.0,
+      max_attempts = 0i64  // Unlimited
+    );
+
+    assert(condition = not backoff.is_exhausted(), message = "Should never be exhausted");
+    assert(condition = backoff.remaining_attempts() == -1i64, message = "Should show unlimited");
+
+    // Try many attempts
+    var i: Int32 = 0;
+    while (i < 10) {
+      backoff.next_delay();
+      i = i + 1;
+    }
+
+    assert(condition = not backoff.is_exhausted(), message = "Should still not be exhausted");
+  }
+
+  fn test_backoff_reset() {
+    let backoff: Backoff = Backoff.new(
+      initial_millis = 100i64,
+      max_millis = 10000i64,
+      multiplier = 2.0,
+      max_attempts = 5i64
+    );
+
+    backoff.next_delay();
+    backoff.next_delay();
+    assert(condition = backoff.get_attempt() == 2i64, message = "Should be at attempt 2");
+
+    backoff.reset();
+    assert(condition = backoff.get_attempt() == 0i64, message = "Should be reset to 0");
+    assert(condition = not backoff.is_exhausted(), message = "Should not be exhausted after reset");
+
+    let delay: Int64 = backoff.next_delay();
+    assert(condition = delay >= 50i64, message = "Should be back to initial delay");
+    assert(condition = delay <= 100i64, message = "Should be back to initial delay");
+  }
+}
+
+// Note: Concurrent tests would go here, but spawn blocks require returning
+// Task<T> values. The thread-safe implementation uses atomics and mutexes,
+// which are tested in the std::sync module.
+
+fn main() -> Int32 {
+  print(value = "std::ratelimit module loaded");
+  return 0;
+}
