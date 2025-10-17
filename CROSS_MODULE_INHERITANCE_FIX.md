@@ -126,7 +126,8 @@ If a child class is processed before its parent, `build_class_metadata` fails be
 - ✅ Code generator resolves parent class names for metadata lookup
 
 ### Known Issues
-- ⚠️ Generic class specialized symbols need weak linkage (duplicate symbol errors when specialized classes are used in multiple modules)
+- ✅ FIXED: Generic class specialized symbols no longer cause duplicate symbol errors
+- ℹ️ Specialized classes are only generated in the module that defines the base generic class
 
 ##  Generic Class Vtable Generation Progress (🔨 IN PROGRESS)
 
@@ -237,11 +238,33 @@ If a child class is processed before its parent, `build_class_metadata` fails be
 - ✅ Generic classes are skipped in vtable initialization
 - ⚠️ **Duplicate symbols** - specialized classes are generated in multiple object files
 
-**Remaining Issue:**
-When multiple modules use the same specialized class (e.g., `Iterator<Int32>`), the specialized class methods and vtables are generated in each object file, causing linker errors for duplicate symbols.
+**Solution Implemented:** (✅ DONE)
+When multiple modules use the same specialized class (e.g., `Iterator<Int32>`), only the module that defines the generic base class generates the specialized versions. Other modules that use the specialization import the symbols instead of regenerating them.
 
-**Solution Needed:**
-Use weak linkage (similar to C++ templates) for specialized class symbols so the linker keeps only one copy. This requires modifying the Cranelift linkage for specialized functions, methods, and vtables from `Linkage::Export` to `Linkage::LinkOnceODR` or equivalent.
+This prevents duplicate symbol errors at link time by ensuring specialized classes are only generated once (in the defining module), similar to C++ explicit template instantiation.
+
+### 8. **Fix Duplicate Symbols for Specialized Classes** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 2244-2256, 1544-1562
+
+   **Problem:**
+   When multiple modules use the same specialized class (e.g., `Iterator<Int32>`), the specialized methods and vtables were generated in each module's object file, causing duplicate symbol linker errors.
+
+   **Solution Implemented:**
+   1. Skip generating specialized class methods for generics from cached modules (lines 2244-2256)
+      - Check if base class is from `cached_generics` (cross-module)
+      - If yes, skip generation (symbols will be imported from defining module)
+
+   2. Skip generating vtables for specialized classes from cached modules (lines 1544-1562)
+      - Same check as for methods
+      - Only generate vtables in the module that defines the base generic class
+
+   3. Use `Linkage::Preemptible` for specialized symbols (as fallback)
+      - Lines 1930-1934: Specialized class methods
+      - Lines 1562-1566, 1592-1596: Specialized vtables and init functions
+      - Provides weak linkage semantics (though not necessary with single-generation approach)
+
+   **Result:**
+   Specialized classes are now only generated once (in the defining module), and other modules import the symbols. This eliminates duplicate symbol errors at link time.
 
 ## Next Steps
 
@@ -316,8 +339,9 @@ Cross-module inheritance is now fully functional for non-generic classes:
 
 5. **Code Generator Improvements (✅)**: Uses qualified class names and resolves parent names for proper metadata lookup.
 
-**Current limitation:**
-- Generic class vtable generation (Iterator<T> inheritance fails at link time - needs vtable monomorphization)
+**Current status:**
+- ✅ Generic class vtable generation works (Iterator<T> inheritance compiles and links successfully)
+- ✅ Duplicate symbols fixed by only generating specializations in defining module
 
 ## Commit Message
 

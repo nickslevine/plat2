@@ -1086,14 +1086,22 @@ impl CodeGenerator {
         // Store all programs for cross-module lookups
         self.all_programs = all_programs.iter().map(|&p| p.clone()).collect();
 
+        eprintln!("DEBUG with_all_programs: Processing {} programs", all_programs.len());
+
         // Sort classes in dependency order (parents before children)
+        eprintln!("DEBUG with_all_programs: Sorting classes...");
         let sorted_classes = Self::topological_sort_classes(all_programs)?;
+        eprintln!("DEBUG with_all_programs: Sorted {} classes", sorted_classes.len());
 
         // Build class metadata in topological order
         for class_decl in &sorted_classes {
             // Only add if not already present (avoid duplicates)
             if !self.class_metadata.contains_key(&class_decl.name) {
-                self.build_class_metadata(class_decl)?;
+                eprintln!("DEBUG with_all_programs: Building metadata for class '{}'", class_decl.name);
+                if let Err(e) = self.build_class_metadata(class_decl) {
+                    eprintln!("ERROR: Failed to build metadata for class '{}': {:?}", class_decl.name, e);
+                    return Err(e);
+                }
             }
         }
 
@@ -1534,6 +1542,25 @@ impl CodeGenerator {
             .collect();
 
         for specialized_name in specialized_class_names {
+            // IMPORTANT: Skip generating vtables for specialized classes from other modules
+            // Extract base class name
+            let base_name = if let Some(pos) = specialized_name.find("__mono__") {
+                &specialized_name[..pos]
+            } else {
+                continue; // Not a specialized class, skip
+            };
+
+            // Check if this is from a cached generic
+            let is_from_cached_generic = self.cached_generics.iter()
+                .any(|cached| cached.classes.iter().any(|c| c.name == base_name || {
+                    base_name.ends_with(&format!("::{}", c.name))
+                }));
+
+            if is_from_cached_generic {
+                eprintln!("DEBUG: Skipping vtable generation for '{}' - from cached generic", specialized_name);
+                continue;
+            }
+
             let metadata = self.class_metadata.get(&specialized_name)
                 .ok_or_else(|| CodegenError::UnsupportedFeature(
                     format!("Class metadata not found for specialized class '{}'", specialized_name)
@@ -1549,9 +1576,16 @@ impl CodeGenerator {
             data_desc.define_zeroinit(vtable_size);
 
             // Declare the vtable data as writable (will be initialized at startup)
+            // Use Preemptible linkage for specialized classes (weak linkage equivalent)
+            // to avoid duplicate symbol errors when multiple modules use the same specialization
+            let linkage = if specialized_name.contains("__mono__") {
+                Linkage::Preemptible
+            } else {
+                Linkage::Export
+            };
             let vtable_data_id = self.module.declare_data(
                 &vtable_name,
-                Linkage::Export,
+                linkage,
                 true,  // writable - will be initialized at runtime
                 false, // not thread-local
             ).map_err(CodegenError::ModuleError)?;
@@ -1559,7 +1593,7 @@ impl CodeGenerator {
             self.module.define_data(vtable_data_id, &data_desc)
                 .map_err(CodegenError::ModuleError)?;
 
-            eprintln!("DEBUG: Created vtable '{}' for specialized class with {} entries", vtable_name, metadata.virtual_methods.len());
+            eprintln!("DEBUG: Created vtable '{}' for specialized class with {} entries (linkage: {:?})", vtable_name, metadata.virtual_methods.len(), linkage);
 
             // Generate an initialization function for this vtable
             self.generate_vtable_init_function(&specialized_name, &metadata)?;
@@ -1581,7 +1615,13 @@ impl CodeGenerator {
         // No parameters, no return value
 
         // Declare the initialization function
-        let init_func_id = self.module.declare_function(&init_func_name, Linkage::Export, &sig)
+        // Use Preemptible linkage for specialized classes (weak linkage equivalent)
+        let linkage = if class_name.contains("__mono__") {
+            Linkage::Preemptible
+        } else {
+            Linkage::Export
+        };
+        let init_func_id = self.module.declare_function(&init_func_name, linkage, &sig)
             .map_err(CodegenError::ModuleError)?;
 
         // Store for later use
@@ -1911,7 +1951,16 @@ impl CodeGenerator {
         }
 
         eprintln!("DEBUG: Declaring function {} with {} params, {} returns", name, sig.params.len(), sig.returns.len());
-        let func_id = self.module.declare_function(name, Linkage::Export, &sig)
+
+        // Use Preemptible linkage for specialized class methods (weak linkage equivalent)
+        // to avoid duplicate symbol errors when multiple modules use the same specialization
+        let linkage = if name.contains("__mono__") {
+            Linkage::Preemptible
+        } else {
+            Linkage::Export
+        };
+
+        let func_id = self.module.declare_function(name, linkage, &sig)
             .map_err(CodegenError::ModuleError)?;
 
         self.functions.insert(name.to_string(), func_id);
@@ -2211,7 +2260,21 @@ impl CodeGenerator {
                 specialized_name.as_str()
             };
 
-            // Find the original generic class in the program, all_programs, or cached generics
+            // IMPORTANT: Skip generating specialized classes for generics from other modules
+            // (they should be imported, not regenerated)
+            // Check if this specialization is from a cached generic (cross-module)
+            let is_from_cached_generic = cached_generics.iter()
+                .any(|cached| cached.classes.iter().any(|c| c.name == base_name || {
+                    // Also check with module qualification
+                    base_name.ends_with(&format!("::{}", c.name))
+                }));
+
+            if is_from_cached_generic {
+                eprintln!("DEBUG: Skipping specialized class '{}' - base class '{}' is from cached generic (cross-module)", specialized_name, base_name);
+                continue;
+            }
+
+            // Find the original generic class in the program or all_programs (NOT cached generics)
             // Need to match both simple names (for classes in current module) and fully qualified names (for cross-module classes)
             let generic_class = program.classes.iter()
                 .find(|c| c.name == base_name)
