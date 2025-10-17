@@ -1,13 +1,12 @@
 ## Next
 ## stdlib
 * cli/tui framework
-* serde etc. 
-* env vars
+
 * networking
   * rate limiting, backoff, etc. 
-* sync
-  * atomic, semaphore, async queue. 
+
 * collections api? base class? 
+
 
 * static methods. 
 

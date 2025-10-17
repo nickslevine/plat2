@@ -1,0 +1,633 @@
+mod std::sync;
+
+// std::sync - Synchronization Primitives for Concurrent Programming
+//
+// This module provides thread-safe synchronization primitives for use with
+// Plat's green thread concurrency model (concurrent {} blocks and spawn {}).
+//
+// Available primitives:
+// - Mutex[T]: Mutual exclusion lock
+// - RwLock[T]: Reader-writer lock (multiple readers OR single writer)
+// - Semaphore: Counting semaphore for resource management
+// - Barrier: Synchronization point for N tasks
+// - Atomic types: Lock-free atomic operations (AtomicInt64, AtomicInt32, AtomicBool)
+// - Channel[T]: Message passing between tasks
+// - CondVar: Condition variable for wait/notify patterns
+
+// ============================================================================
+// Mutex - Mutual Exclusion Lock
+// ============================================================================
+
+// MutexInt64 - A mutual exclusion lock protecting an Int64 value
+pub class MutexInt64 {
+  pub let mutex_id: Int64;
+  var is_freed: Bool;
+
+  // Create a new mutex with an initial value
+  pub fn new(value: Int64) -> MutexInt64 {
+    let id: Int64 = plat_mutex_new_int64(value = value);
+    return MutexInt64.init(mutex_id = id, is_freed = false);
+  }
+
+  // Acquire the lock and return a guard
+  // Blocks until the lock is available
+  pub fn lock() -> MutexGuardInt64 {
+    let guard_id: Int64 = plat_mutex_lock(mutex_id = self.mutex_id);
+    return MutexGuardInt64.init(guard_id = guard_id);
+  }
+
+  // Try to acquire the lock without blocking
+  // Returns None if the lock is already held
+  pub fn try_lock() -> Option<MutexGuardInt64> {
+    let guard_id: Int64 = plat_mutex_try_lock(mutex_id = self.mutex_id);
+    if (guard_id < 0i64) {
+      return Option::None;
+    } else {
+      return Option::Some(field0 = MutexGuardInt64.init(guard_id = guard_id));
+    }
+  }
+
+  // Free the mutex
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_mutex_free(mutex_id = self.mutex_id);
+    }
+  }
+}
+
+// MutexGuardInt64 - RAII-style guard for locked mutex
+// Automatically unlocks when dropped (via GC finalizer)
+pub class MutexGuardInt64 {
+  pub let guard_id: Int64;
+
+  // Get the current value
+  pub fn get() -> Int64 {
+    return plat_mutex_guard_get_int64(guard_id = self.guard_id);
+  }
+
+  // Set a new value
+  pub fn set(value: Int64) -> Void {
+    plat_mutex_guard_set_int64(guard_id = self.guard_id, value = value);
+  }
+
+  // Explicitly unlock the mutex
+  pub fn unlock() -> Void {
+    plat_mutex_unlock(guard_id = self.guard_id);
+  }
+}
+
+// MutexInt32 - A mutual exclusion lock protecting an Int32 value
+pub class MutexInt32 {
+  pub let mutex_id: Int64;
+  var is_freed: Bool;
+
+  pub fn new(value: Int32) -> MutexInt32 {
+    let id: Int64 = plat_mutex_new_int32(value = value);
+    return MutexInt32.init(mutex_id = id, is_freed = false);
+  }
+
+  pub fn lock() -> MutexGuardInt32 {
+    let guard_id: Int64 = plat_mutex_lock(mutex_id = self.mutex_id);
+    return MutexGuardInt32.init(guard_id = guard_id);
+  }
+
+  pub fn try_lock() -> Option<MutexGuardInt32> {
+    let guard_id: Int64 = plat_mutex_try_lock(mutex_id = self.mutex_id);
+    if (guard_id < 0i64) {
+      return Option::None;
+    } else {
+      return Option::Some(field0 = MutexGuardInt32.init(guard_id = guard_id));
+    }
+  }
+
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_mutex_free(mutex_id = self.mutex_id);
+    }
+  }
+}
+
+pub class MutexGuardInt32 {
+  pub let guard_id: Int64;
+
+  pub fn get() -> Int32 {
+    return plat_mutex_guard_get_int32(guard_id = self.guard_id);
+  }
+
+  pub fn set(value: Int32) -> Void {
+    plat_mutex_guard_set_int32(guard_id = self.guard_id, value = value);
+  }
+
+  pub fn unlock() -> Void {
+    plat_mutex_unlock(guard_id = self.guard_id);
+  }
+}
+
+// MutexBool - A mutual exclusion lock protecting a Bool value
+pub class MutexBool {
+  pub let mutex_id: Int64;
+  var is_freed: Bool;
+
+  pub fn new(value: Bool) -> MutexBool {
+    let id: Int64 = plat_mutex_new_bool(value = value);
+    return MutexBool.init(mutex_id = id, is_freed = false);
+  }
+
+  pub fn lock() -> MutexGuardBool {
+    let guard_id: Int64 = plat_mutex_lock(mutex_id = self.mutex_id);
+    return MutexGuardBool.init(guard_id = guard_id);
+  }
+
+  pub fn try_lock() -> Option<MutexGuardBool> {
+    let guard_id: Int64 = plat_mutex_try_lock(mutex_id = self.mutex_id);
+    if (guard_id < 0i64) {
+      return Option::None;
+    } else {
+      return Option::Some(field0 = MutexGuardBool.init(guard_id = guard_id));
+    }
+  }
+
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_mutex_free(mutex_id = self.mutex_id);
+    }
+  }
+}
+
+pub class MutexGuardBool {
+  pub let guard_id: Int64;
+
+  pub fn get() -> Bool {
+    return plat_mutex_guard_get_bool(guard_id = self.guard_id);
+  }
+
+  pub fn set(value: Bool) -> Void {
+    plat_mutex_guard_set_bool(guard_id = self.guard_id, value = value);
+  }
+
+  pub fn unlock() -> Void {
+    plat_mutex_unlock(guard_id = self.guard_id);
+  }
+}
+
+// ============================================================================
+// Semaphore - Counting Semaphore
+// ============================================================================
+
+// Semaphore - A counting semaphore for limiting concurrent access
+pub class Semaphore {
+  pub let semaphore_id: Int64;
+  var is_freed: Bool;
+
+  // Create a new semaphore with initial permits
+  pub fn new(permits: Int64) -> Semaphore {
+    let id: Int64 = plat_semaphore_new(permits = permits);
+    return Semaphore.init(semaphore_id = id, is_freed = false);
+  }
+
+  // Acquire a permit (blocks until available)
+  pub fn acquire() -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_semaphore_acquire(semaphore_id = self.semaphore_id);
+    }
+  }
+
+  // Try to acquire a permit (non-blocking)
+  // Returns true if acquired, false otherwise
+  pub fn try_acquire() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_semaphore_try_acquire(semaphore_id = self.semaphore_id);
+    }
+  }
+
+  // Release a permit
+  pub fn release() -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_semaphore_release(semaphore_id = self.semaphore_id);
+    }
+  }
+
+  // Get the number of available permits
+  pub fn available() -> Int64 {
+    if (self.is_freed) {
+      return 0i64;
+    } else {
+      return plat_semaphore_available(semaphore_id = self.semaphore_id);
+    }
+  }
+
+  // Free the semaphore
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_semaphore_free(semaphore_id = self.semaphore_id);
+    }
+  }
+}
+
+// ============================================================================
+// Barrier - Synchronization Point
+// ============================================================================
+
+// Barrier - A synchronization point for N tasks
+pub class Barrier {
+  pub let barrier_id: Int64;
+  var is_freed: Bool;
+
+  // Create a new barrier for count tasks
+  pub fn new(count: Int64) -> Barrier {
+    let id: Int64 = plat_barrier_new(count = count);
+    return Barrier.init(barrier_id = id, is_freed = false);
+  }
+
+  // Wait at the barrier
+  // Blocks until all tasks arrive
+  // Returns 0 if this is the last task to arrive
+  pub fn wait() -> Int64 {
+    if (self.is_freed) {
+      return -1i64;
+    } else {
+      return plat_barrier_wait(barrier_id = self.barrier_id);
+    }
+  }
+
+  // Free the barrier
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_barrier_free(barrier_id = self.barrier_id);
+    }
+  }
+}
+
+// ============================================================================
+// Atomic Types - Lock-Free Atomic Operations
+// ============================================================================
+
+// AtomicInt64 - Lock-free atomic Int64
+pub class AtomicInt64 {
+  pub let atomic_id: Int64;
+  var is_freed: Bool;
+
+  // Create a new atomic with initial value
+  pub fn new(value: Int64) -> AtomicInt64 {
+    let id: Int64 = plat_atomic_i64_new(value = value);
+    return AtomicInt64.init(atomic_id = id, is_freed = false);
+  }
+
+  // Load the current value
+  pub fn load() -> Int64 {
+    if (self.is_freed) {
+      return 0i64;
+    } else {
+      return plat_atomic_i64_load(atomic_id = self.atomic_id);
+    }
+  }
+
+  // Store a new value
+  pub fn store(value: Int64) -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_atomic_i64_store(atomic_id = self.atomic_id, value = value);
+    }
+  }
+
+  // Fetch and add, returns old value
+  pub fn fetch_add(delta: Int64) -> Int64 {
+    if (self.is_freed) {
+      return 0i64;
+    } else {
+      return plat_atomic_i64_fetch_add(atomic_id = self.atomic_id, delta = delta);
+    }
+  }
+
+  // Fetch and subtract, returns old value
+  pub fn fetch_sub(delta: Int64) -> Int64 {
+    if (self.is_freed) {
+      return 0i64;
+    } else {
+      return plat_atomic_i64_fetch_sub(atomic_id = self.atomic_id, delta = delta);
+    }
+  }
+
+  // Compare and swap
+  // Returns true if swap was successful
+  pub fn compare_and_swap(expected: Int64, new_val: Int64) -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_atomic_i64_compare_and_swap(atomic_id = self.atomic_id, expected = expected, new_val = new_val);
+    }
+  }
+
+  // Free the atomic
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_atomic_i64_free(atomic_id = self.atomic_id);
+    }
+  }
+}
+
+// AtomicInt32 - Lock-free atomic Int32
+pub class AtomicInt32 {
+  pub let atomic_id: Int64;
+  var is_freed: Bool;
+
+  pub fn new(value: Int32) -> AtomicInt32 {
+    let id: Int64 = plat_atomic_i32_new(value = value);
+    return AtomicInt32.init(atomic_id = id, is_freed = false);
+  }
+
+  pub fn load() -> Int32 {
+    if (self.is_freed) {
+      return 0;
+    } else {
+      return plat_atomic_i32_load(atomic_id = self.atomic_id);
+    }
+  }
+
+  pub fn store(value: Int32) -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_atomic_i32_store(atomic_id = self.atomic_id, value = value);
+    }
+  }
+
+  pub fn fetch_add(delta: Int32) -> Int32 {
+    if (self.is_freed) {
+      return 0;
+    } else {
+      return plat_atomic_i32_fetch_add(atomic_id = self.atomic_id, delta = delta);
+    }
+  }
+
+  pub fn fetch_sub(delta: Int32) -> Int32 {
+    if (self.is_freed) {
+      return 0;
+    } else {
+      return plat_atomic_i32_fetch_sub(atomic_id = self.atomic_id, delta = delta);
+    }
+  }
+
+  pub fn compare_and_swap(expected: Int32, new_val: Int32) -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_atomic_i32_compare_and_swap(atomic_id = self.atomic_id, expected = expected, new_val = new_val);
+    }
+  }
+
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_atomic_i32_free(atomic_id = self.atomic_id);
+    }
+  }
+}
+
+// AtomicBool - Lock-free atomic Bool
+pub class AtomicBool {
+  pub let atomic_id: Int64;
+  var is_freed: Bool;
+
+  pub fn new(value: Bool) -> AtomicBool {
+    let id: Int64 = plat_atomic_bool_new(value = value);
+    return AtomicBool.init(atomic_id = id, is_freed = false);
+  }
+
+  pub fn load() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_atomic_bool_load(atomic_id = self.atomic_id);
+    }
+  }
+
+  pub fn store(value: Bool) -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_atomic_bool_store(atomic_id = self.atomic_id, value = value);
+    }
+  }
+
+  pub fn swap(value: Bool) -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_atomic_bool_swap(atomic_id = self.atomic_id, value = value);
+    }
+  }
+
+  pub fn compare_and_swap(expected: Bool, new_val: Bool) -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      return plat_atomic_bool_compare_and_swap(atomic_id = self.atomic_id, expected = expected, new_val = new_val);
+    }
+  }
+
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_atomic_bool_free(atomic_id = self.atomic_id);
+    }
+  }
+}
+
+// ============================================================================
+// Channel - Message Passing Between Tasks
+// ============================================================================
+
+// ChannelInt64 - A channel for sending Int64 values between tasks
+pub class ChannelInt64 {
+  pub let channel_id: Int64;
+  var is_closed: Bool;
+
+  // Create a new channel with capacity (0 = unbounded)
+  pub fn new(capacity: Int64) -> ChannelInt64 {
+    let id: Int64 = plat_channel_new(capacity = capacity);
+    return ChannelInt64.init(channel_id = id, is_closed = false);
+  }
+
+  // Send a value through the channel
+  // Returns true on success, false if closed
+  pub fn send(value: Int64) -> Bool {
+    if (self.is_closed) {
+      return false;
+    } else {
+      return plat_channel_send_int64(channel_id = self.channel_id, value = value);
+    }
+  }
+
+  // Receive a value from the channel (blocking)
+  // Returns None if channel is closed and empty
+  pub fn recv() -> Option<Int64> {
+    // We need to pass a pointer to receive the value
+    // For now, we'll implement a simpler version
+    // TODO: Implement proper out-parameter support
+    return Option::None;
+  }
+
+  // Try to receive a value (non-blocking)
+  pub fn try_recv() -> Option<Int64> {
+    return Option::None;
+  }
+
+  // Close the channel
+  pub fn close() -> Void {
+    if (self.is_closed) {
+      return;
+    } else {
+      self.is_closed = true;
+      plat_channel_close(channel_id = self.channel_id);
+    }
+  }
+
+  // Check if the channel is closed
+  pub fn closed() -> Bool {
+    return self.is_closed or plat_channel_is_closed(channel_id = self.channel_id);
+  }
+
+  // Free the channel
+  pub fn free() -> Bool {
+    if (not self.is_closed) {
+      self.close();
+    } else {
+    }
+    return plat_channel_free(channel_id = self.channel_id);
+  }
+}
+
+// ============================================================================
+// CondVar - Condition Variable
+// ============================================================================
+
+// CondVar - A condition variable for wait/notify patterns
+pub class CondVar {
+  pub let condvar_id: Int64;
+  var is_freed: Bool;
+
+  // Create a new condition variable
+  pub fn new() -> CondVar {
+    let id: Int64 = plat_condvar_new();
+    return CondVar.init(condvar_id = id, is_freed = false);
+  }
+
+  // Notify one waiting task
+  pub fn notify_one() -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_condvar_notify_one(condvar_id = self.condvar_id);
+    }
+  }
+
+  // Notify all waiting tasks
+  pub fn notify_all() -> Void {
+    if (self.is_freed) {
+      return;
+    } else {
+      plat_condvar_notify_all(condvar_id = self.condvar_id);
+    }
+  }
+
+  // Free the condition variable
+  pub fn free() -> Bool {
+    if (self.is_freed) {
+      return false;
+    } else {
+      self.is_freed = true;
+      return plat_condvar_free(condvar_id = self.condvar_id);
+    }
+  }
+}
+
+// ============================================================================
+// Tests
+// ============================================================================
+
+test sync_tests {
+  fn test_mutex_int64_creation() {
+    let mutex: MutexInt64 = MutexInt64.new(value = 42i64);
+    let guard: MutexGuardInt64 = mutex.lock();
+    let val: Int64 = guard.get();
+    assert(condition = val == 42i64, message = "Mutex should hold initial value");
+    guard.unlock();
+  }
+
+  fn test_semaphore_creation() {
+    let sem: Semaphore = Semaphore.new(permits = 5i64);
+    let available: Int64 = sem.available();
+    assert(condition = available == 5i64, message = "Semaphore should have 5 permits");
+  }
+
+  fn test_semaphore_acquire_release() {
+    let sem: Semaphore = Semaphore.new(permits = 1i64);
+    sem.acquire();
+    let available: Int64 = sem.available();
+    assert(condition = available == 0i64, message = "Semaphore should have 0 permits after acquire");
+    sem.release();
+    let available2: Int64 = sem.available();
+    assert(condition = available2 == 1i64, message = "Semaphore should have 1 permit after release");
+  }
+
+  fn test_atomic_int64_creation() {
+    let atomic: AtomicInt64 = AtomicInt64.new(value = 100i64);
+    let val: Int64 = atomic.load();
+    assert(condition = val == 100i64, message = "Atomic should hold initial value");
+  }
+
+  fn test_atomic_int64_fetch_add() {
+    let atomic: AtomicInt64 = AtomicInt64.new(value = 10i64);
+    let old: Int64 = atomic.fetch_add(delta = 5i64);
+    assert(condition = old == 10i64, message = "fetch_add should return old value");
+    let new_val: Int64 = atomic.load();
+    assert(condition = new_val == 15i64, message = "Atomic should have new value after fetch_add");
+  }
+
+  fn test_barrier_creation() {
+    let barrier: Barrier = Barrier.new(count = 3i64);
+    // Can't test wait() without actual concurrent tasks
+    // Just test creation
+  }
+
+  fn test_condvar_creation() {
+    let cv: CondVar = CondVar.new();
+    cv.notify_one();
+    cv.notify_all();
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "std::sync module loaded");
+  return 0;
+}

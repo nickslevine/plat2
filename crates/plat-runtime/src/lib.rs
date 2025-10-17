@@ -13,6 +13,9 @@ pub mod green_runtime;
 // Channel implementation
 pub mod channel;
 
+// Synchronization primitives
+pub mod sync;
+
 // Re-export public types
 pub use types::{
     PlatValue, PlatString, PlatArray, PlatDict, PlatSet, PlatClass,

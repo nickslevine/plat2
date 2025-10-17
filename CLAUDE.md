@@ -59,6 +59,7 @@ plat2/
 - Terminal colors/styles: ANSI escape codes via std::term
 - Concurrency: Green threads, work-stealing scheduler, `concurrent {}`/`spawn {}`
 - Parallel iteration: `List.chunk()` for data parallelism
+- Synchronization primitives: Mutex, Semaphore, Barrier, Atomic types, CondVar (std::sync) ✨
 - Resource management: GC finalizers for automatic cleanup
 - Beautiful error messages: Ariadne diagnostics with suggestions
 

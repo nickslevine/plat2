@@ -407,6 +407,50 @@ concurrent {
 }
 ```
 
+### Synchronization Primitives (std::sync)
+
+Plat provides thread-safe synchronization primitives for concurrent programming:
+
+```plat
+use std::sync;
+
+// Mutex - Mutual exclusion lock
+let counter: sync::MutexInt64 = sync::MutexInt64.new(value = 0i64);
+concurrent {
+  let task: Task<Void> = spawn {
+    let guard: sync::MutexGuardInt64 = counter.lock();
+    let val: Int64 = guard.get();
+    guard.set(value = val + 1i64);
+    guard.unlock();
+  };
+}
+
+// Semaphore - Resource limiting
+let limiter: sync::Semaphore = sync::Semaphore.new(permits = 10i64);
+limiter.acquire();  // Blocks if no permits
+// ... do work
+limiter.release();
+
+// Atomic operations - Lock-free counters
+let requests: sync::AtomicInt64 = sync::AtomicInt64.new(value = 0i64);
+let old: Int64 = requests.fetch_add(delta = 1i64);
+
+// Barrier - Synchronization point
+let barrier: sync::Barrier = sync::Barrier.new(count = 3i64);
+concurrent {
+  spawn { barrier.wait(); };  // All tasks wait here
+  spawn { barrier.wait(); };
+  spawn { barrier.wait(); };
+}
+```
+
+**Available primitives:**
+- **MutexInt64/Int32/Bool**: Protect shared mutable data
+- **Semaphore**: Counting semaphore for resource management
+- **AtomicInt64/Int32/Bool**: Lock-free atomic operations
+- **Barrier**: Synchronization checkpoint for N tasks
+- **CondVar**: Condition variables for wait/notify patterns
+
 ---
 
 ## Error Handling

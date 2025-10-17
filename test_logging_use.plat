@@ -1,6 +1,0 @@
-use std::logging;
-
-fn main() -> Int32 {
-  print(value = "Test");
-  return 0;
-}

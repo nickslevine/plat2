@@ -1,0 +1,196 @@
+// Comprehensive test suite for std::sync primitives
+
+use std::sync;
+
+test mutex_tests {
+  fn test_mutex_basic() {
+    let mutex: sync::MutexInt64 = sync::MutexInt64.new(value = 0i64);
+    let guard: sync::MutexGuardInt64 = mutex.lock();
+    let val: Int64 = guard.get();
+    assert(condition = val == 0i64, message = "Initial value should be 0");
+    guard.set(value = 42i64);
+    let new_val: Int64 = guard.get();
+    assert(condition = new_val == 42i64, message = "Value should be updated to 42");
+    guard.unlock();
+  }
+
+  fn test_mutex_int32() {
+    let mutex: sync::MutexInt32 = sync::MutexInt32.new(value = 10);
+    let guard: sync::MutexGuardInt32 = mutex.lock();
+    let val: Int32 = guard.get();
+    assert(condition = val == 10, message = "Initial Int32 value should be 10");
+    guard.set(value = 20);
+    let new_val: Int32 = guard.get();
+    assert(condition = new_val == 20, message = "Int32 value should be updated to 20");
+    guard.unlock();
+  }
+
+  fn test_mutex_bool() {
+    let mutex: sync::MutexBool = sync::MutexBool.new(value = false);
+    let guard: sync::MutexGuardBool = mutex.lock();
+    let val: Bool = guard.get();
+    assert(condition = val == false, message = "Initial Bool value should be false");
+    guard.set(value = true);
+    let new_val: Bool = guard.get();
+    assert(condition = new_val == true, message = "Bool value should be updated to true");
+    guard.unlock();
+  }
+}
+
+test semaphore_tests {
+  fn test_semaphore_basic() {
+    let sem: sync::Semaphore = sync::Semaphore.new(permits = 3i64);
+    let available: Int64 = sem.available();
+    assert(condition = available == 3i64, message = "Should start with 3 permits");
+  }
+
+  fn test_semaphore_acquire_release() {
+    let sem: sync::Semaphore = sync::Semaphore.new(permits = 2i64);
+
+    sem.acquire();
+    let after_acquire: Int64 = sem.available();
+    assert(condition = after_acquire == 1i64, message = "Should have 1 permit after acquire");
+
+    sem.acquire();
+    let after_second: Int64 = sem.available();
+    assert(condition = after_second == 0i64, message = "Should have 0 permits after 2 acquires");
+
+    sem.release();
+    let after_release: Int64 = sem.available();
+    assert(condition = after_release == 1i64, message = "Should have 1 permit after release");
+
+    sem.release();
+    let after_two_releases: Int64 = sem.available();
+    assert(condition = after_two_releases == 2i64, message = "Should have 2 permits after 2 releases");
+  }
+
+  fn test_semaphore_try_acquire() {
+    let sem: sync::Semaphore = sync::Semaphore.new(permits = 1i64);
+
+    let acquired: Bool = sem.try_acquire();
+    assert(condition = acquired == true, message = "try_acquire should succeed");
+
+    let failed: Bool = sem.try_acquire();
+    assert(condition = failed == false, message = "try_acquire should fail when no permits");
+
+    sem.release();
+    let acquired_again: Bool = sem.try_acquire();
+    assert(condition = acquired_again == true, message = "try_acquire should succeed after release");
+  }
+}
+
+test atomic_tests {
+  fn test_atomic_int64_basic() {
+    let atomic: sync::AtomicInt64 = sync::AtomicInt64.new(value = 100i64);
+    let val: Int64 = atomic.load();
+    assert(condition = val == 100i64, message = "Initial value should be 100");
+
+    atomic.store(value = 200i64);
+    let new_val: Int64 = atomic.load();
+    assert(condition = new_val == 200i64, message = "Stored value should be 200");
+  }
+
+  fn test_atomic_int64_fetch_add() {
+    let atomic: sync::AtomicInt64 = sync::AtomicInt64.new(value = 10i64);
+
+    let old: Int64 = atomic.fetch_add(delta = 5i64);
+    assert(condition = old == 10i64, message = "fetch_add should return old value 10");
+
+    let new_val: Int64 = atomic.load();
+    assert(condition = new_val == 15i64, message = "New value should be 15");
+
+    let old2: Int64 = atomic.fetch_add(delta = 10i64);
+    assert(condition = old2 == 15i64, message = "Second fetch_add should return 15");
+
+    let final_val: Int64 = atomic.load();
+    assert(condition = final_val == 25i64, message = "Final value should be 25");
+  }
+
+  fn test_atomic_int64_fetch_sub() {
+    let atomic: sync::AtomicInt64 = sync::AtomicInt64.new(value = 50i64);
+
+    let old: Int64 = atomic.fetch_sub(delta = 10i64);
+    assert(condition = old == 50i64, message = "fetch_sub should return old value 50");
+
+    let new_val: Int64 = atomic.load();
+    assert(condition = new_val == 40i64, message = "New value should be 40");
+  }
+
+  fn test_atomic_int64_compare_and_swap() {
+    let atomic: sync::AtomicInt64 = sync::AtomicInt64.new(value = 100i64);
+
+    let success: Bool = atomic.compare_and_swap(expected = 100i64, new_val = 200i64);
+    assert(condition = success == true, message = "CAS should succeed with correct expected value");
+
+    let val: Int64 = atomic.load();
+    assert(condition = val == 200i64, message = "Value should be swapped to 200");
+
+    let failure: Bool = atomic.compare_and_swap(expected = 100i64, new_val = 300i64);
+    assert(condition = failure == false, message = "CAS should fail with wrong expected value");
+
+    let unchanged: Int64 = atomic.load();
+    assert(condition = unchanged == 200i64, message = "Value should remain 200 after failed CAS");
+  }
+
+  fn test_atomic_int32_basic() {
+    let atomic: sync::AtomicInt32 = sync::AtomicInt32.new(value = 42);
+    let val: Int32 = atomic.load();
+    assert(condition = val == 42, message = "AtomicInt32 initial value should be 42");
+
+    let old: Int32 = atomic.fetch_add(delta = 8);
+    assert(condition = old == 42, message = "fetch_add should return 42");
+
+    let new_val: Int32 = atomic.load();
+    assert(condition = new_val == 50, message = "New value should be 50");
+  }
+
+  fn test_atomic_bool_basic() {
+    let atomic: sync::AtomicBool = sync::AtomicBool.new(value = false);
+    let val: Bool = atomic.load();
+    assert(condition = val == false, message = "AtomicBool initial value should be false");
+
+    let old: Bool = atomic.swap(value = true);
+    assert(condition = old == false, message = "swap should return old value false");
+
+    let new_val: Bool = atomic.load();
+    assert(condition = new_val == true, message = "New value should be true");
+  }
+
+  fn test_atomic_bool_compare_and_swap() {
+    let atomic: sync::AtomicBool = sync::AtomicBool.new(value = false);
+
+    let success: Bool = atomic.compare_and_swap(expected = false, new_val = true);
+    assert(condition = success == true, message = "Bool CAS should succeed");
+
+    let val: Bool = atomic.load();
+    assert(condition = val == true, message = "Value should be true after CAS");
+
+    let failure: Bool = atomic.compare_and_swap(expected = false, new_val = false);
+    assert(condition = failure == false, message = "Bool CAS should fail with wrong expected");
+  }
+}
+
+test barrier_tests {
+  fn test_barrier_creation() {
+    let barrier: sync::Barrier = sync::Barrier.new(count = 5i64);
+    // Can't fully test without concurrent tasks
+    // Just verify creation works
+  }
+}
+
+test condvar_tests {
+  fn test_condvar_creation() {
+    let cv: sync::CondVar = sync::CondVar.new();
+    cv.notify_one();
+    cv.notify_all();
+    // Full testing requires concurrent tasks
+  }
+}
+
+// Integration tests with concurrent blocks would go here
+// These require the full concurrent {} syntax to work properly
+
+fn main() -> Int32 {
+  print(value = "Run with: plat test examples/test_sync_primitives.plat");
+  return 0;
+}

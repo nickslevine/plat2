@@ -1,9 +1,0 @@
-mod test_minimal_logging;
-
-pub fn info(msg: String) {
-  println(value = "[INFO] ${msg}");
-}
-
-fn main() {
-  info(msg = "Test");
-}
