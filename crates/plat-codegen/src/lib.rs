@@ -6058,6 +6058,162 @@ impl CodeGenerator {
                     return Ok(builder.inst_results(call)[0]);
                 }
 
+                // Handle built-in env_remove function
+                if function == "env_remove" {
+                    // env_remove(name: String) -> Bool
+                    let name_arg = args.iter().find(|arg| arg.name == "name")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("env_remove missing 'name' parameter".to_string()))?;
+
+                    let name_val = Self::generate_expression_helper(builder, &name_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // name string pointer
+                        sig.returns.push(AbiParam::new(I32)); // success (1) or failure (0)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_remove", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[name_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_current_dir function
+                if function == "env_current_dir" {
+                    // env_current_dir() -> Option<String>
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_current_dir", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_set_current_dir function
+                if function == "env_set_current_dir" {
+                    // env_set_current_dir(path: String) -> Bool
+                    let path_arg = args.iter().find(|arg| arg.name == "path")
+                        .ok_or_else(|| CodegenError::UnsupportedFeature("env_set_current_dir missing 'path' parameter".to_string()))?;
+
+                    let path_val = Self::generate_expression_helper(builder, &path_arg.value, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
+
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.params.push(AbiParam::new(I64)); // path string pointer
+                        sig.returns.push(AbiParam::new(I32)); // success (1) or failure (0)
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_set_current_dir", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[path_val]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_home_dir function
+                if function == "env_home_dir" {
+                    // env_home_dir() -> Option<String>
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_home_dir", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_temp_dir function
+                if function == "env_temp_dir" {
+                    // env_temp_dir() -> String
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // string pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_temp_dir", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_exe_path function
+                if function == "env_exe_path" {
+                    // env_exe_path() -> Option<String>
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_exe_path", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_username function
+                if function == "env_username" {
+                    // env_username() -> Option<String>
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_username", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
+                // Handle built-in env_hostname function
+                if function == "env_hostname" {
+                    // env_hostname() -> Option<String>
+                    let func_sig = {
+                        let mut sig = module.make_signature();
+                        sig.call_conv = CallConv::SystemV;
+                        sig.returns.push(AbiParam::new(I64)); // Option enum pointer
+                        sig
+                    };
+
+                    let func_id = module.declare_function("plat_env_hostname", Linkage::Import, &func_sig)
+                        .map_err(CodegenError::ModuleError)?;
+                    let func_ref = module.declare_func_in_func(func_id, builder.func);
+
+                    let call = builder.ins().call(func_ref, &[]);
+                    return Ok(builder.inst_results(call)[0]);
+                }
+
                 // Handle built-in random_int function
                 if function == "random_int" {
                     // random_int(min: Int64, max: Int64) -> Int64

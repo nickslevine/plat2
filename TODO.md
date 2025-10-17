@@ -1,7 +1,5 @@
 ## Next
-
 ## stdlib
-* logging package  
 * cli/tui framework
 * serde etc. 
 * env vars

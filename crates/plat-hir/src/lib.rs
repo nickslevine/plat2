@@ -3929,6 +3929,124 @@ impl TypeChecker {
                     return Ok(HirType::String);
                 }
 
+                // Handle built-in env_remove function
+                if function == "env_remove" {
+                    // env_remove(name: String) -> Bool
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "env_remove requires exactly 1 argument: 'name'".to_string()
+                        ));
+                    }
+
+                    let name_arg = args.iter().find(|arg| arg.name == "name")
+                        .ok_or_else(|| DiagnosticError::Type("env_remove requires a 'name' parameter".to_string()))?;
+
+                    let name_type = self.check_expression(&name_arg.value, None)?;
+
+                    if name_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("env_remove 'name' parameter must be String, got {:?}", name_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in env_current_dir function
+                if function == "env_current_dir" {
+                    // env_current_dir() -> Option<String>
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_current_dir requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
+                // Handle built-in env_set_current_dir function
+                if function == "env_set_current_dir" {
+                    // env_set_current_dir(path: String) -> Bool
+                    if args.len() != 1 {
+                        return Err(DiagnosticError::Type(
+                            "env_set_current_dir requires exactly 1 argument: 'path'".to_string()
+                        ));
+                    }
+
+                    let path_arg = args.iter().find(|arg| arg.name == "path")
+                        .ok_or_else(|| DiagnosticError::Type("env_set_current_dir requires a 'path' parameter".to_string()))?;
+
+                    let path_type = self.check_expression(&path_arg.value, None)?;
+
+                    if path_type != HirType::String {
+                        return Err(DiagnosticError::Type(
+                            format!("env_set_current_dir 'path' parameter must be String, got {:?}", path_type)
+                        ));
+                    }
+
+                    return Ok(HirType::Bool);
+                }
+
+                // Handle built-in env_home_dir function
+                if function == "env_home_dir" {
+                    // env_home_dir() -> Option<String>
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_home_dir requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
+                // Handle built-in env_temp_dir function
+                if function == "env_temp_dir" {
+                    // env_temp_dir() -> String
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_temp_dir requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::String);
+                }
+
+                // Handle built-in env_exe_path function
+                if function == "env_exe_path" {
+                    // env_exe_path() -> Option<String>
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_exe_path requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
+                // Handle built-in env_username function
+                if function == "env_username" {
+                    // env_username() -> Option<String>
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_username requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
+                // Handle built-in env_hostname function
+                if function == "env_hostname" {
+                    // env_hostname() -> Option<String>
+                    if args.len() != 0 {
+                        return Err(DiagnosticError::Type(
+                            "env_hostname requires no arguments".to_string()
+                        ));
+                    }
+
+                    return Ok(HirType::Enum("Option".to_string(), vec![HirType::String]));
+                }
+
                 // Handle built-in random_int function
                 if function == "random_int" {
                     // random_int(min: Int64, max: Int64) -> Int64
