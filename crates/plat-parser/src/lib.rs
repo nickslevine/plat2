@@ -1968,7 +1968,7 @@ impl Parser {
             // Check if it's a method (fn, init, virtual fn, override fn, static fn, mut fn, etc.)
             if self.check(&Token::Fn) || self.check(&Token::Init)
                 || self.check(&Token::Virtual) || self.check(&Token::Override)
-                || self.check(&Token::Static)
+                || (self.check(&Token::Static) && self.peek_next() == Some(&Token::Fn))
                 || (self.check(&Token::Mut) && self.peek_next() == Some(&Token::Fn)) {
                 methods.push(self.parse_function(member_is_public)?);
             } else if self.check(&Token::Let) || self.check(&Token::Var) {

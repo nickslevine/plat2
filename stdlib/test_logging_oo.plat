@@ -1,0 +1,47 @@
+use std::logging;
+
+fn main() {
+  // Test simple API
+  std::logging::info(msg = "Testing simple info");
+  std::logging::warn(msg = "Testing simple warn");
+  std::logging::error(msg = "Testing simple error");
+
+  // Test OO API
+  let logger: std::logging::Logger = std::logging::Logger.init(
+    name = "test-app",
+    handlers = [],
+    min_level = std::logging::LogLevel::Info,
+    enabled = true,
+    context_fields = Dict::new()
+  );
+
+  // Create a console handler with pretty formatter
+  let formatter: std::logging::PrettyFormatter = std::logging::PrettyFormatter.init(
+    include_timestamp = false,
+    include_logger = true,
+    include_location = false,
+    use_colors = true,
+    timestamp_format = ""
+  );
+
+  let handler: std::logging::ConsoleHandler = std::logging::ConsoleHandler.init(
+    formatter = formatter,
+    min_level = std::logging::LogLevel::Info,
+    use_stderr_for_errors = true
+  );
+
+  logger.add_handler(handler = handler);
+
+  // Test logging at different levels
+  logger.info(msg = "Application started");
+  logger.warn(msg = "This is a warning");
+  logger.error(msg = "This is an error");
+
+  // Test structured logging
+  let fields: Dict[String, String] = Dict::new();
+  fields["user_id"] = "12345";
+  fields["action"] = "login";
+  logger.info_with(msg = "User logged in", fields = fields);
+
+  println(value = "Logging test completed!");
+}

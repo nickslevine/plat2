@@ -2,9 +2,8 @@
 ## stdlib
 
 - collections api? base class? 
-
-
 * static methods. 
+
 
 
 ## Tooling
@@ -84,6 +83,7 @@ Linting
 * unify syntax (generic type params vs square brackets for List[Int], etc)
 
 * cli/tui framework
+* :: vs . for members, methods, static methods, etc. 
 
 
 

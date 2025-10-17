@@ -7398,7 +7398,132 @@ impl TypeChecker {
         Ok(())
     }
 
+    /// Check if a block contains any usage of 'self'
+    fn contains_self_usage(&self, block: &Block) -> Option<Span> {
+        for statement in &block.statements {
+            if let Some(span) = self.statement_contains_self(statement) {
+                return Some(span);
+            }
+        }
+        None
+    }
+
+    fn statement_contains_self(&self, statement: &Statement) -> Option<Span> {
+        match statement {
+            Statement::Let { value, .. } | Statement::Var { value, .. } => {
+                self.expression_contains_self(value)
+            }
+            Statement::Return { value: Some(value), .. } => {
+                self.expression_contains_self(value)
+            }
+            Statement::Return { value: None, .. } => None,
+            Statement::If { condition, then_branch, else_branch, .. } => {
+                self.expression_contains_self(condition)
+                    .or_else(|| self.contains_self_usage(then_branch))
+                    .or_else(|| else_branch.as_ref().and_then(|b| self.contains_self_usage(b)))
+            }
+            Statement::While { condition, body, .. } => {
+                self.expression_contains_self(condition)
+                    .or_else(|| self.contains_self_usage(body))
+            }
+            Statement::For { iterable, body, .. } => {
+                self.expression_contains_self(iterable)
+                    .or_else(|| self.contains_self_usage(body))
+            }
+            Statement::Print { value, .. } => {
+                self.expression_contains_self(value)
+            }
+            Statement::Expression(expr) => {
+                self.expression_contains_self(expr)
+            }
+            Statement::Concurrent { body, .. } => {
+                self.contains_self_usage(body)
+            }
+        }
+    }
+
+    fn expression_contains_self(&self, expr: &Expression) -> Option<Span> {
+        match expr {
+            Expression::Self_ { span, .. } => Some(*span),
+            Expression::Binary { left, right, .. } => {
+                self.expression_contains_self(left)
+                    .or_else(|| self.expression_contains_self(right))
+            }
+            Expression::Unary { operand, .. } => {
+                self.expression_contains_self(operand)
+            }
+            Expression::Call { args, .. } => {
+                args.iter().find_map(|arg| self.expression_contains_self(&arg.value))
+            }
+            Expression::MethodCall { object, args, .. } => {
+                self.expression_contains_self(object)
+                    .or_else(|| args.iter().find_map(|arg| self.expression_contains_self(&arg.value)))
+            }
+            Expression::MemberAccess { object, .. } => {
+                self.expression_contains_self(object)
+            }
+            Expression::Index { object, index, .. } => {
+                self.expression_contains_self(object)
+                    .or_else(|| self.expression_contains_self(index))
+            }
+            Expression::Assignment { target, value, .. } => {
+                self.expression_contains_self(target)
+                    .or_else(|| self.expression_contains_self(value))
+            }
+            Expression::Block(block) => {
+                self.contains_self_usage(block)
+            }
+            Expression::If { condition, then_branch, else_branch, .. } => {
+                self.expression_contains_self(condition)
+                    .or_else(|| self.expression_contains_self(then_branch))
+                    .or_else(|| else_branch.as_ref().and_then(|e| self.expression_contains_self(e)))
+            }
+            Expression::Match { value, arms, .. } => {
+                self.expression_contains_self(value)
+                    .or_else(|| arms.iter().find_map(|arm| self.expression_contains_self(&arm.body)))
+            }
+            Expression::Try { expression, .. } => {
+                self.expression_contains_self(expression)
+            }
+            Expression::EnumConstructor { args, .. } => {
+                args.iter().find_map(|arg| self.expression_contains_self(&arg.value))
+            }
+            Expression::ConstructorCall { args, .. } => {
+                args.iter().find_map(|arg| self.expression_contains_self(&arg.value))
+            }
+            Expression::SuperCall { args, .. } => {
+                args.iter().find_map(|arg| self.expression_contains_self(&arg.value))
+            }
+            Expression::Cast { value, .. } => {
+                self.expression_contains_self(value)
+            }
+            Expression::Range { start, end, .. } => {
+                self.expression_contains_self(start)
+                    .or_else(|| self.expression_contains_self(end))
+            }
+            Expression::Spawn { body, .. } => {
+                self.expression_contains_self(body)
+            }
+            Expression::Literal(_) | Expression::Identifier { .. } => None,
+        }
+    }
+
     fn check_class_method(&mut self, class_decl: &ClassDecl, method: &Function) -> Result<(), DiagnosticError> {
+        // Validate that static methods don't use 'self'
+        if method.is_static {
+            if let Some(span) = self.contains_self_usage(&method.body) {
+                return Err(DiagnosticError::Rich(
+                    Diagnostic::type_error(
+                        &self.filename,
+                        span,
+                        "Static methods cannot access 'self'"
+                    )
+                    .with_label("'self' is not available in static methods")
+                    .with_help("Remove 'static' to make this an instance method, or use only static operations")
+                ));
+            }
+        }
+
         // Set up method scope with implicit self parameter
         self.push_scope();
 
@@ -7419,18 +7544,20 @@ impl TypeChecker {
         let old_is_init = self.current_method_is_init;
         self.current_method_is_init = method.name == "init";
 
-        // Add self parameter of class type (with type parameters)
-        let type_args: Vec<HirType> = class_decl.type_params.iter()
-            .map(|param| HirType::TypeParameter(param.clone()))
-            .collect();
-        // Use fully qualified class name for self type (handles module context)
-        let qualified_class_name = if !self.module_table.current_module.is_empty() {
-            format!("{}::{}", self.module_table.current_module, class_decl.name)
-        } else {
-            class_decl.name.clone()
-        };
-        let self_type = HirType::Class(qualified_class_name, type_args);
-        self.scopes.last_mut().unwrap().insert("self".to_string(), self_type);
+        // Add self parameter of class type (with type parameters) - skip for static methods
+        if !method.is_static {
+            let type_args: Vec<HirType> = class_decl.type_params.iter()
+                .map(|param| HirType::TypeParameter(param.clone()))
+                .collect();
+            // Use fully qualified class name for self type (handles module context)
+            let qualified_class_name = if !self.module_table.current_module.is_empty() {
+                format!("{}::{}", self.module_table.current_module, class_decl.name)
+            } else {
+                class_decl.name.clone()
+            };
+            let self_type = HirType::Class(qualified_class_name, type_args);
+            self.scopes.last_mut().unwrap().insert("self".to_string(), self_type);
+        }
 
         // Add method parameters
         for param in &method.params {
