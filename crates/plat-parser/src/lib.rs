@@ -49,14 +49,14 @@ impl Parser {
 
         // Parse type aliases
         let mut type_aliases = Vec::new();
-        while self.check(&Token::Type) || (self.check(&Token::Pub) && self.peek_next() == Some(&Token::Type)) {
+        while self.check(&Token::Type) || (self.check(&Token::Pub) && self.check_next(&Token::Type)) {
             let is_public = self.match_token(&Token::Pub);
             type_aliases.push(self.parse_type_alias(is_public)?);
         }
 
         // Parse newtypes
         let mut newtypes = Vec::new();
-        while self.check(&Token::Newtype) || (self.check(&Token::Pub) && self.peek_next() == Some(&Token::Newtype)) {
+        while self.check(&Token::Newtype) || (self.check(&Token::Pub) && self.check_next(&Token::Newtype)) {
             let is_public = self.match_token(&Token::Pub);
             newtypes.push(self.parse_newtype(is_public)?);
         }
@@ -1328,7 +1328,7 @@ impl Parser {
 
         while !self.check(&Token::RightBrace) && !self.is_at_end() {
             // Check if it's a method (fn or mut fn)
-            if self.check(&Token::Fn) || (self.check(&Token::Mut) && self.peek_next() == Some(&Token::Fn)) {
+            if self.check(&Token::Fn) || (self.check(&Token::Mut) && self.check_next(&Token::Fn)) {
                 methods.push(self.parse_function(false)?); // Enum methods are not public by default
             } else {
                 // It's a variant
@@ -1700,6 +1700,14 @@ impl Parser {
         }
     }
 
+    fn check_next(&self, token: &Token) -> bool {
+        if let Some(next_token) = self.peek_next() {
+            std::mem::discriminant(next_token) == std::mem::discriminant(token)
+        } else {
+            false
+        }
+    }
+
     fn advance(&mut self) -> &TokenWithSpan {
         if !self.is_at_end() {
             self.current += 1;
@@ -1968,8 +1976,8 @@ impl Parser {
             // Check if it's a method (fn, init, virtual fn, override fn, static fn, mut fn, etc.)
             if self.check(&Token::Fn) || self.check(&Token::Init)
                 || self.check(&Token::Virtual) || self.check(&Token::Override)
-                || (self.check(&Token::Static) && self.peek_next() == Some(&Token::Fn))
-                || (self.check(&Token::Mut) && self.peek_next() == Some(&Token::Fn)) {
+                || (self.check(&Token::Static) && self.check_next(&Token::Fn))
+                || (self.check(&Token::Mut) && self.check_next(&Token::Fn)) {
                 methods.push(self.parse_function(member_is_public)?);
             } else if self.check(&Token::Let) || self.check(&Token::Var) {
                 // It's a field declaration

@@ -1,0 +1,16 @@
+class Box {
+    var value: int;
+
+    init(v: int) {
+        self.value = v;
+    }
+
+    static fn create(val: int) -> Box {
+        return Box.init(v = val);
+    }
+}
+
+fn main() {
+    let b: Box = Box::create(val = 42);
+    print(value = b.value);
+}

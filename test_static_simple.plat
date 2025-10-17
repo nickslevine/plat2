@@ -1,0 +1,17 @@
+class Calculator {
+    pub static fn add(a: Int, b: Int) -> Int {
+        return a + b;
+    }
+
+    pub static fn multiply(a: Int, b: Int) -> Int {
+        return a * b;
+    }
+}
+
+fn main() {
+    let sum: Int = Calculator::add(a = 10i64, b = 20i64);
+    print(value = sum);
+
+    let product: Int = Calculator::multiply(a = 5i64, b = 6i64);
+    print(value = product);
+}

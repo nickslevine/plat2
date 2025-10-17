@@ -6177,6 +6177,54 @@ impl TypeChecker {
                 Ok(HirType::Unit)
             }
             Expression::EnumConstructor { enum_name, variant, args, .. } => {
+                // First check if this is actually a static method call (ClassName::method_name)
+                // The parser uses a heuristic that treats UpperCase::something as enum constructor,
+                // but it could be a static method call instead
+                let method_sig_opt = self.classes.get(enum_name)
+                    .and_then(|class_info| class_info.static_methods.get(variant))
+                    .cloned();
+
+                if let Some(method_sig) = method_sig_opt {
+                    // This is actually a static method call, not an enum constructor!
+                    // Type-check it as a static method
+
+                    // Check argument types
+                    let mut arg_types = Vec::new();
+                    for arg in args {
+                        let arg_type = self.check_expression(&arg.value, None)?;
+                        arg_types.push((arg.name.clone(), arg_type));
+                    }
+
+                    // Validate arguments match the method signature
+                    if arg_types.len() != method_sig.params.len() {
+                        return Err(DiagnosticError::Type(
+                            format!("Static method '{}::{}' expects {} arguments, got {}",
+                                   enum_name, variant, method_sig.params.len(), arg_types.len())
+                        ));
+                    }
+
+                    // Check each argument type
+                    for ((arg_name, arg_type), (param_name, param_type)) in arg_types.iter().zip(method_sig.params.iter()) {
+                        if arg_name != param_name {
+                            return Err(DiagnosticError::Type(
+                                format!("Static method '{}::{}' parameter '{}' was given for parameter '{}'",
+                                       enum_name, variant, arg_name, param_name)
+                            ));
+                        }
+
+                        if !self.is_assignable(param_type, arg_type) {
+                            return Err(DiagnosticError::Type(
+                                format!("Static method '{}::{}' parameter '{}' expects type {:?}, got {:?}",
+                                       enum_name, variant, param_name, param_type, arg_type)
+                            ));
+                        }
+                    }
+
+                    // Return the method's return type
+                    return Ok(method_sig.return_type.clone());
+                }
+
+                // Not a static method call, proceed with enum constructor logic
                 // Try to find the enum - try both qualified and unqualified names
                 let enum_info = if let Some(info) = self.enums.get(enum_name) {
                     info.clone()
