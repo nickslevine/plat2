@@ -1,11 +1,7 @@
 ## Next
 ## stdlib
-* cli/tui framework
 
-* networking
-  * rate limiting, backoff, etc. 
-
-* collections api? base class? 
+- collections api? base class? 
 
 
 * static methods. 
@@ -87,6 +83,7 @@ Linting
 * ai inference library
 * unify syntax (generic type params vs square brackets for List[Int], etc)
 
+* cli/tui framework
 
 
 
