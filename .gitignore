@@ -1,3 +1,10 @@
 /target
 **/*.rs.bk
 Cargo.lock
+# Build artifacts
+**/target/
+*.o
+
+# Backup and test files
+test_files_backup/
+*.bak
