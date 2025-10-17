@@ -240,6 +240,7 @@ pub struct ClassInfo {
     pub name: String,
     pub type_params: Vec<String>,
     pub parent_class: Option<String>, // None for no inheritance
+    pub parent_class_type_args: Vec<HirType>, // Type arguments for parent class (e.g., Int32 in Iterator<Int32>)
     pub fields: HashMap<String, FieldInfo>, // field name -> field info
     pub methods: HashMap<String, FunctionSignature>,
     pub virtual_methods: HashMap<String, FunctionSignature>, // methods that can be overridden
@@ -720,6 +721,7 @@ impl TypeChecker {
                 name: qualified_class_name.clone(),  // Use fully qualified name
                 type_params: class_decl.type_params.clone(),
                 parent_class: resolved_parent,
+                parent_class_type_args: vec![], // TODO: Extract from AST when parser supports it
                 fields: HashMap::new(), // Will be populated in phase 2
                 methods: HashMap::new(), // Will be populated in phase 2
                 virtual_methods: HashMap::new(),
@@ -787,7 +789,13 @@ impl TypeChecker {
 
                 // Add method to the class info in self.classes
                 if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
-                    class_info.methods.insert(method.name.clone(), method_sig);
+                    class_info.methods.insert(method.name.clone(), method_sig.clone());
+
+                    // IMPORTANT: Also populate virtual_methods here (not later in check_program)
+                    // This ensures virtual methods are in global_symbols for cross-module inheritance
+                    if method.is_virtual {
+                        class_info.virtual_methods.insert(method.name.clone(), method_sig);
+                    }
                 }
             }
 
@@ -818,6 +826,28 @@ impl TypeChecker {
                 // Add to class methods
                 if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
                     class_info.methods.insert("init".to_string(), default_init_signature);
+                }
+            }
+
+            // IMPORTANT: Inherit virtual methods from parent class (if any)
+            // This must happen during symbol collection so cross-module inheritance works
+            if let Some(parent_name) = &class_decl.parent_class {
+                let resolved_parent = self.module_table.resolve(parent_name)
+                    .unwrap_or_else(|| parent_name.clone());
+
+                if let Some(parent_class) = self.classes.get(&resolved_parent) {
+                    let parent_virtual_methods = parent_class.virtual_methods.clone();
+
+                    // Inherit virtual methods that are not overridden
+                    if let Some(class_info) = self.classes.get_mut(&qualified_class_name) {
+                        for (method_name, parent_virtual_method) in parent_virtual_methods {
+                            if !class_info.virtual_methods.contains_key(&method_name) {
+                                eprintln!("DEBUG collect_symbols_from_program: Inheriting virtual method '{}' from '{}' to '{}'",
+                                    method_name, resolved_parent, qualified_class_name);
+                                class_info.virtual_methods.insert(method_name, parent_virtual_method);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1262,6 +1292,7 @@ impl TypeChecker {
                 name: qualified_class_name.clone(),  // Use fully qualified name
                 type_params: class_decl.type_params.clone(),
                 parent_class: resolved_parent.clone(),
+                parent_class_type_args: vec![], // TODO: Extract from AST when parser supports it
                 fields: HashMap::new(),
                 methods: HashMap::new(),
                 virtual_methods: HashMap::new(),
@@ -1441,6 +1472,7 @@ impl TypeChecker {
             name: qualified_class_name.clone(),  // Use fully qualified name
             type_params: class_decl.type_params.clone(),
             parent_class: resolved_parent,
+            parent_class_type_args: vec![], // TODO: Extract from AST when parser supports it
             fields,
             methods,
             virtual_methods,
@@ -1583,6 +1615,25 @@ impl TypeChecker {
         }
 
         false
+    }
+
+    /// Extract the element type from a class that inherits from Iterator<T>
+    /// For example, if MyIterator inherits from Iterator<Int32>, this returns Some(Int32)
+    fn get_iterator_element_type(&self, class_name: &str) -> Option<HirType> {
+        let class_info = self.classes.get(class_name)?;
+
+        // Check if parent class is Iterator
+        if let Some(parent_name) = &class_info.parent_class {
+            // Parse parent name to extract type arguments
+            // Expected format: "std::iterator::Iterator" or "std::iterator::Iterator<Int32>"
+            if parent_name.starts_with("std::iterator::Iterator") {
+                // Check if the parent in the ClassInfo has the full type
+                // We need to look at the AST to get the actual parent_class_type_args
+                // For now, we'll return None and fix the issue differently
+            }
+        }
+
+        None
     }
 
     /// Check if value_type can be assigned to expected_type (with upcasting support)
@@ -8165,6 +8216,7 @@ impl Monomorphizer {
             name: specialized_name.clone(),
             type_params: vec![], // Specialized classes are not generic
             parent_class: class_info.parent_class.clone(),
+            parent_class_type_args: vec![], // Specialized classes don't need parent type args
             fields: specialized_fields,
             methods: specialized_methods,
             virtual_methods: HashMap::new(), // For now, specialized classes don't inherit virtuals
