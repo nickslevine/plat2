@@ -1506,6 +1506,21 @@ impl TypeChecker {
             parent_class_type_args.push(self.ast_type_to_hir_type(ast_type)?);
         }
 
+        // IMPORTANT: If parent class is generic and has type arguments, specialize it now
+        // This ensures vtables and methods are generated for specialized parent classes
+        if !parent_class_type_args.is_empty() {
+            if let Some(parent_name) = &resolved_parent {
+                if let Some(parent_class) = self.classes.get(parent_name) {
+                    if !parent_class.type_params.is_empty() {
+                        eprintln!("DEBUG collect_class_info: Parent class '{}' is generic with type params {:?}, specializing with type args {:?}",
+                            parent_name, parent_class.type_params, parent_class_type_args);
+                        let specialized_parent_name = self.monomorphizer.specialize_class(parent_class, &parent_class_type_args)?;
+                        eprintln!("DEBUG collect_class_info: Specialized parent class to '{}'", specialized_parent_name);
+                    }
+                }
+            }
+        }
+
         // Update the existing class info with the collected fields and methods
         let class_info = ClassInfo {
             name: qualified_class_name.clone(),  // Use fully qualified name
@@ -8267,6 +8282,12 @@ impl Monomorphizer {
             .map(|(name, sig)| (name.clone(), sig.substitute_types(&substitution)))
             .collect();
 
+        // IMPORTANT: Specialize virtual methods too! This is critical for vtable generation
+        // when generic classes with virtual methods are specialized (e.g., Iterator<Int32>)
+        let specialized_virtual_methods: HashMap<String, FunctionSignature> = class_info.virtual_methods.iter()
+            .map(|(name, sig)| (name.clone(), sig.substitute_types(&substitution)))
+            .collect();
+
         let specialized_class = ClassInfo {
             name: specialized_name.clone(),
             type_params: vec![], // Specialized classes are not generic
@@ -8274,7 +8295,7 @@ impl Monomorphizer {
             parent_class_type_args: vec![], // Specialized classes don't need parent type args
             fields: specialized_fields,
             methods: specialized_methods,
-            virtual_methods: HashMap::new(), // For now, specialized classes don't inherit virtuals
+            virtual_methods: specialized_virtual_methods, // Now properly specialized
             static_methods: specialized_static_methods,
             is_public: class_info.is_public, // Preserve visibility from original
         };

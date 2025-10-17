@@ -1247,8 +1247,15 @@ impl CodeGenerator {
                 let mut fields = Vec::new();
                 let mut current_offset = 0i32;
 
-                // Check if this class has a vtable (for now, assume no vtable for generic classes)
-                let has_vtable = false;
+                // Check if this specialized class has virtual methods (from HIR ClassInfo)
+                let class_info = self.specialized_classes.get(specialized_name)
+                    .ok_or_else(|| CodegenError::UnsupportedFeature(
+                        format!("ClassInfo not found for specialized class '{}'", specialized_name)
+                    ))?;
+
+                let has_vtable = !class_info.virtual_methods.is_empty();
+                eprintln!("DEBUG: Specialized class '{}' has {} virtual methods, has_vtable = {}",
+                    specialized_name, class_info.virtual_methods.len(), has_vtable);
 
                 for field in &base_class.fields {
                     // Substitute type parameters in field type
@@ -1296,12 +1303,30 @@ impl CodeGenerator {
                     current_offset
                 };
 
+                // Build virtual methods metadata from ClassInfo
+                let mut virtual_methods = Vec::new();
+                if has_vtable {
+                    // Collect virtual methods from the ClassInfo and sort by name for consistent ordering
+                    let mut vm_names: Vec<_> = class_info.virtual_methods.keys().cloned().collect();
+                    vm_names.sort();
+
+                    for (index, method_name) in vm_names.iter().enumerate() {
+                        virtual_methods.push(VirtualMethod {
+                            name: method_name.clone(),
+                            vtable_index: index,
+                            func_id: None, // Will be filled in later during method compilation
+                        });
+                        eprintln!("DEBUG: Added virtual method '{}' at vtable index {} for specialized class '{}'",
+                            method_name, index, specialized_name);
+                    }
+                }
+
                 let metadata = ClassMetadata {
                     name: specialized_name.clone(),
                     fields,
                     size,
                     parent_class: None, // Generic classes don't support inheritance yet
-                    virtual_methods: Vec::new(),
+                    virtual_methods,
                     has_vtable,
                 };
 
@@ -1496,6 +1521,48 @@ impl CodeGenerator {
 
             // Now generate an initialization function for this vtable
             self.generate_vtable_init_function(&class_decl.name, &metadata)?;
+        }
+
+        // Also generate vtables for specialized generic classes
+        // Collect specialized class names that need vtables
+        let specialized_class_names: Vec<String> = self.class_metadata.iter()
+            .filter(|(name, metadata)| {
+                // Check if this is a specialized class (contains __mono__)
+                name.contains("__mono__") && metadata.has_vtable && !metadata.virtual_methods.is_empty()
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
+
+        for specialized_name in specialized_class_names {
+            let metadata = self.class_metadata.get(&specialized_name)
+                .ok_or_else(|| CodegenError::UnsupportedFeature(
+                    format!("Class metadata not found for specialized class '{}'", specialized_name)
+                ))?
+                .clone(); // Clone to avoid borrow issues
+
+            // Create vtable data structure
+            let vtable_name = format!("{}_vtable", specialized_name);
+            let vtable_size = metadata.virtual_methods.len() * 8; // 8 bytes per function pointer
+
+            // Create a mutable data descriptor for the vtable
+            let mut data_desc = DataDescription::new();
+            data_desc.define_zeroinit(vtable_size);
+
+            // Declare the vtable data as writable (will be initialized at startup)
+            let vtable_data_id = self.module.declare_data(
+                &vtable_name,
+                Linkage::Export,
+                true,  // writable - will be initialized at runtime
+                false, // not thread-local
+            ).map_err(CodegenError::ModuleError)?;
+
+            self.module.define_data(vtable_data_id, &data_desc)
+                .map_err(CodegenError::ModuleError)?;
+
+            eprintln!("DEBUG: Created vtable '{}' for specialized class with {} entries", vtable_name, metadata.virtual_methods.len());
+
+            // Generate an initialization function for this vtable
+            self.generate_vtable_init_function(&specialized_name, &metadata)?;
         }
 
         Ok(())
@@ -1985,6 +2052,24 @@ impl CodeGenerator {
             // This ensures vtables are populated before any objects are created
             for (class_name, metadata) in &self.class_metadata {
                 if metadata.has_vtable && !metadata.virtual_methods.is_empty() {
+                    // Skip generic classes (they don't have vtables - only their specialized versions do)
+                    // Check if this class is generic by looking it up in the symbol table
+                    let is_generic = symbol_table.as_ref()
+                        .and_then(|st| st.global_symbols.get(class_name))
+                        .and_then(|symbol| {
+                            if let plat_hir::Symbol::Class(class_info) = symbol {
+                                Some(!class_info.type_params.is_empty())
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or(false);
+
+                    if is_generic {
+                        eprintln!("DEBUG: Skipping vtable init for generic class '{}'", class_name);
+                        continue;
+                    }
+
                     let vtable_init_name = format!("{}_vtable_init", class_name);
 
                     // Declare the vtable init function
@@ -2193,12 +2278,11 @@ impl CodeGenerator {
                         continue;
                     }
 
-                    // Create specialized method name to match call site pattern
-                    // Call site generates: "Box__get" -> "Box__get__mono__Int32"
-                    // So we need to generate the same pattern
-                    let base_method_name = format!("{}__{}", base_name, method.name);
-                    let specialized_method_name = Self::mangle_generic_name(&base_method_name, &type_args);
-                    eprintln!("DEBUG: Declaring specialized method: {} (from {}.{})", specialized_method_name, base_name, method.name);
+                    // Create specialized method name by applying monomorphization to the CLASS name, not the method
+                    // For a specialized class like "Iterator__mono__Int32", methods should be:
+                    // "Iterator__mono__Int32__has_next", not "Iterator__has_next__mono__Int32"
+                    let specialized_method_name = format!("{}__{}", specialized_name, method.name);
+                    eprintln!("DEBUG: Declaring specialized method: {} (from {}.{})", specialized_method_name, specialized_name, method.name);
 
                     // Create specialized method AST with type substitution
                     let specialized_method = self.specialize_function_ast(method, &type_subst)?;
@@ -7500,9 +7584,20 @@ impl CodeGenerator {
                     let unresolved_class_name = Self::get_class_name_with_metadata(object, variable_types, class_metadata).unwrap_or_else(|| "Unknown".to_string());
 
                     // Resolve the class name (e.g., collections::Int64Stack -> Int64Stack or std::collections::Int64Stack)
-                    let class_name = Self::resolve_class_name(class_metadata, &unresolved_class_name)
+                    let mut class_name = Self::resolve_class_name(class_metadata, &unresolved_class_name)
                         .map(|s| s.clone())
                         .unwrap_or_else(|| unresolved_class_name.clone());
+
+                    // If we're in a specialized context and this is a self call, use the specialized class name
+                    if let Some((base_class, type_args)) = current_specialized_context {
+                        // Check if the resolved class name matches the base class of our specialized context
+                        // This handles calls like self.has_next() within Iterator__mono__T__count
+                        if class_name == *base_class || class_name.ends_with(&format!("::{}", base_class)) {
+                            // Generate the specialized class name using the same mangling as for generic functions
+                            class_name = Self::mangle_generic_name(&class_name, type_args);
+                            eprintln!("DEBUG: Adjusted class name for specialized context: {} with type_args {:?}", class_name, type_args);
+                        }
+                    }
 
                     // Check if this is a virtual method call that needs dynamic dispatch
                     let metadata = class_metadata.get(&class_name);

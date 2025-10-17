@@ -126,7 +126,122 @@ If a child class is processed before its parent, `build_class_metadata` fails be
 - ✅ Code generator resolves parent class names for metadata lookup
 
 ### Known Issues
-- ⚠️ Generic class vtable generation needs work (Iterator<T> inheritance fails at link time)
+- ⚠️ Generic class specialized symbols need weak linkage (duplicate symbol errors when specialized classes are used in multiple modules)
+
+##  Generic Class Vtable Generation Progress (🔨 IN PROGRESS)
+
+**Goal:** Generate vtables and methods for specialized generic parent classes (e.g., `Iterator<Int32>`)
+
+### Changes Made
+
+1. **Fixed Monomorphizer to Copy Virtual Methods** (✅ DONE)
+   **Location:** `crates/plat-hir/src/lib.rs` lines 8270-8274
+
+   Changed specialized class creation to copy virtual methods:
+   ```rust
+   // IMPORTANT: Specialize virtual methods too!
+   let specialized_virtual_methods: HashMap<String, FunctionSignature> = class_info.virtual_methods.iter()
+       .map(|(name, sig)| (name.clone(), sig.substitute_types(&substitution)))
+       .collect();
+   ```
+
+2. **Trigger Specialization When Class Inherits from Generic Parent** (✅ DONE)
+   **Location:** `crates/plat-hir/src/lib.rs` lines 1509-1522
+
+   Added code to specialize parent classes when they have type arguments:
+   ```rust
+   // IMPORTANT: If parent class is generic and has type arguments, specialize it now
+   if !parent_class_type_args.is_empty() {
+       if let Some(parent_name) = &resolved_parent {
+           if let Some(parent_class) = self.classes.get(parent_name) {
+               if !parent_class.type_params.is_empty() {
+                   let specialized_parent_name = self.monomorphizer.specialize_class(parent_class, &parent_class_type_args)?;
+               }
+           }
+       }
+   }
+   ```
+
+3. **Build Metadata for Specialized Classes with Virtual Methods** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 1250-1322
+
+   Fixed `build_specialized_class_metadata` to:
+   - Check if specialized class has virtual methods (line 1256)
+   - Build virtual method metadata from HIR ClassInfo (lines 1307-1322)
+   - Set `has_vtable = true` for classes with virtual methods
+
+4. **Generate Vtables for Specialized Classes** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 1526-1567
+
+   Added loop to generate vtables for specialized classes after regular classes:
+   ```rust
+   // Also generate vtables for specialized generic classes
+   let specialized_class_names: Vec<String> = self.class_metadata.iter()
+       .filter(|(name, metadata)| {
+           name.contains("__mono__") && metadata.has_vtable && !metadata.virtual_methods.is_empty()
+       })
+       .map(|(name, _)| name.clone())
+       .collect();
+   ```
+
+5. **Fix Specialized Method Naming** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 2263-2267
+
+   Changed method naming to apply monomorphization to class name, not method name:
+   ```rust
+   // For a specialized class like "Iterator__mono__Int32", methods should be:
+   // "Iterator__mono__Int32__has_next", not "Iterator__has_next__mono__Int32"
+   let specialized_method_name = format!("{}__{}", specialized_name, method.name);
+   ```
+
+6. **Use Specialized Class Name in Method Calls** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 7573-7582
+
+   When in specialized context, use specialized class name for method lookups:
+   ```rust
+   if let Some((base_class, type_args)) = current_specialized_context {
+       if class_name == *base_class || class_name.ends_with(&format!("::{}", base_class)) {
+           class_name = Self::mangle_generic_name(&class_name, type_args);
+       }
+   }
+   ```
+
+7. **Skip Generic Classes in Vtable Initialization** (✅ DONE)
+   **Location:** `crates/plat-codegen/src/lib.rs` lines 2055-2071
+
+   Added check to skip generic classes (only specialized versions get vtables):
+   ```rust
+   let is_generic = symbol_table.as_ref()
+       .and_then(|st| st.global_symbols.get(class_name))
+       .and_then(|symbol| {
+           if let plat_hir::Symbol::Class(class_info) = symbol {
+               Some(!class_info.type_params.is_empty())
+           } else {
+               None
+           }
+       })
+       .unwrap_or(false);
+
+   if is_generic {
+       eprintln!("DEBUG: Skipping vtable init for generic class '{}'", class_name);
+       continue;
+   }
+   ```
+
+### Current Status
+
+**Progress:**
+- ✅ Specialized classes are created with virtual methods
+- ✅ Vtables are generated for specialized classes
+- ✅ Specialized methods are generated with correct names
+- ✅ Generic classes are skipped in vtable initialization
+- ⚠️ **Duplicate symbols** - specialized classes are generated in multiple object files
+
+**Remaining Issue:**
+When multiple modules use the same specialized class (e.g., `Iterator<Int32>`), the specialized class methods and vtables are generated in each object file, causing linker errors for duplicate symbols.
+
+**Solution Needed:**
+Use weak linkage (similar to C++ templates) for specialized class symbols so the linker keeps only one copy. This requires modifying the Cranelift linkage for specialized functions, methods, and vtables from `Linkage::Export` to `Linkage::LinkOnceODR` or equivalent.
 
 ## Next Steps
 
