@@ -6245,8 +6245,12 @@ impl TypeChecker {
                 // Check if we're in a class method context
                 match &self.current_class_context {
                     Some(class_name) => {
-                        // Return the class type (for now without generics)
-                        Ok(HirType::Class(class_name.clone(), vec![]))
+                        // Look up self in the variable scope to get the correct type with generics
+                        self.lookup_variable("self").map_err(|_| {
+                            DiagnosticError::Type(
+                                "'self' is not properly initialized in this context".to_string()
+                            )
+                        })
                     }
                     None => Err(DiagnosticError::Type(
                         "'self' can only be used within class methods".to_string()
@@ -7225,7 +7229,13 @@ impl TypeChecker {
         self.push_scope();
 
         // Add self parameter of enum type
-        let self_type = HirType::Enum(enum_decl.name.clone(), vec![]); // For now, no generics
+        // Use fully qualified enum name for self type (handles module context)
+        let qualified_enum_name = if !self.module_table.current_module.is_empty() {
+            format!("{}::{}", self.module_table.current_module, enum_decl.name)
+        } else {
+            enum_decl.name.clone()
+        };
+        let self_type = HirType::Enum(qualified_enum_name, vec![]); // For now, no generics
         self.scopes.last_mut().unwrap().insert("self".to_string(), self_type);
 
         // Add method parameters
@@ -7264,9 +7274,14 @@ impl TypeChecker {
         let old_type_params = self.type_parameters.clone();
         self.type_parameters.extend(class_decl.type_params.iter().cloned());
 
-        // Set current class context
+        // Set current class context (use fully qualified name for module classes)
         let old_class_context = self.current_class_context.clone();
-        self.current_class_context = Some(class_decl.name.clone());
+        let qualified_class_name_for_context = if !self.module_table.current_module.is_empty() {
+            format!("{}::{}", self.module_table.current_module, class_decl.name)
+        } else {
+            class_decl.name.clone()
+        };
+        self.current_class_context = Some(qualified_class_name_for_context);
 
         // Set init method flag
         let old_is_init = self.current_method_is_init;
@@ -7276,7 +7291,13 @@ impl TypeChecker {
         let type_args: Vec<HirType> = class_decl.type_params.iter()
             .map(|param| HirType::TypeParameter(param.clone()))
             .collect();
-        let self_type = HirType::Class(class_decl.name.clone(), type_args);
+        // Use fully qualified class name for self type (handles module context)
+        let qualified_class_name = if !self.module_table.current_module.is_empty() {
+            format!("{}::{}", self.module_table.current_module, class_decl.name)
+        } else {
+            class_decl.name.clone()
+        };
+        let self_type = HirType::Class(qualified_class_name, type_args);
         self.scopes.last_mut().unwrap().insert("self".to_string(), self_type);
 
         // Add method parameters
