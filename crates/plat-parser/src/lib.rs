@@ -1957,9 +1957,28 @@ impl Parser {
             self.consume(Token::Greater, "Expected '>' after type parameters")?;
         }
 
-        // Parse optional inheritance
+        // Parse optional inheritance (supports qualified names and generics like iterator::Iterator<T>)
         let parent_class = if self.match_token(&Token::Colon) {
-            Some(self.consume_identifier("Expected parent class name after ':'")?)
+            let mut parent_parts = vec![self.consume_identifier("Expected parent class name after ':'")? ];
+            // Support module-qualified parent class names (e.g., std::iterator::Iterator)
+            while self.match_token(&Token::DoubleColon) {
+                parent_parts.push(self.consume_identifier("Expected identifier after '::'")?);
+            }
+            let parent_name = parent_parts.join("::");
+
+            // Parse but ignore generic type parameters for now (e.g., Iterator<Int32>)
+            // The type system will handle generic parameter relationships
+            if self.match_token(&Token::Less) {
+                loop {
+                    let _ = self.parse_type()?;  // Parse but discard
+                    if !self.match_token(&Token::Comma) {
+                        break;
+                    }
+                }
+                self.consume(Token::Greater, "Expected '>' after parent class type parameters")?;
+            }
+
+            Some(parent_name)
         } else {
             None
         };

@@ -1,0 +1,267 @@
+// Comprehensive tests for the Iterator<T> base class
+// Tests custom iterators, for loop integration, and utility methods
+
+use std::iterator;
+
+// Simple test iterator for testing
+class TestIterator : iterator::Iterator<Int32> {
+  var current: Int32;
+  var max: Int32;
+
+  pub init(max: Int32) -> TestIterator {
+    self.current = 0;
+    self.max = max;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.current < self.max;
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let value: Int32 = self.current;
+      self.current = self.current + 1;
+      return Option::Some(field0 = value);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.current = 0;
+  }
+}
+
+// String iterator for testing generics
+class StringIterator : iterator::Iterator<String> {
+  var items: List[String];
+  var index: Int32;
+
+  pub init(items: List[String]) -> StringIterator {
+    self.items = items;
+    self.index = 0;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.index < self.items.length();
+  }
+
+  pub override fn next() -> Option<String> {
+    if (self.has_next()) {
+      let opt: Option<String> = self.items[self.index];
+      self.index = self.index + 1;
+      return opt;
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.index = 0;
+  }
+}
+
+test iterator_tests {
+  // Test 1: Basic iteration with for loop
+  fn test_basic_for_loop() {
+    let iter: TestIterator = TestIterator.init(max = 5);
+    var sum: Int32 = 0;
+
+    for (num: Int32 in iter) {
+      sum = sum + num;
+    }
+
+    assert(condition = sum == 10, message = "Sum of 0..5 should be 10");
+  }
+
+  // Test 2: Empty iterator
+  fn test_empty_iterator() {
+    let iter: TestIterator = TestIterator.init(max = 0);
+    var count: Int32 = 0;
+
+    for (num: Int32 in iter) {
+      count = count + 1;
+    }
+
+    assert(condition = count == 0, message = "Empty iterator should not iterate");
+  }
+
+  // Test 3: Single element iterator
+  fn test_single_element() {
+    let iter: TestIterator = TestIterator.init(max = 1);
+    var sum: Int32 = 0;
+
+    for (num: Int32 in iter) {
+      sum = sum + num;
+    }
+
+    assert(condition = sum == 0, message = "Single element iterator should yield 0");
+  }
+
+  // Test 4: is_empty() method
+  fn test_is_empty() {
+    let iter1: TestIterator = TestIterator.init(max = 0);
+    assert(condition = iter1.is_empty(), message = "Empty iterator should return true for is_empty()");
+
+    let iter2: TestIterator = TestIterator.init(max = 5);
+    assert(condition = iter2.is_empty() == false, message = "Non-empty iterator should return false for is_empty()");
+  }
+
+  // Test 5: collect() method
+  fn test_collect() {
+    let iter: TestIterator = TestIterator.init(max = 5);
+    let collected: List[Int32] = iter.collect();
+
+    assert(condition = collected.length() == 5, message = "Collected list should have 5 elements");
+
+    // Check first and last elements
+    let first: Option<Int32> = collected[0];
+    let last: Option<Int32> = collected[4];
+
+    match first {
+      Option::Some(val: Int32) -> assert(condition = val == 0, message = "First element should be 0"),
+      Option::None -> assert(condition = false, message = "First element should exist")
+    };
+
+    match last {
+      Option::Some(val: Int32) -> assert(condition = val == 4, message = "Last element should be 4"),
+      Option::None -> assert(condition = false, message = "Last element should exist")
+    };
+  }
+
+  // Test 6: reset() method
+  fn test_reset() {
+    let iter: TestIterator = TestIterator.init(max = 3);
+
+    // First iteration
+    var sum1: Int32 = 0;
+    for (num: Int32 in iter) {
+      sum1 = sum1 + num;
+    }
+
+    // Reset and iterate again
+    iter.reset();
+    var sum2: Int32 = 0;
+    for (num: Int32 in iter) {
+      sum2 = sum2 + num;
+    }
+
+    assert(condition = sum1 == sum2, message = "Both iterations should produce same sum");
+    assert(condition = sum1 == 3, message = "Sum should be 3 (0+1+2)");
+  }
+
+  // Test 7: chunk() method
+  fn test_chunk() {
+    let iter: TestIterator = TestIterator.init(max = 10);
+    let chunks: List[List[Int32]] = iter.chunk(num_chunks = 3);
+
+    assert(condition = chunks.length() == 3, message = "Should have 3 chunks");
+
+    // Verify total elements across all chunks
+    var total: Int32 = 0;
+    for (chunk: List[Int32] in chunks) {
+      total = total + chunk.length();
+    }
+
+    assert(condition = total == 10, message = "Total elements across chunks should be 10");
+  }
+
+  // Test 8: String iterator (testing generics)
+  fn test_string_iterator() {
+    let items: List[String] = ["hello", "world", "plat"];
+    let iter: StringIterator = StringIterator.init(items = items);
+
+    var count: Int32 = 0;
+    for (str: String in iter) {
+      count = count + 1;
+    }
+
+    assert(condition = count == 3, message = "Should iterate over 3 strings");
+  }
+
+  // Test 9: any_remaining() method
+  fn test_any_remaining() {
+    let iter: TestIterator = TestIterator.init(max = 1);
+
+    assert(condition = iter.any_remaining(), message = "Iterator with elements should return true");
+
+    // Consume the iterator
+    let next1: Option<Int32> = iter.next();
+
+    assert(condition = iter.any_remaining() == false, message = "Exhausted iterator should return false");
+  }
+
+  // Test 10: Large iterator
+  fn test_large_iterator() {
+    let iter: TestIterator = TestIterator.init(max = 100);
+    var count: Int32 = 0;
+
+    for (num: Int32 in iter) {
+      count = count + 1;
+    }
+
+    assert(condition = count == 100, message = "Should iterate 100 times");
+  }
+
+  // Test 11: ListIterator wrapper
+  fn test_list_iterator() {
+    let numbers: List[Int32] = [10, 20, 30, 40, 50];
+    let iter: iterator::ListIterator<Int32> = iterator::ListIterator::init(items = numbers);
+
+    var sum: Int32 = 0;
+    for (num: Int32 in iter) {
+      sum = sum + num;
+    }
+
+    assert(condition = sum == 150, message = "Sum of list elements should be 150");
+  }
+
+  // Test 12: RangeIterator
+  fn test_range_iterator() {
+    let iter: iterator::RangeIterator = iterator::RangeIterator.init(
+      start = 5,
+      end = 10,
+      inclusive = false
+    );
+
+    var sum: Int32 = 0;
+    for (num: Int32 in iter) {
+      sum = sum + num;
+    }
+
+    assert(condition = sum == 35, message = "Sum of 5..10 should be 35 (5+6+7+8+9)");
+  }
+
+  // Test 13: RangeIterator inclusive
+  fn test_range_iterator_inclusive() {
+    let iter: iterator::RangeIterator = iterator::RangeIterator.init(
+      start = 1,
+      end = 5,
+      inclusive = true
+    );
+
+    var sum: Int32 = 0;
+    for (num: Int32 in iter) {
+      sum = sum + num;
+    }
+
+    assert(condition = sum == 15, message = "Sum of 1..=5 should be 15 (1+2+3+4+5)");
+  }
+
+  // Test 14: Nested iteration
+  fn test_nested_iteration() {
+    let iter1: TestIterator = TestIterator.init(max = 3);
+    var total: Int32 = 0;
+
+    for (i: Int32 in iter1) {
+      let iter2: TestIterator = TestIterator.init(max = 2);
+      for (j: Int32 in iter2) {
+        total = total + 1;
+      }
+    }
+
+    assert(condition = total == 6, message = "Nested iteration should produce 3*2=6 iterations");
+  }
+}

@@ -383,6 +383,15 @@ impl TypeChecker {
                         }
                     }
                     Symbol::Class(info) => {
+                        // Only insert if not already present, or if the existing one has no virtual_methods
+                        // (i.e., is a partial ClassInfo from phase 1)
+                        if let Some(existing) = self.classes.get(qualified_name) {
+                            if !existing.virtual_methods.is_empty() {
+                                // Already have a complete ClassInfo, don't overwrite
+                                continue;
+                            }
+                        }
+
                         self.classes.insert(qualified_name.clone(), info.clone());
                         // Also insert unqualified name for current module symbols
                         if qualified_name.starts_with(&format!("{}::", current_module)) {
@@ -699,11 +708,18 @@ impl TypeChecker {
                 format!("{}::{}", global_symbols.current_module, class_decl.name)
             };
 
+            // Resolve parent class name if present
+            let resolved_parent = if let Some(parent_name) = &class_decl.parent_class {
+                self.module_table.resolve(parent_name)
+            } else {
+                None
+            };
+
             // Register class with empty info for now (use fully qualified name)
             let class_info = ClassInfo {
                 name: qualified_class_name.clone(),  // Use fully qualified name
                 type_params: class_decl.type_params.clone(),
-                parent_class: class_decl.parent_class.clone(),
+                parent_class: resolved_parent,
                 fields: HashMap::new(), // Will be populated in phase 2
                 methods: HashMap::new(), // Will be populated in phase 2
                 virtual_methods: HashMap::new(),
@@ -1217,6 +1233,13 @@ impl TypeChecker {
             class_decl.name.clone()
         };
 
+        // Resolve parent class name if present
+        let resolved_parent = if let Some(parent_name) = &class_decl.parent_class {
+            self.module_table.resolve(parent_name)
+        } else {
+            None
+        };
+
         // Validate class name follows TitleCase
         if !is_title_case(&class_decl.name) {
             return Err(DiagnosticError::Type(
@@ -1238,7 +1261,7 @@ impl TypeChecker {
             let class_info = ClassInfo {
                 name: qualified_class_name.clone(),  // Use fully qualified name
                 type_params: class_decl.type_params.clone(),
-                parent_class: class_decl.parent_class.clone(),
+                parent_class: resolved_parent.clone(),
                 fields: HashMap::new(),
                 methods: HashMap::new(),
                 virtual_methods: HashMap::new(),
@@ -1257,6 +1280,13 @@ impl TypeChecker {
             format!("{}::{}", self.module_table.current_module, class_decl.name)
         } else {
             class_decl.name.clone()
+        };
+
+        // Resolve parent class name if present
+        let resolved_parent = if let Some(parent_name) = &class_decl.parent_class {
+            self.module_table.resolve(parent_name)
+        } else {
+            None
         };
 
         // Add type parameters to scope
@@ -1380,7 +1410,7 @@ impl TypeChecker {
         }
 
         // Inherit methods from parent class (if any)
-        if let Some(parent_name) = &class_decl.parent_class {
+        if let Some(parent_name) = &resolved_parent {
             if let Some(parent_class) = self.classes.get(parent_name) {
                 eprintln!("DEBUG collect_class_info: Inheriting methods from parent '{}' to child '{}'", parent_name, qualified_class_name);
 
@@ -1410,7 +1440,7 @@ impl TypeChecker {
         let class_info = ClassInfo {
             name: qualified_class_name.clone(),  // Use fully qualified name
             type_params: class_decl.type_params.clone(),
-            parent_class: class_decl.parent_class.clone(),
+            parent_class: resolved_parent,
             fields,
             methods,
             virtual_methods,
@@ -1427,8 +1457,15 @@ impl TypeChecker {
             let unqualified = qualified_class_name
                 .strip_prefix(&format!("{}::", self.module_table.current_module))
                 .unwrap_or(&qualified_class_name);
-            self.classes.insert(unqualified.to_string(), class_info);
+            self.classes.insert(unqualified.to_string(), class_info.clone());
         }
+
+        // CRITICAL: Update global_symbols with the complete ClassInfo (including virtual_methods)
+        // This ensures that when other modules load symbols, they get the complete info
+        self.module_table.global_symbols.insert(
+            qualified_class_name.clone(),
+            Symbol::Class(class_info)
+        );
 
         // Restore previous type parameters
         self.type_parameters = old_type_params;
@@ -1437,9 +1474,13 @@ impl TypeChecker {
     }
 
     fn validate_inheritance(&mut self, class_decl: &ClassDecl) -> Result<(), DiagnosticError> {
-        if let Some(parent_name) = &class_decl.parent_class {
+        if let Some(parent_name_unresolved) = &class_decl.parent_class {
+            // Resolve parent class name using imports
+            let parent_name = self.module_table.resolve(parent_name_unresolved)
+                .unwrap_or_else(|| parent_name_unresolved.clone());
+
             // Check if parent class exists
-            if !self.classes.contains_key(parent_name) {
+            if !self.classes.contains_key(&parent_name) {
                 return Err(DiagnosticError::Type(
                     format!("Parent class '{}' not found for class '{}'", parent_name, class_decl.name)
                 ));
@@ -1463,7 +1504,21 @@ impl TypeChecker {
             }
 
             // Validate method overrides
-            let parent_class = self.classes.get(parent_name).unwrap().clone();
+            // Get parent ClassInfo, preferring one with virtual_methods if available
+            let mut parent_class = self.classes.get(&parent_name).unwrap().clone();
+
+            // If the parent from self.classes has no virtual_methods, check global_symbols
+            // (this handles the case where modules are processed separately)
+            if parent_class.virtual_methods.is_empty() {
+                if let Some(Symbol::Class(global_parent)) = self.module_table.global_symbols.get(&parent_name) {
+                    if !global_parent.virtual_methods.is_empty() {
+                        parent_class = global_parent.clone();
+                        eprintln!("DEBUG validate_inheritance: Using parent from global_symbols instead");
+                    }
+                }
+            }
+
+            eprintln!("DEBUG validate_inheritance: parent '{}' virtual_methods: {:?}", parent_name, parent_class.virtual_methods.keys().collect::<Vec<_>>());
             for method in &class_decl.methods {
                 if method.is_override {
                     // Method must override a virtual method in parent
@@ -1485,8 +1540,8 @@ impl TypeChecker {
                         ));
                     }
 
-                    // Return type must match
-                    if parent_method.return_type != child_method_signature.return_type {
+                    // Return type must match (or be compatible with generics)
+                    if !self.types_compatible_with_generics(&parent_method.return_type, &child_method_signature.return_type) {
                         return Err(DiagnosticError::Type(
                             format!("Override method '{}' in class '{}' has different return type than parent method",
                                 method.name, class_decl.name)
@@ -1558,6 +1613,45 @@ impl TypeChecker {
             HirType::Int8 | HirType::Int16 | HirType::Int32 | HirType::Int64 |
             HirType::Float8 | HirType::Float16 | HirType::Float32 | HirType::Float64
         )
+    }
+
+    /// Check if two types are compatible for method overriding, considering generic type parameters
+    /// This allows Option<T> in parent to match Option<Int32> in child, for example
+    fn types_compatible_with_generics(&self, parent_type: &HirType, child_type: &HirType) -> bool {
+        match (parent_type, child_type) {
+            // Exact match
+            (p, c) if p == c => true,
+
+            // If parent has TypeParameter, check structural compatibility
+            (HirType::Enum(parent_enum, parent_args), HirType::Enum(child_enum, child_args)) => {
+                // Same enum name
+                if parent_enum != child_enum {
+                    return false;
+                }
+                // Same number of type arguments
+                if parent_args.len() != child_args.len() {
+                    return false;
+                }
+                // Check each type argument recursively
+                for (p_arg, c_arg) in parent_args.iter().zip(child_args.iter()) {
+                    // If parent has TypeParameter, accept any concrete type in child
+                    if matches!(p_arg, HirType::TypeParameter(_)) {
+                        continue;
+                    }
+                    // Otherwise, must match recursively
+                    if !self.types_compatible_with_generics(p_arg, c_arg) {
+                        return false;
+                    }
+                }
+                true
+            },
+
+            // TypeParameter in parent matches anything in child
+            (HirType::TypeParameter(_), _) => true,
+
+            // Otherwise must match exactly
+            _ => false
+        }
     }
 
     fn collect_function_signature(&mut self, function: &Function) -> Result<(), DiagnosticError> {
@@ -1875,11 +1969,32 @@ impl TypeChecker {
                     // Regular collection iteration
                     let iterable_type = self.check_expression(iterable, None)?;
 
-                    // Extract element type from List
+                    // Extract element type from List, or Iterator<T>
                     match iterable_type {
                         HirType::List(element_type) => *element_type,
+                        HirType::Class(class_name, type_args) => {
+                            // Check if this class inherits from Iterator<T>
+                            // First check for std::iterator::Iterator
+                            let iterator_base_name = "std::iterator::Iterator";
+
+                            if self.is_derived_from(&class_name, iterator_base_name) {
+                                // Extract element type T from Iterator<T>
+                                // The element type is the first (and only) type argument
+                                if type_args.len() == 1 {
+                                    type_args[0].clone()
+                                } else {
+                                    return Err(DiagnosticError::Type(
+                                        format!("Iterator class '{}' must have exactly one type parameter", class_name)
+                                    ));
+                                }
+                            } else {
+                                return Err(DiagnosticError::Type(
+                                    format!("For loop can only iterate over List, Range, or Iterator<T> types. Class '{}' does not inherit from Iterator<T>", class_name)
+                                ));
+                            }
+                        }
                         _ => return Err(DiagnosticError::Type(
-                            format!("For loop can only iterate over List or Range types, found {:?}", iterable_type)
+                            format!("For loop can only iterate over List, Range, or Iterator<T> types, found {:?}", iterable_type)
                         )),
                     }
                 };

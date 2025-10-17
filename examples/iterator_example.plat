@@ -1,0 +1,187 @@
+// Example demonstrating the Iterator<T> base class
+// Shows how to create custom iterators by inheriting from Iterator<T>
+
+use std::iterator;
+
+// Custom iterator that counts from start to end
+class CounterIterator : iterator::Iterator<Int32> {
+  var current: Int32;
+  var end: Int32;
+  var start: Int32;
+
+  pub init(start: Int32, end: Int32) -> CounterIterator {
+    self.current = start;
+    self.end = end;
+    self.start = start;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.current < self.end;
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let value: Int32 = self.current;
+      self.current = self.current + 1;
+      return Option::Some(field0 = value);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.current = self.start;
+  }
+}
+
+// Custom iterator that yields even numbers
+class EvenIterator : iterator::Iterator<Int32> {
+  var current: Int32;
+  var max: Int32;
+
+  pub init(max: Int32) -> EvenIterator {
+    self.current = 0;
+    self.max = max;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.current < self.max;
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let value: Int32 = self.current;
+      self.current = self.current + 2;
+      return Option::Some(field0 = value);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.current = 0;
+  }
+}
+
+// Custom iterator for Fibonacci sequence
+class FibonacciIterator : iterator::Iterator<Int32> {
+  var a: Int32;
+  var b: Int32;
+  var count: Int32;
+  var max_count: Int32;
+
+  pub init(max_count: Int32) -> FibonacciIterator {
+    self.a = 0;
+    self.b = 1;
+    self.count = 0;
+    self.max_count = max_count;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.count < self.max_count;
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let value: Int32 = self.a;
+      let temp: Int32 = self.a + self.b;
+      self.a = self.b;
+      self.b = temp;
+      self.count = self.count + 1;
+      return Option::Some(field0 = value);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.a = 0;
+    self.b = 1;
+    self.count = 0;
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "=== Iterator<T> Base Class Examples ===\n");
+
+  // Example 1: CounterIterator (simple range)
+  print(value = "1. CounterIterator (1 to 5):");
+  let counter: CounterIterator = CounterIterator.init(start = 1, end = 6);
+  for (num: Int32 in counter) {
+    print(value = "  ${num}");
+  }
+
+  // Example 2: EvenIterator (even numbers)
+  print(value = "\n2. EvenIterator (evens from 0 to 10):");
+  let evens: EvenIterator = EvenIterator.init(max = 11);
+  for (num: Int32 in evens) {
+    print(value = "  ${num}");
+  }
+
+  // Example 3: FibonacciIterator
+  print(value = "\n3. FibonacciIterator (first 10 numbers):");
+  let fib: FibonacciIterator = FibonacciIterator.init(max_count = 10);
+  for (num: Int32 in fib) {
+    print(value = "  ${num}");
+  }
+
+  // Example 4: Using built-in iterator methods
+  print(value = "\n4. Using iterator utility methods:");
+  let counter2: CounterIterator = CounterIterator.init(start = 1, end = 6);
+
+  // Check if iterator is empty
+  if (counter2.is_empty()) {
+    print(value = "  Iterator is empty");
+  } else {
+    print(value = "  Iterator has elements");
+  }
+
+  // Example 5: Collecting iterator elements into a List
+  print(value = "\n5. Collecting iterator to List:");
+  let counter3: CounterIterator = CounterIterator.init(start = 10, end = 15);
+  let collected: List[Int32] = counter3.collect();
+  print(value = "  Collected elements: ${collected}");
+
+  // Example 6: Using reset() to iterate multiple times
+  print(value = "\n6. Using reset() to reuse iterator:");
+  let counter4: CounterIterator = CounterIterator.init(start = 1, end = 4);
+
+  print(value = "  First iteration:");
+  for (num: Int32 in counter4) {
+    print(value = "    ${num}");
+  }
+
+  counter4.reset();
+  print(value = "  Second iteration after reset:");
+  for (num: Int32 in counter4) {
+    print(value = "    ${num}");
+  }
+
+  // Example 7: Parallel iteration with chunk()
+  print(value = "\n7. Parallel iteration with chunk():");
+  let counter5: CounterIterator = CounterIterator.init(start = 1, end = 13);
+  let chunks: List[List[Int32]] = counter5.chunk(num_chunks = 3);
+
+  print(value = "  Split into ${chunks.length()} chunks:");
+  let chunk_idx: Int32 = 0;
+  for (chunk: List[Int32] in chunks) {
+    print(value = "  Chunk ${chunk_idx}: ${chunk}");
+    chunk_idx = chunk_idx + 1;
+  }
+
+  // Example 8: Using ListIterator wrapper
+  print(value = "\n8. Using ListIterator wrapper:");
+  let numbers: List[Int32] = [100, 200, 300, 400];
+  let list_iter: iterator::ListIterator<Int32> = iterator::ListIterator::init(items = numbers);
+
+  print(value = "  Iterating over List[Int32]:");
+  for (num: Int32 in list_iter) {
+    print(value = "    ${num}");
+  }
+
+  print(value = "\n=== All examples completed successfully! ===");
+  return 0;
+}

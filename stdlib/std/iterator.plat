@@ -1,0 +1,211 @@
+// std::iterator - Iterator base class for custom iteration
+//
+// Provides an Iterator<T> base class that users can inherit from to make
+// their custom types iterable in for loops and support parallel iteration
+// via the chunk() method.
+//
+// Usage:
+//   class MyIterator : Iterator<Int32> {
+//     override fn has_next() -> Bool { ... }
+//     override fn next() -> Option<Int32> { ... }
+//   }
+//
+//   let iter: MyIterator = MyIterator.init(...);
+//   for (value: Int32 in iter) {
+//     print(value = "${value}");
+//   }
+
+mod std::iterator;
+
+// ============================================================================
+// Iterator<T> - Base class for custom iteration
+// ============================================================================
+
+pub class Iterator<T> {
+  // Virtual methods that subclasses MUST override
+
+  /// Check if there are more elements to iterate over
+  pub virtual fn has_next() -> Bool {
+    // Default implementation returns false (empty iterator)
+    return false;
+  }
+
+  /// Get the next element in the iteration
+  /// Returns Option::Some(value) if element exists, Option::None if exhausted
+  pub virtual fn next() -> Option<T> {
+    // Default implementation returns None (empty iterator)
+    return Option::None;
+  }
+
+  /// Reset the iterator to the beginning (optional to override)
+  pub virtual fn reset() {
+    // Default implementation does nothing
+    // Subclasses can override if they support resetting
+  }
+
+  // Default implementations provided for convenience
+
+  /// Count the number of remaining elements
+  /// WARNING: This consumes the iterator!
+  pub fn count() -> Int32 {
+    var total: Int32 = 0;
+    while (self.has_next()) {
+      let elem: Option<T> = self.next();
+      total = total + 1;
+    }
+    return total;
+  }
+
+  /// Chunk the iterator into num_chunks sublists for parallel processing
+  /// Returns a List of Lists containing the iterator elements
+  /// Note: This consumes the entire iterator
+  pub fn chunk(num_chunks: Int32) -> List[List[T]] {
+    if (num_chunks <= 0) {
+      return [];
+    }
+
+    // First, collect all elements into a temporary list
+    let all_elements: List[T] = [];
+    while (self.has_next()) {
+      let elem: Option<T> = self.next();
+      match elem {
+        Option::Some(value: T) -> all_elements.push(item = value),
+        Option::None -> {
+          let _dummy: Int32 = 0;
+        }
+      };
+    }
+
+    let total_len: Int32 = all_elements.length();
+    if (total_len == 0) {
+      return [];
+    }
+
+    // Use the built-in List.chunk() method for optimal performance
+    return all_elements.chunk(num_chunks = num_chunks);
+  }
+
+  /// Collect all remaining elements into a List
+  /// WARNING: This consumes the iterator!
+  pub fn collect() -> List[T] {
+    let result: List[T] = [];
+    while (self.has_next()) {
+      let elem: Option<T> = self.next();
+      match elem {
+        Option::Some(value: T) -> result.push(item = value),
+        Option::None -> {
+          let _dummy: Int32 = 0;
+        }
+      };
+    }
+    return result;
+  }
+
+  /// Check if any element satisfies a condition (early termination)
+  /// Note: This is a simplified version without closures
+  /// Use with caution as it consumes the iterator
+  pub fn any_remaining() -> Bool {
+    return self.has_next();
+  }
+
+  /// Check if iterator is empty (no more elements)
+  pub fn is_empty() -> Bool {
+    if (self.has_next()) {
+      return false;
+    } else {
+      return true;
+    }
+  }
+}
+
+// ============================================================================
+// ListIterator<T> - Example iterator wrapper for List[T]
+// ============================================================================
+
+/// Example implementation showing how to create an iterator from a List
+pub class ListIterator<T> : Iterator<T> {
+  var items: List[T];
+  var current_index: Int32;
+
+  /// Create a new iterator from a list
+  pub init(items: List[T]) -> ListIterator<T> {
+    self.items = items;
+    self.current_index = 0;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.current_index < self.items.length();
+  }
+
+  pub override fn next() -> Option<T> {
+    if (self.has_next()) {
+      let value: Option<T> = self.items[self.current_index];
+      self.current_index = self.current_index + 1;
+      return value;
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.current_index = 0;
+  }
+}
+
+// ============================================================================
+// RangeIterator - Iterator for integer ranges
+// ============================================================================
+
+/// Iterator for integer ranges (start..end or start..=end)
+pub class RangeIterator : Iterator<Int32> {
+  var current: Int32;
+  var end: Int32;
+  var inclusive: Bool;
+  var start: Int32;
+
+  /// Create a new range iterator
+  pub init(start: Int32, end: Int32, inclusive: Bool) -> RangeIterator {
+    self.current = start;
+    self.end = end;
+    self.inclusive = inclusive;
+    self.start = start;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    if (self.inclusive) {
+      return self.current <= self.end;
+    } else {
+      return self.current < self.end;
+    }
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let value: Int32 = self.current;
+      self.current = self.current + 1;
+      return Option::Some(field0 = value);
+    } else {
+      return Option::None;
+    }
+  }
+
+  pub override fn reset() {
+    self.current = self.start;
+  }
+}
+
+// Iterator<T> provides a flexible foundation for custom iteration in Plat!
+//
+// Key features:
+// - Virtual methods for subclass customization
+// - Default chunk() implementation for parallel iteration
+// - Utility methods (count, collect, is_empty)
+// - Example implementations (ListIterator, RangeIterator)
+//
+// Users who need multiple inheritance can use composition instead:
+//   class MyClass {
+//     var iter: Iterator<T>;  // Composition
+//     fn iterate() -> Iterator<T> { return self.iter; }
+//   }

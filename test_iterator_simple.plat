@@ -1,0 +1,41 @@
+// Simple test to verify Iterator<T> base class works
+use std::iterator;
+
+class SimpleIterator : std::iterator::Iterator<Int32> {
+  var count: Int32;
+  var max: Int32;
+
+  pub init(max: Int32) -> SimpleIterator {
+    self.count = 0;
+    self.max = max;
+    return self;
+  }
+
+  pub override fn has_next() -> Bool {
+    return self.count < self.max;
+  }
+
+  pub override fn next() -> Option<Int32> {
+    if (self.has_next()) {
+      let val: Int32 = self.count;
+      self.count = self.count + 1;
+      return Option::Some(field0 = val);
+    } else {
+      return Option::None;
+    }
+  }
+}
+
+fn main() -> Int32 {
+  print(value = "Testing custom Iterator<T>:");
+
+  let iter: SimpleIterator = SimpleIterator.init(max = 5);
+
+  print(value = "Iterating:");
+  for (num: Int32 in iter) {
+    print(value = "  ${num}");
+  }
+
+  print(value = "Done!");
+  return 0;
+}
