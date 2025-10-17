@@ -342,6 +342,7 @@ pub struct ClassDecl {
     pub name: String,
     pub type_params: Vec<String>,
     pub parent_class: Option<String>, // None for no inheritance, Some(name) for inheritance
+    pub parent_class_type_args: Vec<Type>, // Type arguments for parent class (e.g., <Int32> in Iterator<Int32>)
     pub fields: Vec<FieldDecl>,
     pub methods: Vec<Function>,
     pub is_public: bool,

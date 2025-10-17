@@ -1,0 +1,48 @@
+use std::iterator;
+
+class MyIterator : iterator::Iterator<Int32> {
+    var count: Int32;
+    var max: Int32;
+
+    pub init(max: Int32) -> MyIterator {
+        self.count = 0;
+        self.max = max;
+        return self;
+    }
+
+    pub override fn has_next() -> Bool {
+        return self.count < self.max;
+    }
+
+    pub override fn next() -> Option<Int32> {
+        if (self.has_next()) {
+            let val: Int32 = self.count;
+            self.count = self.count + 1;
+            return Option::Some(field0 = val);
+        } else {
+            return Option::None;
+        }
+    }
+}
+
+fn main() -> Int32 {
+    print(value = "Testing cross-module iterator inheritance...");
+
+    let iter: MyIterator = MyIterator.init(max = 5);
+    var sum: Int32 = 0;
+
+    for (num: Int32 in iter) {
+        print(value = "Got: ${num}");
+        sum = sum + num;
+    }
+
+    print(value = "Sum: ${sum}");
+
+    if (sum == 10) {
+        print(value = "SUCCESS: Cross-module Iterator inheritance works!");
+        return 0;
+    } else {
+        print(value = "FAIL: Expected sum 10, got ${sum}");
+        return 1;
+    }
+}

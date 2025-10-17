@@ -1,0 +1,11 @@
+use test_base;
+
+fn main() -> Int32 {
+    print(value = "Testing cross-module virtual method inheritance...");
+
+    let obj: test_base::ChildClass = test_base::ChildClass.init(x = 42, y = 10);
+    obj.greet();
+
+    print(value = "SUCCESS: Cross-module virtual method inheritance works!");
+    return 0;
+}

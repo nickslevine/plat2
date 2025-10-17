@@ -1958,7 +1958,7 @@ impl Parser {
         }
 
         // Parse optional inheritance (supports qualified names and generics like iterator::Iterator<T>)
-        let parent_class = if self.match_token(&Token::Colon) {
+        let (parent_class, parent_class_type_args) = if self.match_token(&Token::Colon) {
             let mut parent_parts = vec![self.consume_identifier("Expected parent class name after ':'")? ];
             // Support module-qualified parent class names (e.g., std::iterator::Iterator)
             while self.match_token(&Token::DoubleColon) {
@@ -1966,11 +1966,11 @@ impl Parser {
             }
             let parent_name = parent_parts.join("::");
 
-            // Parse but ignore generic type parameters for now (e.g., Iterator<Int32>)
-            // The type system will handle generic parameter relationships
+            // Parse generic type parameters for parent class (e.g., Iterator<Int32>)
+            let mut type_args = Vec::new();
             if self.match_token(&Token::Less) {
                 loop {
-                    let _ = self.parse_type()?;  // Parse but discard
+                    type_args.push(self.parse_type()?);
                     if !self.match_token(&Token::Comma) {
                         break;
                     }
@@ -1978,9 +1978,9 @@ impl Parser {
                 self.consume(Token::Greater, "Expected '>' after parent class type parameters")?;
             }
 
-            Some(parent_name)
+            (Some(parent_name), type_args)
         } else {
-            None
+            (None, Vec::new())
         };
 
         self.consume(Token::LeftBrace, "Expected '{' after class declaration")?;
@@ -2033,6 +2033,7 @@ impl Parser {
             name,
             type_params,
             parent_class,
+            parent_class_type_args,
             fields,
             methods,
             is_public,

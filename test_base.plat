@@ -1,0 +1,28 @@
+mod test_base;
+
+pub class BaseClass {
+    pub var x: Int32;
+
+    pub init(x: Int32) -> BaseClass {
+        self.x = x;
+        return self;
+    }
+
+    pub virtual fn greet() {
+        print(value = "Hello from BaseClass");
+    }
+}
+
+pub class ChildClass : BaseClass {
+    pub var y: Int32;
+
+    pub init(x: Int32, y: Int32) -> ChildClass {
+        self.x = x;
+        self.y = y;
+        return self;
+    }
+
+    pub override fn greet() {
+        print(value = "Hello from ChildClass");
+    }
+}

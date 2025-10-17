@@ -1467,12 +1467,18 @@ impl TypeChecker {
             }
         }
 
+        // Convert parent class type arguments from AST to HIR
+        let mut parent_class_type_args = Vec::new();
+        for ast_type in &class_decl.parent_class_type_args {
+            parent_class_type_args.push(self.ast_type_to_hir_type(ast_type)?);
+        }
+
         // Update the existing class info with the collected fields and methods
         let class_info = ClassInfo {
             name: qualified_class_name.clone(),  // Use fully qualified name
             type_params: class_decl.type_params.clone(),
             parent_class: resolved_parent,
-            parent_class_type_args: vec![], // TODO: Extract from AST when parser supports it
+            parent_class_type_args,
             fields,
             methods,
             virtual_methods,
@@ -2030,9 +2036,25 @@ impl TypeChecker {
 
                             if self.is_derived_from(&class_name, iterator_base_name) {
                                 // Extract element type T from Iterator<T>
-                                // The element type is the first (and only) type argument
+                                // If the class itself has type args (e.g., Iterator<Int32>), use those
                                 if type_args.len() == 1 {
                                     type_args[0].clone()
+                                } else if type_args.is_empty() {
+                                    // If the class has no type args, check if it inherits from Iterator<T>
+                                    // and get the type arg from the parent_class_type_args
+                                    if let Some(class_info) = self.classes.get(&class_name) {
+                                        if !class_info.parent_class_type_args.is_empty() {
+                                            class_info.parent_class_type_args[0].clone()
+                                        } else {
+                                            return Err(DiagnosticError::Type(
+                                                format!("Iterator class '{}' must have exactly one type parameter", class_name)
+                                            ));
+                                        }
+                                    } else {
+                                        return Err(DiagnosticError::Type(
+                                            format!("Unknown class '{}'", class_name)
+                                        ));
+                                    }
                                 } else {
                                     return Err(DiagnosticError::Type(
                                         format!("Iterator class '{}' must have exactly one type parameter", class_name)

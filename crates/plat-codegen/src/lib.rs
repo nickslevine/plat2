@@ -971,19 +971,105 @@ impl CodeGenerator {
         Ok(self)
     }
 
+    /// Sort classes in topological order (parents before children) to ensure proper inheritance
+    fn topological_sort_classes(all_programs: &[&ast::Program]) -> Result<Vec<ast::ClassDecl>, CodegenError> {
+        use std::collections::{HashMap, HashSet, VecDeque};
+
+        // Collect all class declarations
+        let mut all_classes: HashMap<String, ast::ClassDecl> = HashMap::new();
+        for program in all_programs {
+            for class_decl in &program.classes {
+                all_classes.insert(class_decl.name.clone(), class_decl.clone());
+            }
+        }
+
+        // Build adjacency list (child -> parent edges)
+        let mut children_to_parent: HashMap<String, Vec<String>> = HashMap::new();
+        let mut parent_to_children: HashMap<String, Vec<String>> = HashMap::new();
+
+        for class_decl in all_classes.values() {
+            if let Some(ref parent_name) = class_decl.parent_class {
+                children_to_parent
+                    .entry(class_decl.name.clone())
+                    .or_insert_with(Vec::new)
+                    .push(parent_name.clone());
+                parent_to_children
+                    .entry(parent_name.clone())
+                    .or_insert_with(Vec::new)
+                    .push(class_decl.name.clone());
+            }
+        }
+
+        // Kahn's algorithm for topological sort
+        // Count incoming edges (number of parents) for each class
+        let mut in_degree: HashMap<String, usize> = HashMap::new();
+        for class_name in all_classes.keys() {
+            in_degree.insert(
+                class_name.clone(),
+                children_to_parent.get(class_name).map_or(0, |v| v.len())
+            );
+        }
+
+        // Start with classes that have no parents
+        let mut queue: VecDeque<String> = all_classes
+            .keys()
+            .filter(|name| in_degree[*name] == 0)
+            .cloned()
+            .collect();
+
+        let mut sorted_classes = Vec::new();
+        let mut visited = HashSet::new();
+
+        while let Some(class_name) = queue.pop_front() {
+            if visited.contains(&class_name) {
+                continue;
+            }
+            visited.insert(class_name.clone());
+
+            // Add this class to the sorted list
+            if let Some(class_decl) = all_classes.get(&class_name) {
+                sorted_classes.push(class_decl.clone());
+            }
+
+            // Process children of this class
+            if let Some(children) = parent_to_children.get(&class_name) {
+                for child in children {
+                    let degree = in_degree.get_mut(child).unwrap();
+                    *degree -= 1;
+                    if *degree == 0 {
+                        queue.push_back(child.clone());
+                    }
+                }
+            }
+        }
+
+        // Check for cycles
+        if sorted_classes.len() != all_classes.len() {
+            return Err(CodegenError::UnsupportedFeature(
+                "Circular inheritance detected in class hierarchy".to_string()
+            ));
+        }
+
+        Ok(sorted_classes)
+    }
+
     /// Pre-populate class metadata from multiple programs (for cross-module class references)
     pub fn with_all_programs(mut self, all_programs: &[&ast::Program]) -> Result<Self, CodegenError> {
         // Store all programs for cross-module lookups
         self.all_programs = all_programs.iter().map(|&p| p.clone()).collect();
 
-        for program in all_programs {
-            // Build class metadata
-            for class_decl in &program.classes {
-                // Only add if not already present (avoid duplicates)
-                if !self.class_metadata.contains_key(&class_decl.name) {
-                    self.build_class_metadata(class_decl)?;
-                }
+        // Sort classes in dependency order (parents before children)
+        let sorted_classes = Self::topological_sort_classes(all_programs)?;
+
+        // Build class metadata in topological order
+        for class_decl in &sorted_classes {
+            // Only add if not already present (avoid duplicates)
+            if !self.class_metadata.contains_key(&class_decl.name) {
+                self.build_class_metadata(class_decl)?;
             }
+        }
+
+        for program in all_programs {
 
             // Pre-declare functions for cross-module calls
             let program_module_name = program.module_decl.as_ref().map(|m| m.path.join("::"));
