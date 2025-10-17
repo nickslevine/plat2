@@ -1,10 +1,29 @@
 ## Next
 ## stdlib
 
-- collections api? base class? 
-* static methods. 
+  * confirm iterator working
 
+  Short-term (easiest):
 
+  Create an optional Iterator<T> base class that
+  users can inherit from if they want:
+  - Provides for loop support
+  - Provides default chunk() implementation for
+  parallel iteration
+  - Users who need to inherit from something else
+  can use composition instead
+
+  Medium-term (most practical):
+
+  Add syntactic sugar for parallel operations on
+  built-in collections:
+  // These work on List, Dict, Set without needing
+  inheritance
+  numbers.parallel_map(fn = process);
+  data.parallel_for_each(fn = validate);
+  results.parallel_reduce(init = 0, fn = sum);
+  This gives you 90% of the value without forcing
+  users into inheritance hierarchies.
 
 ## Tooling
 Syntax Highlighting

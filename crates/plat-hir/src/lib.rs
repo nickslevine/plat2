@@ -6922,12 +6922,14 @@ impl TypeChecker {
                     HashMap::new()
                 };
 
+                // Validate arguments against init method parameters (not class fields!)
                 for arg in args {
-                    if let Some(field_info) = class_info.fields.get(&arg.name) {
+                    // Find the parameter in the init signature
+                    if let Some((_, param_type)) = init_signature.params.iter().find(|(name, _)| name == &arg.name) {
                         let arg_type = self.check_expression(&arg.value, None)?;
-                        let expected_type = field_info.ty.substitute_types(&substitution);
+                        let expected_type = param_type.substitute_types(&substitution);
 
-                        // Check if argument type is compatible with field type (allows upcasting)
+                        // Check if argument type is compatible with parameter type (allows upcasting)
                         if !self.is_assignable(&expected_type, &arg_type) {
                             return Err(DiagnosticError::Type(
                                 format!("Constructor argument '{}' has type {:?}, expected {:?}",
@@ -6936,10 +6938,14 @@ impl TypeChecker {
                         }
                     } else {
                         return Err(DiagnosticError::Type(
-                            format!("Class '{}' has no field '{}'", class_name, arg.name)
+                            format!("init method for '{}' has no parameter '{}'", class_name, arg.name)
                         ));
                     }
                 }
+
+                // REMOVED: The following code that tried to infer generic type parameters from fields
+                // This was incorrect because it assumed constructor arguments match field names.
+                // Generic type inference should instead use the init method's parameter types.
 
                 // If the class is generic, specialize it
                 if !class_info.type_params.is_empty() {
