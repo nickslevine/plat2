@@ -1,0 +1,20 @@
+class Box {
+    x: int;
+
+    init(x: int) {
+        self.x = x;
+    }
+
+    pub static fn create(x: int) -> Box {
+        return Box.init(x = x);
+    }
+
+    fn get_x(self) -> int {
+        return self.x;
+    }
+}
+
+fn main() {
+    let box: Box = Box::create(x = 10);
+    print(value = box.get_x());
+}

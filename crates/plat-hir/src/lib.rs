@@ -243,6 +243,7 @@ pub struct ClassInfo {
     pub fields: HashMap<String, FieldInfo>, // field name -> field info
     pub methods: HashMap<String, FunctionSignature>,
     pub virtual_methods: HashMap<String, FunctionSignature>, // methods that can be overridden
+    pub static_methods: HashMap<String, FunctionSignature>, // static methods (no self parameter)
     pub is_public: bool, // true if class is public
 }
 
@@ -706,6 +707,7 @@ impl TypeChecker {
                 fields: HashMap::new(), // Will be populated in phase 2
                 methods: HashMap::new(), // Will be populated in phase 2
                 virtual_methods: HashMap::new(),
+                static_methods: HashMap::new(),
                 is_public: class_decl.is_public,
             };
 
@@ -1240,6 +1242,7 @@ impl TypeChecker {
                 fields: HashMap::new(),
                 methods: HashMap::new(),
                 virtual_methods: HashMap::new(),
+                static_methods: HashMap::new(),
                 is_public: class_decl.is_public,
             };
             self.classes.insert(qualified_class_name, class_info);
@@ -1263,6 +1266,7 @@ impl TypeChecker {
 
         let mut fields = HashMap::new();
         let mut methods = HashMap::new();
+        let mut static_methods = HashMap::new();
 
         // Collect field information
         for field in &class_decl.fields {
@@ -1313,8 +1317,12 @@ impl TypeChecker {
                 is_public: method.is_public,
             };
 
-            // Store in class methods
-            methods.insert(method.name.clone(), signature.clone());
+            // Store in appropriate HashMap based on whether it's static
+            if method.is_static {
+                static_methods.insert(method.name.clone(), signature.clone());
+            } else {
+                methods.insert(method.name.clone(), signature.clone());
+            }
 
             // Also store in global functions map with qualified name
             let method_name = format!("{}::{}", class_decl.name, method.name);
@@ -1406,6 +1414,7 @@ impl TypeChecker {
             fields,
             methods,
             virtual_methods,
+            static_methods,
             is_public: class_decl.is_public,
         };
 
@@ -7803,6 +7812,10 @@ impl Monomorphizer {
             .map(|(name, sig)| (name.clone(), sig.substitute_types(&substitution)))
             .collect();
 
+        let specialized_static_methods: HashMap<String, FunctionSignature> = class_info.static_methods.iter()
+            .map(|(name, sig)| (name.clone(), sig.substitute_types(&substitution)))
+            .collect();
+
         let specialized_class = ClassInfo {
             name: specialized_name.clone(),
             type_params: vec![], // Specialized classes are not generic
@@ -7810,6 +7823,7 @@ impl Monomorphizer {
             fields: specialized_fields,
             methods: specialized_methods,
             virtual_methods: HashMap::new(), // For now, specialized classes don't inherit virtuals
+            static_methods: specialized_static_methods,
             is_public: class_info.is_public, // Preserve visibility from original
         };
 

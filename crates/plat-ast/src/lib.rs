@@ -68,6 +68,7 @@ pub struct Function {
     pub is_virtual: bool,    // true if method is virtual (can be overridden)
     pub is_override: bool,   // true if method overrides a parent method
     pub is_public: bool,     // true if function/method is public (has pub keyword)
+    pub is_static: bool,     // true if method is static (no self parameter)
     pub span: Span,
 }
 

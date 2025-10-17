@@ -278,9 +278,10 @@ impl Parser {
     fn parse_function(&mut self, is_public: bool) -> Result<Function, DiagnosticError> {
         let start = self.current_span().start;
 
-        // Parse optional modifiers: virtual, override, mut
+        // Parse optional modifiers: virtual, override, static, mut
         let is_virtual = self.match_token(&Token::Virtual);
         let is_override = self.match_token(&Token::Override);
+        let is_static = self.match_token(&Token::Static);
         let is_mutable = self.match_token(&Token::Mut);
 
         // Handle 'init' as a special function name, or regular 'fn'
@@ -290,6 +291,43 @@ impl Parser {
             self.consume(Token::Fn, "Expected 'fn' or 'init'")?;
             self.consume_identifier("Expected function name")?
         };
+
+        // Validate modifier combinations
+        if is_static && is_virtual {
+            return Err(DiagnosticError::Rich(
+                Diagnostic::syntax_error(
+                    &self.filename,
+                    self.previous_span(),
+                    "Static methods cannot be virtual"
+                )
+                .with_label("'static' and 'virtual' are incompatible")
+                .with_help("Remove either 'static' or 'virtual' - static methods have no dynamic dispatch")
+            ));
+        }
+
+        if is_static && is_override {
+            return Err(DiagnosticError::Rich(
+                Diagnostic::syntax_error(
+                    &self.filename,
+                    self.previous_span(),
+                    "Static methods cannot override"
+                )
+                .with_label("'static' and 'override' are incompatible")
+                .with_help("Remove either 'static' or 'override' - static methods don't participate in inheritance")
+            ));
+        }
+
+        if is_static && name == "init" {
+            return Err(DiagnosticError::Rich(
+                Diagnostic::syntax_error(
+                    &self.filename,
+                    self.previous_span(),
+                    "Constructor 'init' cannot be static"
+                )
+                .with_label("'static init' is not allowed")
+                .with_help("Remove 'static' - use a static factory method instead (e.g., 'pub static fn create(...) -> ClassName')")
+            ));
+        }
 
         // Parse optional generic type parameters
         let mut type_params = Vec::new();
@@ -328,6 +366,7 @@ impl Parser {
             is_virtual,
             is_override,
             is_public,
+            is_static,
             span: Span::new(start, end),
         })
     }
@@ -1926,9 +1965,10 @@ impl Parser {
             // Check for optional 'pub' keyword for class members
             let member_is_public = self.match_token(&Token::Pub);
 
-            // Check if it's a method (fn, init, virtual fn, override fn, mut fn, etc.)
+            // Check if it's a method (fn, init, virtual fn, override fn, static fn, mut fn, etc.)
             if self.check(&Token::Fn) || self.check(&Token::Init)
                 || self.check(&Token::Virtual) || self.check(&Token::Override)
+                || self.check(&Token::Static)
                 || (self.check(&Token::Mut) && self.peek_next() == Some(&Token::Fn)) {
                 methods.push(self.parse_function(member_is_public)?);
             } else if self.check(&Token::Let) || self.check(&Token::Var) {

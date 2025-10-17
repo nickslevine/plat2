@@ -2690,6 +2690,7 @@ impl CodeGenerator {
             is_virtual: func.is_virtual,
             is_override: func.is_override,
             is_public: func.is_public,
+            is_static: func.is_static,
             span: func.span.clone(),
         })
     }

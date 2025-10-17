@@ -35,6 +35,7 @@ pub enum Token {
     Pub,
     Concurrent,
     Spawn,
+    Static,
 
     // Identifiers and literals
     Ident(String),
@@ -140,6 +141,7 @@ impl Token {
             "pub" => Some(Token::Pub),
             "concurrent" => Some(Token::Concurrent),
             "spawn" => Some(Token::Spawn),
+            "static" => Some(Token::Static),
             "and" => Some(Token::And),
             "or" => Some(Token::Or),
             "not" => Some(Token::Not),
