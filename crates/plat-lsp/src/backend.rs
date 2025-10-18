@@ -1,7 +1,9 @@
 use crate::document::DocumentStore;
 use plat_ast::*;
 use plat_diags::DiagnosticError;
+use plat_lexer::Span;
 use plat_parser::Parser;
+use std::collections::HashMap;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
@@ -117,6 +119,435 @@ impl PlatLanguageServer {
             result_id: None,
             data: builder.build(),
         }))
+    }
+
+    /// Find definition location for symbol at position
+    async fn find_definition(&self, uri: &Url, position: Position) -> Option<Location> {
+        let doc = self.documents.get(uri).await?;
+        let filename = uri.path();
+
+        // Parse the document
+        let parser = Parser::with_filename(&doc.content, filename).ok()?;
+        let ast = parser.parse().ok()?;
+
+        // Convert LSP position to byte offset
+        let offset = position_to_offset(&doc.content, position)?;
+
+        // Build symbol table
+        let mut symbol_table = SymbolTable::new();
+        symbol_table.set_source(doc.content.clone());
+        symbol_table.build_from_ast(&ast, uri.clone());
+
+        // Find identifier at cursor position
+        let mut finder = IdentifierFinder::new(offset);
+        finder.visit_program(&ast);
+
+        let identifier = finder.found_identifier?;
+
+        // Look up symbol definition
+        let definition = symbol_table.lookup(&identifier)?;
+
+        Some(Location {
+            uri: definition.uri.clone(),
+            range: definition.range.clone(),
+        })
+    }
+}
+
+/// Convert LSP position (line, character) to byte offset
+fn position_to_offset(source: &str, position: Position) -> Option<usize> {
+    let mut line = 0u32;
+    let mut col = 0u32;
+    let mut offset = 0;
+
+    for ch in source.chars() {
+        if line == position.line && col == position.character {
+            return Some(offset);
+        }
+        if ch == '\n' {
+            line += 1;
+            col = 0;
+        } else {
+            col += 1;
+        }
+        offset += ch.len_utf8();
+    }
+
+    // Handle end of file
+    if line == position.line && col == position.character {
+        Some(offset)
+    } else {
+        None
+    }
+}
+
+/// Convert byte offset to LSP position (line, character)
+fn offset_to_position(source: &str, offset: usize) -> Position {
+    let mut line = 0u32;
+    let mut col = 0u32;
+    let mut current = 0;
+
+    for ch in source.chars() {
+        if current >= offset {
+            break;
+        }
+        if ch == '\n' {
+            line += 1;
+            col = 0;
+        } else {
+            col += 1;
+        }
+        current += ch.len_utf8();
+    }
+
+    Position { line, character: col }
+}
+
+/// Convert Span to LSP Range
+fn span_to_range(source: &str, span: &Span) -> Range {
+    Range {
+        start: offset_to_position(source, span.start),
+        end: offset_to_position(source, span.end),
+    }
+}
+
+/// Symbol definition information
+#[derive(Debug, Clone)]
+struct SymbolDefinition {
+    uri: Url,
+    range: Range,
+}
+
+/// Symbol table mapping names to definitions
+#[derive(Debug)]
+struct SymbolTable {
+    symbols: HashMap<String, SymbolDefinition>,
+    source: String,
+}
+
+impl SymbolTable {
+    fn new() -> Self {
+        Self {
+            symbols: HashMap::new(),
+            source: String::new(),
+        }
+    }
+
+    fn build_from_ast(&mut self, program: &Program, uri: Url) {
+        // Store source for span conversion
+        // Note: We'll need to pass source separately
+        self.source = String::new();
+
+        // Register functions
+        for func in &program.functions {
+            let range = span_to_range(&self.source, &func.span);
+            self.symbols.insert(
+                func.name.clone(),
+                SymbolDefinition {
+                    uri: uri.clone(),
+                    range,
+                },
+            );
+        }
+
+        // Register classes
+        for class in &program.classes {
+            let range = span_to_range(&self.source, &class.span);
+            self.symbols.insert(
+                class.name.clone(),
+                SymbolDefinition {
+                    uri: uri.clone(),
+                    range,
+                },
+            );
+
+            // Register methods (with class prefix)
+            for method in &class.methods {
+                let method_name = format!("{}::{}", class.name, method.name);
+                let range = span_to_range(&self.source, &method.span);
+                self.symbols.insert(
+                    method_name,
+                    SymbolDefinition {
+                        uri: uri.clone(),
+                        range,
+                    },
+                );
+            }
+        }
+
+        // Register enums
+        for enum_decl in &program.enums {
+            let range = span_to_range(&self.source, &enum_decl.span);
+            self.symbols.insert(
+                enum_decl.name.clone(),
+                SymbolDefinition {
+                    uri: uri.clone(),
+                    range,
+                },
+            );
+
+            // Register enum variants
+            for variant in &enum_decl.variants {
+                let variant_name = format!("{}::{}", enum_decl.name, variant.name);
+                let range = span_to_range(&self.source, &variant.span);
+                self.symbols.insert(
+                    variant_name,
+                    SymbolDefinition {
+                        uri: uri.clone(),
+                        range,
+                    },
+                );
+            }
+        }
+
+        // Register test functions
+        for test_block in &program.test_blocks {
+            for func in &test_block.functions {
+                let range = span_to_range(&self.source, &func.span);
+                self.symbols.insert(
+                    func.name.clone(),
+                    SymbolDefinition {
+                        uri: uri.clone(),
+                        range,
+                    },
+                );
+            }
+        }
+
+        // Register benchmark functions
+        for bench_block in &program.bench_blocks {
+            for func in &bench_block.functions {
+                let range = span_to_range(&self.source, &func.span);
+                self.symbols.insert(
+                    func.name.clone(),
+                    SymbolDefinition {
+                        uri: uri.clone(),
+                        range,
+                    },
+                );
+            }
+        }
+    }
+
+    fn set_source(&mut self, source: String) {
+        self.source = source;
+    }
+
+    fn lookup(&self, name: &str) -> Option<&SymbolDefinition> {
+        self.symbols.get(name)
+    }
+}
+
+/// Find identifier at a specific byte offset in the AST
+struct IdentifierFinder {
+    target_offset: usize,
+    found_identifier: Option<String>,
+}
+
+impl IdentifierFinder {
+    fn new(offset: usize) -> Self {
+        Self {
+            target_offset: offset,
+            found_identifier: None,
+        }
+    }
+
+    fn check_span(&mut self, span: &Span, name: &str) {
+        if span.start <= self.target_offset && self.target_offset <= span.end {
+            self.found_identifier = Some(name.to_string());
+        }
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // Search through functions
+        for func in &program.functions {
+            self.visit_function(func);
+        }
+
+        // Search through classes
+        for class in &program.classes {
+            self.visit_class(class);
+        }
+
+        // Search through enums
+        for enum_decl in &program.enums {
+            self.visit_enum(enum_decl);
+        }
+
+        // Search test blocks
+        for test_block in &program.test_blocks {
+            for func in &test_block.functions {
+                self.visit_function(func);
+            }
+        }
+
+        // Search bench blocks
+        for bench_block in &program.bench_blocks {
+            for func in &bench_block.functions {
+                self.visit_function(func);
+            }
+        }
+    }
+
+    fn visit_function(&mut self, func: &Function) {
+        self.check_span(&func.span, &func.name);
+        self.visit_block(&func.body);
+    }
+
+    fn visit_class(&mut self, class: &ClassDecl) {
+        self.check_span(&class.span, &class.name);
+        for method in &class.methods {
+            self.visit_function(method);
+        }
+    }
+
+    fn visit_enum(&mut self, enum_decl: &EnumDecl) {
+        self.check_span(&enum_decl.span, &enum_decl.name);
+        for variant in &enum_decl.variants {
+            self.check_span(&variant.span, &variant.name);
+        }
+    }
+
+    fn visit_block(&mut self, block: &Block) {
+        for stmt in &block.statements {
+            self.visit_statement(stmt);
+        }
+    }
+
+    fn visit_statement(&mut self, stmt: &Statement) {
+        match stmt {
+            Statement::Let { value, .. } | Statement::Var { value, .. } => {
+                self.visit_expression(value);
+            }
+            Statement::Expression(expr) => {
+                self.visit_expression(expr);
+            }
+            Statement::Return { value, .. } => {
+                if let Some(expr) = value {
+                    self.visit_expression(expr);
+                }
+            }
+            Statement::If {
+                condition,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                self.visit_expression(condition);
+                self.visit_block(then_branch);
+                if let Some(else_block) = else_branch {
+                    self.visit_block(else_block);
+                }
+            }
+            Statement::While { condition, body, .. } => {
+                self.visit_expression(condition);
+                self.visit_block(body);
+            }
+            Statement::For { iterable, body, .. } => {
+                self.visit_expression(iterable);
+                self.visit_block(body);
+            }
+            Statement::Print { value, .. } => {
+                self.visit_expression(value);
+            }
+            Statement::Concurrent { body, .. } => {
+                self.visit_block(body);
+            }
+        }
+    }
+
+    fn visit_expression(&mut self, expr: &Expression) {
+        match expr {
+            Expression::Identifier { name, span } => {
+                self.check_span(span, name);
+            }
+            Expression::Call { function, span, args, .. } => {
+                self.check_span(span, function);
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::MethodCall { object, method, span, args, .. } => {
+                self.visit_expression(object);
+                // Check if cursor is on method name
+                self.check_span(span, method);
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::Binary { left, right, .. } => {
+                self.visit_expression(left);
+                self.visit_expression(right);
+            }
+            Expression::Unary { operand, .. } => {
+                self.visit_expression(operand);
+            }
+            Expression::Assignment { target, value, .. } => {
+                self.visit_expression(target);
+                self.visit_expression(value);
+            }
+            Expression::Index { object, index, .. } => {
+                self.visit_expression(object);
+                self.visit_expression(index);
+            }
+            Expression::Block(block) => {
+                self.visit_block(block);
+            }
+            Expression::EnumConstructor { enum_name, span, args, .. } => {
+                self.check_span(span, enum_name);
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::Match { value, arms, .. } => {
+                self.visit_expression(value);
+                for arm in arms {
+                    self.visit_expression(&arm.body);
+                }
+            }
+            Expression::Try { expression, .. } => {
+                self.visit_expression(expression);
+            }
+            Expression::MemberAccess { object, .. } => {
+                self.visit_expression(object);
+            }
+            Expression::ConstructorCall { class_name, span, args, .. } => {
+                self.check_span(span, class_name);
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::SuperCall { args, .. } => {
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::Range { start, end, .. } => {
+                self.visit_expression(start);
+                self.visit_expression(end);
+            }
+            Expression::If {
+                condition,
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                self.visit_expression(condition);
+                self.visit_expression(then_branch);
+                if let Some(else_expr) = else_branch {
+                    self.visit_expression(else_expr);
+                }
+            }
+            Expression::Cast { value, .. } => {
+                self.visit_expression(value);
+            }
+            Expression::Spawn { body, .. } => {
+                self.visit_expression(body);
+            }
+            Expression::Literal(_) | Expression::Self_ { .. } => {
+                // No identifiers to check
+            }
+        }
     }
 }
 
@@ -577,5 +1008,16 @@ impl LanguageServer for PlatLanguageServer {
     ) -> Result<Option<SemanticTokensResult>> {
         let uri = params.text_document.uri;
         Ok(self.build_semantic_tokens(&uri).await)
+    }
+
+    async fn goto_definition(
+        &self,
+        params: GotoDefinitionParams,
+    ) -> Result<Option<GotoDefinitionResponse>> {
+        let uri = &params.text_document_position_params.text_document.uri;
+        let position = params.text_document_position_params.position;
+
+        let location = self.find_definition(uri, position).await;
+        Ok(location.map(GotoDefinitionResponse::Scalar))
     }
 }

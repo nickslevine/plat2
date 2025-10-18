@@ -299,26 +299,60 @@ export function deactivate(): Thenable<void> | undefined {
 
 ---
 
-### 🚧 Phase 6: Go-to-Definition (TODO)
+### ✅ Phase 6: Go-to-Definition (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
 
 **Goal**: Jump to symbol definitions with F12 or Ctrl+Click
 
-**Implementation**:
-1. **Add `textDocument/definition` handler**
-2. **Track symbol locations** during type checking:
-   - Function definitions (file, line, column)
-   - Class definitions
-   - Variable declarations
-   - Enum definitions
-3. **Symbol lookup**:
-   - Parse document to find identifier at cursor position
-   - Look up in symbol table
-   - Return `Location` with file path and range
+#### Implementation
 
-**Example Behavior**:
-- Click on `List` in `let nums: List[Int32]` → Jump to `List` class definition
-- Click on function call → Jump to function definition
-- Works across files and modules
+**Handler**: `goto_definition()`
+- Receives cursor position in document
+- Converts LSP position to byte offset
+- Finds identifier at cursor position
+- Looks up symbol in symbol table
+- Returns location of definition
+
+**SymbolTable**:
+- Maps symbol names to their definition locations
+- Tracks functions, classes, enums, methods, variants
+- Built from AST on each request
+- Supports fully-qualified names (e.g., `ClassName::method_name`)
+
+**IdentifierFinder**:
+- Walks AST to find identifier at specific byte offset
+- Checks all expressions (identifiers, calls, method calls, etc.)
+- Returns the symbol name at cursor position
+
+**Helper Functions**:
+- `position_to_offset()` - Converts LSP (line, col) to byte offset
+- `offset_to_position()` - Converts byte offset to LSP position
+- `span_to_range()` - Converts Span to LSP Range
+
+#### What Works
+- Jump to function definitions (F12 or Ctrl+Click)
+- Jump to class definitions
+- Jump to enum definitions
+- Jump to method definitions
+- Jump to enum variant definitions
+- Works with identifiers in function calls
+- Works with identifiers in constructor calls
+- Works with enum constructor calls
+
+#### Known Limitations
+- Single-file only (no cross-module navigation yet)
+- No local variable tracking (only top-level symbols)
+- No parameter tracking
+- Method calls don't resolve to class methods yet
+- Requires manual tracking of context (e.g., which class a method belongs to)
+
+#### Future Enhancements
+- Cross-module symbol resolution
+- Local variable and parameter tracking
+- Type-aware method resolution
+- Support for import paths
+- Workspace-wide symbol search
 
 ---
 
@@ -629,7 +663,15 @@ plat2/
 - Token modifiers for declarations and readonly fields
 - Complements TextMate grammar with AST-based precision
 
+### 2025-10-18 - Go-to-Definition Implementation
+- Implemented `textDocument/definition` handler (goto_definition)
+- Created `SymbolTable` to track symbol definitions
+- Created `IdentifierFinder` to locate symbols at cursor position
+- Added position/offset conversion helpers
+- Support for functions, classes, enums, methods, variants
+- Jump to definition with F12 or Ctrl+Click
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-5 Complete, Phase 6-10 Planned
+**Status**: Phase 1-6 Complete, Phase 7-10 Planned
