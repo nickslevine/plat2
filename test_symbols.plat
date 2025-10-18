@@ -1,0 +1,68 @@
+// Test file for document symbols (outline view)
+
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+    return a + b;
+}
+
+fn helper_function(x: Int32) -> Int32 {
+    return x * 2;
+}
+
+pub class Animal {
+    let name: String
+    var age: Int32
+
+    pub fn init(name: String, age: Int32) {
+        self.name = name;
+        self.age = age;
+    }
+
+    pub virtual fn make_sound(self) -> String {
+        return "Generic animal sound";
+    }
+
+    pub fn get_name(self) -> String {
+        return self.name;
+    }
+}
+
+class Dog extends Animal {
+    let breed: String
+
+    pub fn init(name: String, age: Int32, breed: String) {
+        super(name = name, age = age);
+        self.breed = breed;
+    }
+
+    pub override fn make_sound(self) -> String {
+        return "Woof!";
+    }
+}
+
+pub enum Result {
+    Ok(Int32),
+    Err(String)
+}
+
+enum Option {
+    Some(Int32),
+    None
+}
+
+test {
+    fn test_calculate_sum() {
+        let result: Int32 = calculate_sum(a = 2, b = 3);
+        print(value = result);
+    }
+
+    fn test_helper_function() {
+        let result: Int32 = helper_function(x = 5);
+        print(value = result);
+    }
+}
+
+bench {
+    fn bench_calculate_sum() {
+        let result: Int32 = calculate_sum(a = 1, b = 2);
+    }
+}

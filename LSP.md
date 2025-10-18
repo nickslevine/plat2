@@ -579,7 +579,115 @@ To test autocomplete functionality:
 
 ---
 
-### 🚧 Phase 9: Multi-Editor Support (TODO)
+### ✅ Phase 9: Document Symbols (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
+
+**Goal**: Provide outline view for navigation
+
+#### Implementation
+
+**Handler**: `document_symbol()`
+- Parses document to AST
+- Uses `DocumentSymbolBuilder` to walk AST and build hierarchical symbol tree
+- Returns nested symbols in LSP format
+
+**DocumentSymbolBuilder**:
+- Visits all top-level declarations (functions, classes, enums, test/bench blocks)
+- Builds hierarchical symbols with children (class fields/methods, enum variants/methods)
+- Emits symbols with proper ranges for navigation
+- Supports symbol kinds: Function, Class, Field, Method, Enum, EnumMember, Module
+
+**Symbol Hierarchy**:
+- **Functions**: Top-level functions with parameters and return type
+- **Classes**: Container with fields and methods as children
+  - Fields: Show type and mutability (let/var)
+  - Methods: Show modifiers (virtual/override) and signature
+- **Enums**: Container with variants and methods as children
+  - Variants: Show field types if present
+- **Test Blocks**: Module container with test functions as children
+- **Benchmark Blocks**: Module container with benchmark functions as children
+
+#### What Works
+- Hierarchical outline view in VS Code (Ctrl+Shift+O or breadcrumb)
+- Navigate to any symbol definition by clicking
+- See all symbols at a glance with their signatures
+- Proper icons for different symbol kinds
+- Class members (fields and methods) shown as children
+- Enum variants and methods shown as children
+- Test and benchmark blocks grouped together
+
+#### Testing
+To test document symbols:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Open test file**:
+   - Open `test_symbols.plat` in the extension host window
+   - Press Ctrl+Shift+O (or Cmd+Shift+O on Mac) to open symbol search
+   - Click on breadcrumb at top of editor to see outline
+   - Observe hierarchical structure of symbols
+
+4. **Expected behavior**:
+   - All functions, classes, enums visible in outline
+   - Class fields and methods shown as children
+   - Enum variants shown as children
+   - Test and benchmark blocks grouped
+   - Clicking a symbol navigates to its definition
+   - Icons indicate symbol type (function, class, field, etc.)
+
+#### Symbol Information Displayed
+
+**Functions**:
+```
+calculate_sum (a: Int32, b: Int32) -> Int32
+```
+
+**Classes**:
+```
+Animal extends BaseClass
+  ├─ name: let String
+  ├─ age: var Int32
+  ├─ make_sound virtual () -> String
+  └─ get_name () -> String
+```
+
+**Enums**:
+```
+Result (2 variant(s))
+  ├─ Ok (Int32)
+  └─ Err (String)
+```
+
+**Test/Bench Blocks**:
+```
+test (2 test(s))
+  ├─ test_calculate_sum test
+  └─ test_helper_function test
+
+bench (1 benchmark(s))
+  └─ bench_calculate_sum benchmark
+```
+
+#### Known Limitations
+- Single-file only (no workspace-wide symbols yet)
+- No local variable symbols (only top-level declarations)
+- No import/use statement symbols
+
+#### Future Enhancements
+- Workspace symbols (search across all files)
+- Local variable tracking in function bodies
+- Import/use statement symbols
+- Symbol hierarchy with nested functions/closures
+
+---
+
+### 🚧 Phase 10: Multi-Editor Support (TODO)
 
 **Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
 
@@ -621,7 +729,7 @@ require'lspconfig'.plat.setup{
 
 ---
 
-### 🚧 Phase 10: Advanced Features (FUTURE)
+### 🚧 Phase 11: Advanced Features (FUTURE)
 
 **Refactoring**:
 - Rename symbol (across files)
@@ -642,10 +750,6 @@ require'lspconfig'.plat.setup{
 **Call Hierarchy**:
 - Show all callers of a function
 - Show all functions called by a function
-
-**Document Symbols**:
-- Outline view showing all functions, classes, enums
-- Quick navigation within file
 
 **Workspace Symbols**:
 - Search for symbols across entire project
@@ -863,7 +967,18 @@ plat2/
 - Trigger characters: `.` and `:` for context-specific completions
 - Created `test_completion.plat` for testing autocomplete functionality
 
+### 2025-10-18 - Document Symbols Implementation
+- Implemented `textDocument/documentSymbol` handler
+- Created `DocumentSymbolBuilder` to build hierarchical symbol tree
+- Hierarchical outline view for functions, classes, enums, test/bench blocks
+- Class members (fields and methods) shown as children
+- Enum variants and methods shown as children
+- Test and benchmark blocks grouped in module containers
+- Symbol details include signatures, modifiers, and types
+- Created `test_symbols.plat` for testing document symbols
+- Proper symbol kinds with VS Code icons (function, class, field, method, enum, etc.)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-8 Complete, Phase 9-10 Planned
+**Status**: Phase 1-9 Complete, Phase 10-11 Planned
