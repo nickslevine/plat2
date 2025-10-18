@@ -1,0 +1,23 @@
+// Test file for string concatenation to interpolation code action
+
+fn main() -> Int32 {
+    let name: String = "Alice";
+    let greeting: String = "Hello";
+
+    // Simple concatenation - should offer to convert to interpolation
+    let message1: String = "Hello, " + name;
+
+    // Multiple concatenations
+    let message2: String = "Name: " + name + ", Greeting: " + greeting;
+
+    // Complex concatenation
+    let prefix: String = "User ";
+    let suffix: String = " is here";
+    let message3: String = prefix + name + suffix;
+
+    print(value = message1);
+    print(value = message2);
+    print(value = message3);
+
+    return 0;
+}

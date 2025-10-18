@@ -923,6 +923,7 @@ To enable format-on-save in VS Code, add to `settings.json`:
 **Code Actions Implemented**:
 1. **Convert `let` to `var`** - Make variable mutable
 2. **Convert `var` to `let`** - Make variable immutable
+3. **Convert string concatenation to interpolation** - Convert `"Hello " + name` to `"Hello ${name}"`
 
 #### What Works
 - Right-click on `let` or `var` keyword → See "Refactor" options
@@ -931,6 +932,12 @@ To enable format-on-save in VS Code, add to `settings.json`:
 - Works in functions, methods, classes, test blocks
 - Preserves variable name and type annotations
 - Single-click application of refactorings
+- String concatenation refactoring:
+  - Detects binary + operations with string operands
+  - Converts chained concatenations to single interpolated string
+  - Handles identifiers and string literals
+  - Simplifies `to_string()` function calls in interpolations
+  - Marked as preferred since string interpolation is idiomatic Plat
 
 #### Testing
 To test code actions:
@@ -982,169 +989,868 @@ var counter: Int32 = 0;
 let counter: Int32 = 0;
 ```
 
+**Before**:
+```plat
+let message: String = "Hello, " + name;
+```
+
+**Action**: "Convert to string interpolation"
+
+**After**:
+```plat
+let message: String = "Hello, ${name}";
+```
+
+**Before** (chained concatenations):
+```plat
+let info: String = "Name: " + name + ", Age: " + age_str;
+```
+
+**Action**: "Convert to string interpolation"
+
+**After**:
+```plat
+let info: String = "Name: ${name}, Age: ${age_str}";
+```
+
 #### Known Limitations
-- Only supports let/var conversions (no other refactorings yet)
-- Doesn't check if variable is actually mutated
+- Limited refactoring types (let/var conversion, string interpolation)
+- Doesn't check if variable is actually mutated (for let/var conversions)
 - Single-file only (no cross-module refactorings)
+- String interpolation conversion doesn't handle all edge cases (e.g., complex nested expressions)
 
 #### Implementation Priority
 
-**Tier 1: High Impact** (Implement first - frequent use, clear value)
-1. **Auto-import missing symbols** - Automatically add `use` statements
-2. **Extract variable** - Extract complex expressions into named variables
-3. **Extract function** - Extract code blocks into reusable functions
-4. **Generate missing match arms** - Auto-complete exhaustive pattern matching
-5. **Add missing return statement** - Fix common compilation errors
-6. **Wrap in Option/Result** - Handle nullable/fallible values safely
-7. **Rename symbol** - Workspace-wide symbol renaming
-8. **Generate getter/setter** - Quick property access boilerplate
+Code actions are organized into tiers based on **developer impact**, **implementation complexity**, and **frequency of use**. Each tier includes rationale for prioritization and technical requirements.
 
-**Tier 2: Medium Impact** (Implement second - useful, good ROI)
-1. **Add missing `pub` keyword** - Fix visibility errors quickly
-2. **Fix type mismatch with cast()** - Suggest appropriate type conversions
-3. **Convert to string interpolation** - Modernize string concatenation
-4. **Add parallel iteration** - Convert to `list.chunk()` pattern
-5. **Generate test scaffolding** - Create test templates quickly
-6. **Implement missing methods** - Generate interface implementation stubs
-7. **Remove unused imports** - Clean up code automatically
-8. **Organize imports** - Sort and group use statements
-9. **Inline variable/function** - Simplify code when appropriate
-10. **Generate constructor** - Create `init()` with all fields
+---
 
-**Tier 3: Lower Impact** (Nice to have - less frequent use)
-1. **Convert List ↔ Set ↔ Dict** - Collection type conversions
-2. **Add explicit type annotations** - Make implicit types explicit
-3. **Generate builder pattern** - Create fluent builder classes
-4. **Move method to superclass** - Pull up method for inheritance
-5. **Convert match ↔ if-let** - Pattern matching style conversion
-6. **Add Mutex/Semaphore** - Concurrent access protection
-7. **Generate benchmark** - Create performance test templates
-8. **Convert to named arguments** - Add parameter names to calls
-9. **Add default parameter values** - Specify defaults in signatures
-10. **Replace magic numbers** - Extract to named constants
+**Tier 1: Quick Wins** (High impact, low-medium complexity - implement first)
 
-**Tier 4: Advanced** (Complex, lower frequency)
-1. **Move function to class** - Convert standalone to method
-2. **Convert to concurrent/spawn** - Add concurrency wrappers
-3. **Generate doc comments** - Documentation templates
-4. **Split long function** - Suggest extraction points
-5. **Add bounds/null/error checking** - Safety enhancements
-6. **Batch operations** - Combine repeated calls
-7. **Cache repeated calculations** - Performance optimizations
-8. **Combine similar if branches** - Reduce duplication
-9. **Convert nested if to guards** - Improve readability
-10. **Override parent method** - Generate override with super call
+These actions fix common errors and provide immediate value with straightforward AST analysis.
 
-**Implementation Notes**:
-- Tier 1 actions provide immediate developer value and should be prioritized
-- Each tier requires progressively more complex analysis and AST manipulation
-- Start with single-file actions, then add cross-module support
-- Consider implementing quick fixes (errors) before refactorings (improvements)
-- Actions that generate code are generally easier than those that restructure
+1. **Add missing `pub` keyword**
+   - **Why**: Frequent visibility errors when refactoring
+   - **Complexity**: Low - simple AST node modification
+   - **Requires**: Only AST, no type information needed
 
-#### Future Code Actions
+2. **Fix type mismatch with cast()**
+   - **Why**: Common error when working with numeric types
+   - **Complexity**: Low-Medium - needs type checking from HIR
+   - **Requires**: HIR integration for type inference
 
-**Quick Fixes** (Fix common compiler errors):
-- **Add missing `pub` keyword** - Make private symbols public
-- **Add missing return statement** - Insert return with default value
-- **Fix type mismatch** - Suggest cast() with appropriate types
-- **Add missing field initialization** - Complete constructor init
-- **Fix incorrect visibility** - Change pub/private based on usage
-- **Add missing enum variant** - Suggest match arm for uncovered variant
-- **Implement all match arms** - Generate exhaustive match for enum
-- **Remove unreachable code** - Delete code after return/panic
+3. **Add missing return statement**
+   - **Why**: Common beginner mistake and refactoring issue
+   - **Complexity**: Low - detect missing returns, insert default value
+   - **Requires**: Control flow analysis
 
-**Refactoring Actions** (Restructure code):
-- **Extract variable** - Extract expression into named variable
-- **Extract function** - Extract selection into new function
-- **Extract method** - Extract code into class method
-- **Inline variable** - Replace variable with its value
-- **Inline function** - Replace function call with body
-- **Rename symbol** - Rename across all files in workspace
-- **Move function to class** - Convert function to method
-- **Move method to superclass** - Pull up method for reuse
-- **Convert to static method** - Remove self parameter
-- **Introduce parameter** - Extract value to function parameter
+4. **Generate missing match arms**
+   - **Why**: Pattern matching exhaustiveness is core to Plat
+   - **Complexity**: Medium - enumerate enum variants, generate patterns
+   - **Requires**: Type information to know all variants
 
-**Code Generation** (Generate boilerplate):
-- **Generate getter method** - Create accessor for field
-- **Generate setter method** - Create mutator for field
-- **Generate constructor** - Create init() with all fields
-- **Generate builder pattern** - Create fluent builder class
-- **Generate test function** - Create test scaffolding
-- **Generate benchmark** - Create bench scaffolding
-- **Implement missing methods** - Generate stubs for interface
-- **Override parent method** - Generate override with super call
+5. **Remove unused imports**
+   - **Why**: Clean up code after refactoring
+   - **Complexity**: Low - track usage, remove unused use statements
+   - **Requires**: Symbol resolution across file
 
-**Import/Module Actions**:
-- **Auto-import symbol** - Add use statement for undefined symbol
-- **Remove unused imports** - Clean up unused use statements
-- **Organize imports** - Sort and group use statements
-- **Convert to absolute import** - Change relative to absolute path
-- **Convert to relative import** - Change absolute to relative path
-- **Add module declaration** - Create mod statement for file
+6. **Add missing field initialization in init()**
+   - **Why**: Constructors must initialize all fields
+   - **Complexity**: Low - compare declared fields vs initialized
+   - **Requires**: Class structure analysis
 
-**Type Conversion Actions**:
-- **Convert List to Set** - Deduplicate collection
-- **Convert Set to List** - Add ordering to collection
-- **Convert Dict to pairs** - Convert to List of tuples
-- **Add explicit type annotation** - Infer and add type
-- **Remove redundant type** - Remove when type is obvious
-- **Wrap in Option** - Handle potential None value
-- **Wrap in Result** - Handle potential error
-- **Unwrap Option** - Add pattern match for Some/None
-- **Unwrap Result** - Add pattern match for Ok/Err
-- **Add `?` operator** - Propagate Result/Option error
+7. **✅ Convert string concatenation to interpolation** (COMPLETED)
+   - **Why**: String interpolation is idiomatic Plat
+   - **Complexity**: Low - pattern match `str1 + str2`, convert to `"${str1}${str2}"`
+   - **Requires**: Only AST
+   - **Implementation**: StringConcatFinder walks AST, detects binary + with strings, builds interpolated string
 
-**Plat-Specific Actions**:
-- **Convert to concurrent function** - Wrap in concurrent {}
-- **Spawn in new thread** - Wrap selection in spawn {}
-- **Add parallel iteration** - Convert to list.chunk() pattern
-- **Add Mutex synchronization** - Wrap shared state in Mutex
-- **Add Semaphore** - Limit concurrent access
-- **Convert to string interpolation** - Change concatenation to ${...}
-- **Convert to named arguments** - Add parameter names to call
-- **Add default parameter** - Specify default value in signature
-- **Convert match to if-let** - Simplify single-variant match
-- **Convert if-let to match** - Make pattern matching explicit
+8. **Remove unreachable code**
+   - **Why**: Cleanup after control flow changes
+   - **Complexity**: Low - detect code after return/panic
+   - **Requires**: Control flow analysis
 
-**Code Quality Actions**:
-- **Remove unused variable** - Delete or prefix with _
-- **Make variable immutable** - Change var to let when possible
-- **Simplify boolean expression** - Reduce complex conditions
-- **Convert if-else to match** - Use pattern matching
-- **Convert nested if to guard clauses** - Improve readability
-- **Split long function** - Suggest extraction points
-- **Combine similar if branches** - Reduce duplication
-- **Replace magic number** - Extract to named constant
+---
 
-**Documentation Actions**:
-- **Generate doc comment** - Add /// documentation template
-- **Add parameter documentation** - Document all params
-- **Add return documentation** - Explain return value
-- **Add example usage** - Generate example in doc comment
-- **Add error documentation** - Document error conditions
+**Tier 2: High-Value Refactorings** (High impact, medium-high complexity)
 
-**Testing Actions**:
-- **Generate test from function** - Create test_function_name
-- **Generate test cases** - Create tests for edge cases
-- **Add assertion** - Insert common assertion patterns
-- **Mock method call** - Generate test double
-- **Add benchmark** - Create performance test
+These actions require more sophisticated analysis but provide significant productivity gains.
 
-**Performance Actions**:
-- **Cache repeated calculation** - Extract to variable
-- **Convert to lazy evaluation** - Defer computation
-- **Add parallel map** - Use chunk() for data parallelism
-- **Batch operations** - Combine repeated calls
-- **Use move semantics** - Avoid unnecessary copies
+1. **Auto-import missing symbols**
+   - **Why**: Most frequently requested IDE feature
+   - **Complexity**: High - search workspace, resolve correct module
+   - **Requires**: Workspace-wide symbol index, module system integration
 
-**Safety Actions**:
-- **Add bounds check** - Verify array/list access
-- **Add null check** - Handle Option safely
-- **Add error handling** - Wrap in Result
-- **Add mutex lock** - Protect concurrent access
-- **Add atomic operation** - Use Atomic types
+2. **Extract variable**
+   - **Why**: Improve readability by naming complex expressions
+   - **Complexity**: Medium - extract expression, determine scope, generate name
+   - **Requires**: Expression analysis, naming suggestions
+
+3. **Extract function**
+   - **Why**: Core refactoring for code organization
+   - **Complexity**: High - determine parameters, return type, update call site
+   - **Requires**: Data flow analysis, type inference
+
+4. **Rename symbol**
+   - **Why**: Essential refactoring tool
+   - **Complexity**: High - find all references across workspace, update correctly
+   - **Requires**: Cross-file reference tracking, symbol resolution
+
+5. **Organize imports**
+   - **Why**: Maintain consistent code style
+   - **Complexity**: Low-Medium - sort and group use statements
+   - **Requires**: Module path parsing
+
+6. **Inline variable**
+   - **Why**: Simplify when variable adds no value
+   - **Complexity**: Medium - replace all uses with expression
+   - **Requires**: Usage analysis, scope checking
+
+7. **Generate getter/setter methods**
+   - **Why**: Boilerplate reduction for encapsulation
+   - **Complexity**: Low - template-based code generation
+   - **Requires**: Class structure analysis
+
+8. **Implement missing methods**
+   - **Why**: When inheriting or implementing interfaces
+   - **Complexity**: Medium - generate method stubs with correct signatures
+   - **Requires**: Type system, inheritance tree
+
+9. **Wrap in Option/Result**
+   - **Why**: Handle nullable/fallible values safely
+   - **Complexity**: Medium - wrap expression, propagate type change
+   - **Requires**: Type inference, control flow analysis
+
+10. **Add parallel iteration with chunk()**
+    - **Why**: Leverage Plat's built-in parallelism
+    - **Complexity**: Medium - convert for loop to chunk() pattern
+    - **Requires**: Loop analysis, data dependency checking
+
+---
+
+**Tier 3: Plat-Specific Enhancements** (Medium impact, medium complexity)
+
+Actions that leverage Plat's unique features (concurrency, generics, OOP).
+
+1. **Convert to concurrent/spawn blocks**
+   - **Why**: Make code concurrent with Plat's green threads
+   - **Complexity**: Medium - wrap code, verify no shared state issues
+   - **Requires**: Data dependency analysis, escape analysis
+
+2. **Add Mutex/Semaphore synchronization**
+   - **Why**: Fix concurrent access to shared state
+   - **Complexity**: Medium - detect shared variables, wrap in sync primitives
+   - **Requires**: Concurrency analysis, lifetime tracking
+
+3. **Convert to named arguments**
+   - **Why**: Improve call site clarity (Plat requires named args)
+   - **Complexity**: Low - add parameter names to function calls
+   - **Requires**: Function signature lookup
+
+4. **Add default parameter values**
+   - **Why**: Make functions more flexible
+   - **Complexity**: Low - add default values to signature
+   - **Requires**: Type information for sensible defaults
+
+5. **Generate test from function**
+   - **Why**: TDD workflow support
+   - **Complexity**: Medium - create test scaffolding with assertions
+   - **Requires**: Function signature, test naming conventions
+
+6. **Generate benchmark**
+   - **Why**: Performance testing made easy
+   - **Complexity**: Low - template-based bench block generation
+   - **Requires**: Function signature
+
+7. **Convert match ↔ if-let**
+   - **Why**: Choose pattern matching style based on context
+   - **Complexity**: Low-Medium - AST transformation
+   - **Requires**: Pattern matching analysis
+
+8. **Replace magic numbers with constants**
+   - **Why**: Improve code maintainability
+   - **Complexity**: Medium - detect repeated literals, suggest extraction
+   - **Requires**: Value flow analysis
+
+9. **Generate builder pattern**
+   - **Why**: Fluent APIs for complex objects
+   - **Complexity**: High - generate builder class with methods
+   - **Requires**: Class structure analysis, code generation
+
+10. **Override parent method**
+    - **Why**: Implement polymorphism correctly
+    - **Complexity**: Medium - generate override with super call
+    - **Requires**: Inheritance tree, method signature
+
+---
+
+**Tier 4: Advanced Transformations** (Lower frequency, high complexity)
+
+Complex refactorings for architectural changes and optimizations.
+
+1. **Move function to class**
+   - **Why**: Organize code as methods when appropriate
+   - **Complexity**: High - convert function to method, update all call sites
+   - **Requires**: Cross-file refactoring, self parameter injection
+
+2. **Move method to superclass**
+   - **Why**: Share functionality via inheritance
+   - **Complexity**: High - check if safe, update inheritance tree
+   - **Requires**: Full type system, inheritance analysis
+
+3. **Inline function**
+   - **Why**: Remove unnecessary abstraction
+   - **Complexity**: High - replace all calls with function body
+   - **Requires**: Control flow analysis, scope tracking
+
+4. **Split long function**
+   - **Why**: Improve readability and testability
+   - **Complexity**: Very High - AI/heuristic to suggest split points
+   - **Requires**: Semantic understanding, natural breakpoints
+
+5. **Convert nested if to guard clauses**
+   - **Why**: Reduce cognitive complexity
+   - **Complexity**: Medium-High - restructure control flow
+   - **Requires**: Control flow analysis, early return insertion
+
+6. **Combine similar if branches**
+   - **Why**: Reduce code duplication
+   - **Complexity**: High - detect semantic similarity
+   - **Requires**: Expression equivalence checking
+
+7. **Cache repeated calculations**
+   - **Why**: Performance optimization
+   - **Complexity**: High - detect pure expressions computed multiple times
+   - **Requires**: Data flow analysis, purity checking
+
+8. **Batch operations**
+   - **Why**: Combine repeated I/O or expensive operations
+   - **Complexity**: Very High - detect patterns, ensure correctness
+   - **Requires**: Semantic understanding, side effect analysis
+
+9. **Add comprehensive error handling**
+   - **Why**: Make code production-ready
+   - **Complexity**: High - wrap operations in Result, propagate errors
+   - **Requires**: Type system, control flow, exception paths
+
+10. **Generate doc comments**
+    - **Why**: Documentation for public APIs
+    - **Complexity**: Medium - template-based with smart defaults
+    - **Requires**: Function signature, parameter semantics (AI-assisted)
+
+---
+
+**Implementation Strategy**:
+
+1. **Start with Tier 1** - Quick wins build momentum and provide immediate value
+2. **Integrate HIR** early - Many actions require type information and semantic analysis
+3. **Build infrastructure** - Create reusable components (symbol resolution, type inference, code generation)
+4. **Cross-file support** - Add workspace-wide operations after single-file actions work
+5. **User testing** - Prioritize based on actual developer feedback after initial release
+6. **AI-assisted actions** - Advanced transformations may benefit from LLM integration for semantic understanding
+
+**Technical Dependencies**:
+- **AST-only actions**: Tier 1 (most), simple code generation
+- **HIR-dependent actions**: Type-aware refactorings, auto-imports
+- **Workspace index**: Cross-file operations, symbol search
+- **Control flow graph**: Advanced analysis, optimization suggestions
+- **AI/LLM integration**: Semantic understanding, naming suggestions, complex refactorings
+
+#### Future Code Actions (Detailed Catalog)
+
+This section provides concrete examples of each code action category, showing before/after transformations.
+
+---
+
+**Category 1: Quick Fixes** (Fix compilation errors immediately)
+
+1. **Add missing `pub` keyword**
+   ```plat
+   // Before (error: function 'foo' is private)
+   fn calculate() -> Int32 { return 42; }
+
+   // After
+   pub fn calculate() -> Int32 { return 42; }
+   ```
+
+2. **Add missing return statement**
+   ```plat
+   // Before (error: function must return Int32)
+   fn get_value() -> Int32 {
+     let x: Int32 = 10;
+   }
+
+   // After
+   fn get_value() -> Int32 {
+     let x: Int32 = 10;
+     return 0;  // Default value inserted
+   }
+   ```
+
+3. **Fix type mismatch with cast()**
+   ```plat
+   // Before (error: expected Int32, found Int64)
+   let x: Int64 = 100i64;
+   let y: Int32 = x;
+
+   // After
+   let x: Int64 = 100i64;
+   let y: Int32 = cast(value = x, target = Int32);
+   ```
+
+4. **Generate missing match arms**
+   ```plat
+   // Before (error: non-exhaustive pattern)
+   match result {
+     Result::Ok(val) => { print(text = "${val}"); }
+   }
+
+   // After (generates missing arm)
+   match result {
+     Result::Ok(val) => { print(text = "${val}"); }
+     Result::Err(err) => { print(text = "Error: ${err}"); }
+   }
+   ```
+
+5. **Add missing field initialization**
+   ```plat
+   // Before (error: field 'age' not initialized)
+   class Person {
+     let name: String;
+     let age: Int32;
+
+     fn init(self, name: String) {
+       self.name = name;
+     }
+   }
+
+   // After
+   class Person {
+     let name: String;
+     let age: Int32;
+
+     fn init(self, name: String) {
+       self.name = name;
+       self.age = 0;  // Default value
+     }
+   }
+   ```
+
+6. **Remove unreachable code**
+   ```plat
+   // Before (warning: unreachable code)
+   fn process() -> Int32 {
+     return 42;
+     print(text = "This will never execute");
+   }
+
+   // After
+   fn process() -> Int32 {
+     return 42;
+   }
+   ```
+
+---
+
+**Category 2: Refactoring Actions** (Code restructuring)
+
+1. **Extract variable**
+   ```plat
+   // Before (complex expression)
+   let result: Int32 = (x * 2 + y * 3) / (z - 5);
+
+   // After (cursor on expression, invoke action)
+   let numerator: Int32 = x * 2 + y * 3;
+   let denominator: Int32 = z - 5;
+   let result: Int32 = numerator / denominator;
+   ```
+
+2. **Extract function**
+   ```plat
+   // Before (select code block)
+   fn main() -> Int32 {
+     let x: Int32 = 10;
+     let y: Int32 = 20;
+     let sum: Int32 = x + y;
+     let doubled: Int32 = sum * 2;
+     print(text = "${doubled}");
+     return 0;
+   }
+
+   // After (extract calculation)
+   fn calculate_doubled_sum(x: Int32, y: Int32) -> Int32 {
+     let sum: Int32 = x + y;
+     let doubled: Int32 = sum * 2;
+     return doubled;
+   }
+
+   fn main() -> Int32 {
+     let x: Int32 = 10;
+     let y: Int32 = 20;
+     let doubled: Int32 = calculate_doubled_sum(x = x, y = y);
+     print(text = "${doubled}");
+     return 0;
+   }
+   ```
+
+3. **Inline variable**
+   ```plat
+   // Before
+   let temp: Int32 = 42;
+   let result: Int32 = temp;
+
+   // After (inline temp)
+   let result: Int32 = 42;
+   ```
+
+4. **Rename symbol** (workspace-wide)
+   ```plat
+   // Before (cursor on 'calculate_sum')
+   fn calculate_sum(a: Int32, b: Int32) -> Int32 { return a + b; }
+   let x: Int32 = calculate_sum(a = 1, b = 2);
+
+   // After (rename to 'add')
+   fn add(a: Int32, b: Int32) -> Int32 { return a + b; }
+   let x: Int32 = add(a = 1, b = 2);
+   ```
+
+---
+
+**Category 3: Code Generation** (Boilerplate automation)
+
+1. **Generate getter/setter**
+   ```plat
+   // Before (cursor on field)
+   class Person {
+     let name: String;
+     var age: Int32;
+   }
+
+   // After (generate getter for 'name')
+   class Person {
+     let name: String;
+     var age: Int32;
+
+     pub fn get_name(self) -> String {
+       return self.name;
+     }
+
+     pub fn set_age(self, age: Int32) -> Int32 {
+       self.age = age;
+       return 0;
+     }
+   }
+   ```
+
+2. **Generate constructor**
+   ```plat
+   // Before
+   class Rectangle {
+     let width: Int32;
+     let height: Int32;
+   }
+
+   // After (generate init with all fields)
+   class Rectangle {
+     let width: Int32;
+     let height: Int32;
+
+     fn init(self, width: Int32, height: Int32) {
+       self.width = width;
+       self.height = height;
+     }
+   }
+   ```
+
+3. **Generate test from function**
+   ```plat
+   // Before (cursor on function)
+   pub fn add(a: Int32, b: Int32) -> Int32 {
+     return a + b;
+   }
+
+   // After (generate test block)
+   pub fn add(a: Int32, b: Int32) -> Int32 {
+     return a + b;
+   }
+
+   test {
+     fn test_add() -> Int32 {
+       let result: Int32 = add(a = 2, b = 3);
+       // TODO: Add assertions
+       return 0;
+     }
+   }
+   ```
+
+4. **Override parent method**
+   ```plat
+   // Before (cursor on class)
+   class Dog extends Animal {
+     let breed: String;
+   }
+
+   // After (generate override for 'make_sound')
+   class Dog extends Animal {
+     let breed: String;
+
+     override fn make_sound(self) -> String {
+       // TODO: Implement
+       return super.make_sound();
+     }
+   }
+   ```
+
+---
+
+**Category 4: Import/Module Actions**
+
+1. **Auto-import symbol**
+   ```plat
+   // Before (error: undefined function 'tcp_connect')
+   let fd: Int32 = tcp_connect(host = "127.0.0.1", port = 8080);
+
+   // After (auto-add import)
+   use std::net;
+
+   let fd: Int32 = tcp_connect(host = "127.0.0.1", port = 8080);
+   ```
+
+2. **Remove unused imports**
+   ```plat
+   // Before
+   use std::net;
+   use std::io;
+   use std::regex;  // Unused
+
+   fn main() -> Int32 {
+     tcp_listen(host = "0.0.0.0", port = 8080);
+     return 0;
+   }
+
+   // After
+   use std::net;
+   use std::io;
+
+   fn main() -> Int32 {
+     tcp_listen(host = "0.0.0.0", port = 8080);
+     return 0;
+   }
+   ```
+
+3. **Organize imports**
+   ```plat
+   // Before (unorganized)
+   use std::regex;
+   use std::io;
+   use myapp::models;
+   use std::net;
+
+   // After (sorted and grouped)
+   use std::io;
+   use std::net;
+   use std::regex;
+
+   use myapp::models;
+   ```
+
+---
+
+**Category 5: Type Conversions**
+
+1. **Wrap in Option**
+   ```plat
+   // Before (may return null/invalid)
+   fn find_user(id: Int32) -> User {
+     // ...
+   }
+
+   // After (safer API)
+   fn find_user(id: Int32) -> Option<User> {
+     // TODO: Return Option::Some or Option::None
+   }
+   ```
+
+2. **Wrap in Result**
+   ```plat
+   // Before (doesn't handle errors)
+   fn divide(a: Int32, b: Int32) -> Int32 {
+     return a / b;  // Can fail if b = 0
+   }
+
+   // After (error handling)
+   fn divide(a: Int32, b: Int32) -> Result<Int32, String> {
+     if b == 0 {
+       return Result::Err("Division by zero");
+     }
+     return Result::Ok(a / b);
+   }
+   ```
+
+3. **Convert List to Set** (deduplicate)
+   ```plat
+   // Before
+   let numbers: List<Int32> = [1, 2, 2, 3, 3, 3];
+
+   // After
+   let numbers_set: Set<Int32> = Set::new();
+   // TODO: Add conversion logic
+   ```
+
+---
+
+**Category 6: Plat-Specific Actions** (Language features)
+
+1. **Convert to concurrent block**
+   ```plat
+   // Before (sequential)
+   fn process_data() -> Int32 {
+     let result1: Int32 = heavy_task_1();
+     let result2: Int32 = heavy_task_2();
+     return result1 + result2;
+   }
+
+   // After (parallel execution)
+   fn process_data() -> Int32 {
+     concurrent {
+       let result1: Int32 = heavy_task_1();
+       let result2: Int32 = heavy_task_2();
+       return result1 + result2;
+     }
+   }
+   ```
+
+2. **Spawn in new thread**
+   ```plat
+   // Before (blocking)
+   fn start_background_task() -> Int32 {
+     long_running_operation();
+     return 0;
+   }
+
+   // After (non-blocking)
+   fn start_background_task() -> Int32 {
+     spawn {
+       long_running_operation();
+     }
+     return 0;
+   }
+   ```
+
+3. **Add parallel iteration with chunk()**
+   ```plat
+   // Before (sequential loop)
+   let numbers: List<Int32> = [1, 2, 3, 4, 5, 6, 7, 8];
+   for i in 0..numbers.length() {
+     process_item(item = numbers.get(index = i));
+   }
+
+   // After (parallel processing)
+   let numbers: List<Int32> = [1, 2, 3, 4, 5, 6, 7, 8];
+   let chunks: List<List<Int32>> = numbers.chunk(size = 2);
+   concurrent {
+     for i in 0..chunks.length() {
+       let chunk: List<Int32> = chunks.get(index = i);
+       for j in 0..chunk.length() {
+         process_item(item = chunk.get(index = j));
+       }
+     }
+   }
+   ```
+
+4. **Add Mutex synchronization**
+   ```plat
+   // Before (race condition)
+   var counter: Int32 = 0;
+
+   concurrent {
+     for i in 0..10 {
+       counter = counter + 1;  // Unsafe!
+     }
+   }
+
+   // After (thread-safe)
+   let counter_mutex: Mutex = Mutex::new();
+   var counter: Int32 = 0;
+
+   concurrent {
+     for i in 0..10 {
+       counter_mutex.lock();
+       counter = counter + 1;
+       counter_mutex.unlock();
+     }
+   }
+   ```
+
+5. **Convert to string interpolation**
+   ```plat
+   // Before (concatenation)
+   let name: String = "Alice";
+   let age: Int32 = 30;
+   let message: String = "Name: " + name + ", Age: " + int_to_string(value = age);
+
+   // After (interpolation)
+   let name: String = "Alice";
+   let age: Int32 = 30;
+   let message: String = "Name: ${name}, Age: ${age}";
+   ```
+
+6. **Convert to named arguments**
+   ```plat
+   // Before (positional - error in Plat)
+   let result: Int32 = calculate(10, 20, 5);
+
+   // After (named - required in Plat)
+   let result: Int32 = calculate(x = 10, y = 20, z = 5);
+   ```
+
+---
+
+**Category 7: Code Quality** (Maintainability)
+
+1. **Make variable immutable**
+   ```plat
+   // Before (never reassigned)
+   var x: Int32 = 10;
+   print(text = "${x}");
+
+   // After (better practice)
+   let x: Int32 = 10;
+   print(text = "${x}");
+   ```
+
+2. **Simplify boolean expression**
+   ```plat
+   // Before
+   if (x > 0 && x < 100) == true {
+     // ...
+   }
+
+   // After
+   if x > 0 && x < 100 {
+     // ...
+   }
+   ```
+
+3. **Convert nested if to guard clauses**
+   ```plat
+   // Before (nested)
+   fn process(value: Int32) -> Int32 {
+     if value > 0 {
+       if value < 100 {
+         return value * 2;
+       } else {
+         return 0;
+       }
+     } else {
+       return 0;
+     }
+   }
+
+   // After (early returns)
+   fn process(value: Int32) -> Int32 {
+     if value <= 0 { return 0; }
+     if value >= 100 { return 0; }
+     return value * 2;
+   }
+   ```
+
+4. **Replace magic number**
+   ```plat
+   // Before
+   fn calculate_tax(amount: Int32) -> Int32 {
+     return amount * 15 / 100;  // Magic numbers!
+   }
+
+   // After
+   let TAX_RATE: Int32 = 15;
+   let PERCENT: Int32 = 100;
+
+   fn calculate_tax(amount: Int32) -> Int32 {
+     return amount * TAX_RATE / PERCENT;
+   }
+   ```
+
+---
+
+**Category 8: Advanced Transformations**
+
+1. **Move function to class**
+   ```plat
+   // Before
+   fn calculate_area(width: Int32, height: Int32) -> Int32 {
+     return width * height;
+   }
+
+   class Rectangle {
+     let width: Int32;
+     let height: Int32;
+   }
+
+   // After (move to class)
+   class Rectangle {
+     let width: Int32;
+     let height: Int32;
+
+     fn calculate_area(self) -> Int32 {
+       return self.width * self.height;
+     }
+   }
+   ```
+
+2. **Split long function** (AI-suggested breakpoints)
+   ```plat
+   // Before (50+ lines, doing too much)
+   fn process_order(order_id: Int32) -> Int32 {
+     // Validate order
+     // Calculate totals
+     // Apply discounts
+     // Process payment
+     // Send notifications
+     // Update inventory
+     // Generate invoice
+     return 0;
+   }
+
+   // After (split into focused functions)
+   fn process_order(order_id: Int32) -> Int32 {
+     validate_order(order_id = order_id);
+     let total: Int32 = calculate_order_total(order_id = order_id);
+     process_payment(order_id = order_id, amount = total);
+     send_order_notifications(order_id = order_id);
+     update_inventory(order_id = order_id);
+     generate_invoice(order_id = order_id);
+     return 0;
+   }
+   ```
+
+3. **Add comprehensive error handling**
+   ```plat
+   // Before (no error handling)
+   fn connect_and_send(host: String, port: Int32, data: String) -> Int32 {
+     let fd: Int32 = tcp_connect(host = host, port = port);
+     tcp_write(fd = fd, data = data);
+     tcp_close(fd = fd);
+     return 0;
+   }
+
+   // After (Result-based error handling)
+   fn connect_and_send(host: String, port: Int32, data: String) -> Result<Int32, String> {
+     let fd: Int32 = tcp_connect(host = host, port = port);
+     if fd < 0 {
+       return Result::Err("Failed to connect");
+     }
+
+     let bytes_written: Int32 = tcp_write(fd = fd, data = data);
+     if bytes_written < 0 {
+       tcp_close(fd = fd);
+       return Result::Err("Failed to write data");
+     }
+
+     tcp_close(fd = fd);
+     return Result::Ok(0);
+   }
+   ```
 
 ---
 
@@ -1465,7 +2171,17 @@ plat2/
 - Works in all contexts (functions, methods, classes, test blocks)
 - Created `test_code_actions.plat` for testing refactorings
 
+### 2025-10-18 - String Concatenation to Interpolation Code Action
+- Implemented code action to convert string concatenations to interpolation
+- Created `StringConcatFinder` to detect binary + operations with strings
+- Converts chained concatenations (a + b + c) to single interpolated string
+- Handles string literals, identifiers, and function calls
+- Simplifies `to_string()` calls in interpolations: `int_to_string(value = x)` → `${x}`
+- Marked as preferred refactoring (idiomatic Plat style)
+- Created `test_string_concat.plat` for testing string interpolation refactoring
+- First implementation from Tier 1 roadmap (Low complexity, AST-only)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Action (1/8) Complete, Phase 13+ Planned
