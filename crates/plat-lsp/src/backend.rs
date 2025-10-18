@@ -1,6 +1,7 @@
 use crate::document::DocumentStore;
 use plat_ast::*;
 use plat_diags::DiagnosticError;
+use plat_fmt::Formatter;
 use plat_lexer::Span;
 use plat_parser::Parser;
 use std::collections::HashMap;
@@ -2036,6 +2037,8 @@ impl LanguageServer for PlatLanguageServer {
                         },
                     ),
                 ),
+                document_formatting_provider: Some(OneOf::Left(true)),
+                document_range_formatting_provider: Some(OneOf::Left(true)),
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -2133,5 +2136,61 @@ impl LanguageServer for PlatLanguageServer {
         let position = params.text_document_position_params.position;
 
         Ok(self.get_signature_help(uri, position).await)
+    }
+
+    async fn formatting(
+        &self,
+        params: DocumentFormattingParams,
+    ) -> Result<Option<Vec<TextEdit>>> {
+        let uri = &params.text_document.uri;
+
+        // Get the document content
+        let Some(doc) = self.documents.get(uri).await else {
+            return Ok(None);
+        };
+
+        // Format the entire document
+        match Formatter::format(&doc.content) {
+            Ok(formatted) => {
+                // Create a text edit that replaces the entire document
+                let num_lines = doc.content.lines().count() as u32;
+                let last_line = doc.content.lines().last().unwrap_or("");
+                let last_char = last_line.chars().count() as u32;
+
+                Ok(Some(vec![TextEdit {
+                    range: Range {
+                        start: Position {
+                            line: 0,
+                            character: 0,
+                        },
+                        end: Position {
+                            line: num_lines.saturating_sub(1),
+                            character: last_char,
+                        },
+                    },
+                    new_text: formatted,
+                }]))
+            }
+            Err(_) => {
+                // If formatting fails (e.g., syntax errors), return None
+                Ok(None)
+            }
+        }
+    }
+
+    async fn range_formatting(
+        &self,
+        params: DocumentRangeFormattingParams,
+    ) -> Result<Option<Vec<TextEdit>>> {
+        // For range formatting, we format the entire document and return it
+        // This is simpler than trying to format just a range
+        // Most formatters do this anyway
+        let formatting_params = DocumentFormattingParams {
+            text_document: params.text_document,
+            options: params.options,
+            work_done_progress_params: params.work_done_progress_params,
+        };
+
+        self.formatting(formatting_params).await
     }
 }

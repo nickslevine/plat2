@@ -787,7 +787,121 @@ process_list(items: List<Int32>, multiplier: Int32) -> List<Int32>
 
 ---
 
-### 🚧 Phase 11: Multi-Editor Support (TODO)
+### ✅ Phase 11: Document Formatting (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
+
+**Goal**: Integrate `plat fmt` for code formatting in editors
+
+#### Implementation
+
+**Handler**: `formatting()`
+- Receives document formatting request
+- Gets current document content
+- Calls `Formatter::format()` from `plat-fmt` crate
+- Returns text edit replacing entire document with formatted code
+
+**Handler**: `range_formatting()`
+- Similar to `formatting()` but for selected range
+- Currently formats entire document (common practice)
+- Most formatters work this way to maintain consistency
+
+**Formatter Integration**:
+- Uses existing `plat-fmt` crate (already tested and working)
+- Formats entire Plat program: functions, classes, enums, test/bench blocks
+- Maintains consistent indentation (2 spaces)
+- Preserves semantics while improving readability
+
+#### What Works
+- Format entire document (Shift+Alt+F or Format Document command)
+- Format selection (also formats entire document for consistency)
+- Automatic formatting on save (if configured in VS Code)
+- Formats all Plat constructs:
+  - Functions with parameters and return types
+  - Classes with fields and methods
+  - Enums with variants and methods
+  - Test and benchmark blocks
+  - All expressions and statements
+- Proper indentation and spacing
+- Error handling: Returns None if document has syntax errors
+
+#### Testing
+To test formatting functionality:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Test formatting**:
+   - Open a `.plat` file with messy formatting
+   - Press Shift+Alt+F (or right-click → Format Document)
+   - Verify code is properly formatted
+   - Test with selection formatting
+   - Save file and verify formatting persists
+
+4. **Expected behavior**:
+   - Code is reformatted with consistent indentation
+   - Functions, classes, enums are properly spaced
+   - Expressions and statements are aligned
+   - Syntax errors don't crash the formatter
+
+#### Example Formatting
+
+**Before**:
+```plat
+fn calculate_sum(a:Int32,b:Int32,c:Int32)->Int32{let result:Int32=a+b+c;return result;}
+
+class   Animal {
+let name:String;
+var  age : Int32  ;
+fn   make_sound (  self  )  ->  String  {  return  "sound"  ;  }
+}
+```
+
+**After**:
+```plat
+fn calculate_sum(a: Int32, b: Int32, c: Int32) -> Int32 {
+  let result: Int32 = a + b + c;
+  return result;
+}
+
+class Animal {
+  let name: String;
+  var age: Int32;
+
+  fn make_sound(self) -> String {
+    return "sound";
+  }
+}
+```
+
+#### Configuration
+To enable format-on-save in VS Code, add to `settings.json`:
+```json
+{
+  "[plat]": {
+    "editor.formatOnSave": true
+  }
+}
+```
+
+#### Known Limitations
+- Formats entire document even for range formatting
+- No configuration options for indentation size or style
+- Returns None if document has syntax errors (no partial formatting)
+
+#### Future Enhancements
+- True range formatting (format only selected lines)
+- Configurable indentation (tabs vs spaces, size)
+- Format-on-type for specific triggers (e.g., closing brace)
+- Partial formatting even with syntax errors
+
+---
+
+### 🚧 Phase 12: Multi-Editor Support (TODO)
 
 **Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
 
@@ -829,7 +943,7 @@ require'lspconfig'.plat.setup{
 
 ---
 
-### 🚧 Phase 12: Advanced Features (FUTURE)
+### 🚧 Phase 13: Advanced Features (FUTURE)
 
 **Refactoring**:
 - Rename symbol (across files)
@@ -841,11 +955,6 @@ require'lspconfig'.plat.setup{
 - Add missing `pub` keyword
 - Convert `let` to `var`
 - Implement missing enum variants
-
-**Formatting**:
-- `textDocument/formatting` - Format entire file
-- `textDocument/rangeFormatting` - Format selection
-- Integration with `plat fmt`
 
 **Call Hierarchy**:
 - Show all callers of a function
@@ -1089,7 +1198,17 @@ plat2/
 - Created `test_signature_help.plat` for testing signature help
 - Real-time parameter hints as you type function calls
 
+### 2025-10-18 - Document Formatting Implementation
+- Implemented `textDocument/formatting` handler
+- Implemented `textDocument/rangeFormatting` handler
+- Integrated with existing `plat-fmt` crate
+- Added plat-fmt as dependency to plat-lsp
+- Format entire document with Shift+Alt+F
+- Formats all Plat constructs with consistent indentation
+- Error handling for documents with syntax errors
+- Format-on-save support (when configured)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-10 Complete, Phase 11-12 Planned
+**Status**: Phase 1-11 Complete, Phase 12-13 Planned

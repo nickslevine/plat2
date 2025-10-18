@@ -1,0 +1,31 @@
+// Test file for LSP document formatting
+// This file has intentionally messy formatting
+// Use Shift+Alt+F to format it in VS Code
+
+fn calculate_sum(a:Int32,b:Int32,c:Int32)->Int32{let result:Int32=a+b+c;return result;}
+
+class   Animal {
+let name:String;
+var  age : Int32  ;
+fn   make_sound (  self  )  ->  String  {  return  "sound"  ;  }
+}
+
+class   Dog :  Animal {
+let   breed : String ;
+override  fn   make_sound (  self  )  ->  String  {
+return    "Woof!"   ;
+}
+}
+
+enum   Result {
+Ok(Int32),
+Err(String),
+}
+
+fn  test_formatting(   )   ->    Int32   {
+let   x  :  Int32   =    42   ;
+let    y:Int32=   10;
+let   sum :   Int32  = calculate_sum(value1=x,value2=y,value3=5);
+if(sum>50){print(value="Sum is large");}else{print(value="Sum is small");}
+return   sum ;
+}

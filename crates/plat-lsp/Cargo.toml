@@ -20,6 +20,7 @@ plat-ast = { path = "../plat-ast" }
 plat-hir = { path = "../plat-hir" }
 plat-diags = { path = "../plat-diags" }
 plat-modules = { path = "../plat-modules" }
+plat-fmt = { path = "../plat-fmt" }
 
 # Utilities
 anyhow = { workspace = true }
