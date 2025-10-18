@@ -1825,9 +1825,9 @@ impl CodeGenerator {
         for class_decl in &program.classes {
             for method in &class_decl.methods {
                 let method_name = format!("{}__{}", class_decl.name, method.name);
-                // Track as method (needs implicit self) - but not for static methods or init
-                // Init methods are special: they allocate self and return it, so they don't receive self as a parameter
-                if !method.is_static && method.name != "init" {
+                // Track as method (needs implicit self) - but not for static methods
+                // Init methods DO receive self as a parameter (allocated instance to initialize)
+                if !method.is_static {
                     self.method_names.insert(method_name.clone());
                 }
                 self.declare_function_with_name(&method_name, method)?;
@@ -4059,6 +4059,9 @@ impl CodeGenerator {
                         // Create the function signature for the init method
                         let mut sig = module.make_signature();
                         sig.call_conv = CallConv::SystemV;
+
+                        // Add implicit self parameter for init method (class methods always have self)
+                        sig.params.push(AbiParam::new(I64));
 
                         // Add parameters from init signature
                         for (_param_name, param_type) in &init_sig.params {
