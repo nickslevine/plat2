@@ -388,6 +388,10 @@ impl PlatLanguageServer {
         let mut expression_extractor = ExpressionExtractor::new(start_offset, end_offset);
         expression_extractor.visit_program(&ast);
 
+        // Search for class fields that can have getter/setter methods generated
+        let mut getter_setter_finder = GetterSetterFinder::new(start_offset, end_offset);
+        getter_setter_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -914,6 +918,100 @@ impl PlatLanguageServer {
                 data: None,
             };
             actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Generate getter/setter methods for class fields
+        for accessor in &getter_setter_finder.generatable_accessors {
+            // Determine indentation (2 spaces for method inside class)
+            let indentation = "  ";
+
+            // Format the field type for the method signature
+            let type_str = self.format_type(&accessor.field_type);
+
+            // Generate getter method
+            let getter_name = format!("get_{}", accessor.field_name);
+            let getter_code = format!(
+                "\n{}pub fn {}(self) -> {} {{\n{}  return self.{};\n{}}}\n",
+                indentation,
+                getter_name,
+                type_str,
+                indentation,
+                accessor.field_name,
+                indentation
+            );
+
+            let getter_action = CodeAction {
+                title: format!("Generate getter 'get_{}'", accessor.field_name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![
+                            TextEdit {
+                                range: Range {
+                                    start: offset_to_position(&doc.content, accessor.insert_position),
+                                    end: offset_to_position(&doc.content, accessor.insert_position),
+                                },
+                                new_text: getter_code,
+                            },
+                        ]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(getter_action));
+
+            // Generate setter method only for mutable fields (var)
+            if accessor.is_mutable {
+                let setter_name = format!("set_{}", accessor.field_name);
+                let setter_code = format!(
+                    "\n{}pub fn {}(self, {}: {}) -> Int32 {{\n{}  self.{} = {};\n{}  return 0;\n{}}}\n",
+                    indentation,
+                    setter_name,
+                    accessor.field_name,
+                    type_str,
+                    indentation,
+                    accessor.field_name,
+                    accessor.field_name,
+                    indentation,
+                    indentation
+                );
+
+                let setter_action = CodeAction {
+                    title: format!("Generate setter 'set_{}'", accessor.field_name),
+                    kind: Some(CodeActionKind::REFACTOR),
+                    diagnostics: None,
+                    edit: Some(WorkspaceEdit {
+                        changes: Some({
+                            let mut changes = HashMap::new();
+                            changes.insert(uri.clone(), vec![
+                                TextEdit {
+                                    range: Range {
+                                        start: offset_to_position(&doc.content, accessor.insert_position),
+                                        end: offset_to_position(&doc.content, accessor.insert_position),
+                                    },
+                                    new_text: setter_code,
+                                },
+                            ]);
+                            changes
+                        }),
+                        document_changes: None,
+                        change_annotations: None,
+                    }),
+                    command: None,
+                    is_preferred: Some(false),
+                    disabled: None,
+                    data: None,
+                };
+                actions.push(CodeActionOrCommand::CodeAction(setter_action));
+            }
         }
 
         if actions.is_empty() {
@@ -3854,6 +3952,75 @@ impl ExpressionExtractor {
             _ => {
                 // Other expressions don't need deep traversal for extraction
             }
+        }
+    }
+}
+
+/// Represents a class field that can have getter/setter methods generated
+#[derive(Debug, Clone)]
+struct GeneratableAccessor {
+    class_name: String,
+    field_name: String,
+    field_type: Type,
+    is_mutable: bool,  // var vs let
+    insert_position: usize,  // Where to insert the method (after the last method or field)
+}
+
+/// Finds class fields that could have getter/setter methods generated
+struct GetterSetterFinder {
+    start_offset: usize,
+    end_offset: usize,
+    generatable_accessors: Vec<GeneratableAccessor>,
+}
+
+impl GetterSetterFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            generatable_accessors: Vec::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        for class in &program.classes {
+            self.visit_class(class);
+        }
+    }
+
+    fn visit_class(&mut self, class: &ClassDecl) {
+        // Check each field
+        for field in &class.fields {
+            // Check if the field is in the requested range
+            if !self.check_range(&field.span) {
+                continue;
+            }
+
+            // Determine where to insert the new method
+            // Insert after the last method, or after the last field if no methods
+            let insert_position = if !class.methods.is_empty() {
+                // Insert after the last method
+                class.methods.last().unwrap().span.end
+            } else if !class.fields.is_empty() {
+                // Insert after the last field
+                class.fields.last().unwrap().span.end
+            } else {
+                // Empty class - shouldn't happen
+                continue;
+            };
+
+            self.generatable_accessors.push(GeneratableAccessor {
+                class_name: class.name.clone(),
+                field_name: field.name.clone(),
+                field_type: field.ty.clone(),
+                is_mutable: field.mutable,
+                insert_position,
+            });
         }
     }
 }

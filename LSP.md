@@ -2432,14 +2432,14 @@ use local::utils;
 use myapp::models;
 ```
 
-**Tier 2 Progress: 2/10 Started** 🚀
+**Tier 2 Progress: 3/10** 🚀
 - ✅ Organize imports (COMPLETED)
 - ✅ Extract variable (COMPLETED)
+- ✅ Generate getter/setter methods (COMPLETED)
 - Auto-import missing symbols (TODO)
 - Extract function (TODO)
 - Rename symbol (TODO)
 - Inline variable (TODO)
-- Generate getter/setter methods (TODO)
 - Implement missing methods (TODO)
 - Wrap in Option/Result (TODO)
 - Add parallel iteration with chunk() (TODO)
@@ -2495,5 +2495,86 @@ let result: Int32 = result_temp / (c - 5);
 
 ---
 
+### 2025-10-18 - Generate Getter/Setter Methods Code Action (Tier 2 #3)
+- **Implemented third Tier 2 code action: "Generate getter/setter methods"**
+  - Created `GetterSetterFinder` to find class fields in selected range
+  - Analyzes class structure and field definitions
+  - Generates getter methods for all fields (let and var)
+  - Generates setter methods only for mutable fields (var)
+  - Uses proper Plat conventions: `get_field_name()` and `set_field_name()`
+  - Inserts methods after existing methods or fields
+  - Code action kind: `REFACTOR` (standard LSP refactoring)
+  - Created `test_getter_setter.plat` for testing functionality
+  - **Third implementation from Tier 2 roadmap (Low complexity, template-based code generation)**
+
+**What Works**:
+- Click on any class field → See "Generate getter 'get_field_name'" action
+- For mutable fields (var), also see "Generate setter 'set_field_name'" action
+- Generated getters:
+  - Public methods that return the field value
+  - Proper return type matching the field type
+  - Simple `return self.field_name;` implementation
+- Generated setters:
+  - Public methods that update the field value
+  - Accept the new value as a parameter
+  - Return Int32 (standard Plat practice)
+  - Simple `self.field_name = field_name; return 0;` implementation
+- Proper indentation (2 spaces for methods inside classes)
+- Works with all field types (primitives, collections, custom types)
+
+**Example**:
+```plat
+// Before (click on "name" field)
+class Person {
+  let name: String;
+  var age: Int32;
+}
+
+// After (invoke "Generate getter 'get_name'")
+class Person {
+  let name: String;
+  var age: Int32;
+
+  pub fn get_name(self) -> String {
+    return self.name;
+  }
+}
+
+// After (invoke "Generate setter 'set_age'" on age field)
+class Person {
+  let name: String;
+  var age: Int32;
+
+  pub fn get_name(self) -> String {
+    return self.name;
+  }
+
+  pub fn set_age(self, age: Int32) -> Int32 {
+    self.age = age;
+    return 0;
+  }
+}
+```
+
+**Known Limitations**:
+- Single-file only (class fields within current file)
+- Generates simple getters/setters without validation logic
+- No automatic generation of all accessors at once (must invoke per field)
+- Future enhancement: Bulk generation option for all fields
+
+**Tier 2 Progress: 3/10** 🚀
+- ✅ Organize imports (COMPLETED)
+- ✅ Extract variable (COMPLETED)
+- ✅ Generate getter/setter methods (COMPLETED)
+- Auto-import missing symbols (TODO)
+- Extract function (TODO)
+- Rename symbol (TODO)
+- Inline variable (TODO)
+- Implement missing methods (TODO)
+- Wrap in Option/Result (TODO)
+- Add parallel iteration with chunk() (TODO)
+
+---
+
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 2/10** 🚀, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 3/10** 🚀, Phase 13+ Planned

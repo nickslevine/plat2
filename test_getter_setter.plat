@@ -1,0 +1,43 @@
+// Test file for getter/setter code action
+// Click on any field to see "Generate getter" or "Generate setter" options
+
+class Person {
+  let name: String;
+  var age: Int32;
+  let email: String;
+  var active: Bool;
+}
+
+class Rectangle {
+  let width: Int32;
+  let height: Int32;
+
+  fn init(self, width: Int32, height: Int32) {
+    self.width = width;
+    self.height = height;
+  }
+}
+
+class BankAccount {
+  var balance: Int32;
+  let account_number: String;
+  var is_frozen: Bool;
+
+  fn init(self, account_number: String) {
+    self.account_number = account_number;
+    self.balance = 0;
+    self.is_frozen = false;
+  }
+}
+
+// Test: Click on any field above and you should see:
+// - "Generate getter 'get_<field_name>'" for all fields
+// - "Generate setter 'set_<field_name>'" only for var fields (mutable)
+//
+// Example:
+// - Clicking on "name" should show "Generate getter 'get_name'"
+// - Clicking on "age" should show both "Generate getter 'get_age'" and "Generate setter 'set_age'"
+
+fn main() -> Int32 {
+  return 0;
+}
