@@ -924,6 +924,7 @@ To enable format-on-save in VS Code, add to `settings.json`:
 1. **Convert `let` to `var`** - Make variable mutable
 2. **Convert `var` to `let`** - Make variable immutable
 3. **Convert string concatenation to interpolation** - Convert `"Hello " + name` to `"Hello ${name}"`
+4. **Add `pub` keyword** - Make private functions, classes, or enums public
 
 #### What Works
 - Right-click on `let` or `var` keyword → See "Refactor" options
@@ -938,6 +939,11 @@ To enable format-on-save in VS Code, add to `settings.json`:
   - Handles identifiers and string literals
   - Simplifies `to_string()` function calls in interpolations
   - Marked as preferred since string interpolation is idiomatic Plat
+- Add pub keyword refactoring:
+  - Click on any private function, class, or enum
+  - Offers to add `pub` keyword to make it public
+  - Inserts `pub ` at the beginning of the declaration
+  - Works for top-level functions, classes, and enums
 
 #### Testing
 To test code actions:
@@ -956,6 +962,10 @@ To test code actions:
    - Or click the lightbulb icon that appears
    - Select "Convert to mutable (var)" or "Convert to immutable (let)"
    - Verify the change is applied correctly
+   - Open `test_add_pub.plat` to test the add pub action
+   - Click on any private function, class, or enum declaration
+   - See the "Make 'X' public" refactoring option
+   - Verify that `pub ` is inserted at the beginning
 
 4. **Expected behavior**:
    - Lightbulb or "Refactor" option appears
@@ -1013,6 +1023,22 @@ let info: String = "Name: " + name + ", Age: " + age_str;
 let info: String = "Name: ${name}, Age: ${age_str}";
 ```
 
+**Before**:
+```plat
+fn private_function() -> Int32 {
+  return 42;
+}
+```
+
+**Action**: "Make 'private_function' public"
+
+**After**:
+```plat
+pub fn private_function() -> Int32 {
+  return 42;
+}
+```
+
 #### Known Limitations
 - Limited refactoring types (let/var conversion, string interpolation)
 - Doesn't check if variable is actually mutated (for let/var conversions)
@@ -1029,10 +1055,11 @@ Code actions are organized into tiers based on **developer impact**, **implement
 
 These actions fix common errors and provide immediate value with straightforward AST analysis.
 
-1. **Add missing `pub` keyword**
+1. **✅ Add missing `pub` keyword** (COMPLETED)
    - **Why**: Frequent visibility errors when refactoring
    - **Complexity**: Low - simple AST node modification
    - **Requires**: Only AST, no type information needed
+   - **Implementation**: PrivateSymbolFinder walks AST, detects private functions/classes/enums, offers to add `pub`
 
 2. **Fix type mismatch with cast()**
    - **Why**: Common error when working with numeric types
@@ -2181,7 +2208,18 @@ plat2/
 - Created `test_string_concat.plat` for testing string interpolation refactoring
 - First implementation from Tier 1 roadmap (Low complexity, AST-only)
 
+### 2025-10-18 - Add pub Keyword Code Action
+- Implemented code action to add `pub` keyword to private symbols
+- Created `PrivateSymbolFinder` to detect private functions, classes, and enums
+- Code action: Make private functions public
+- Code action: Make private classes public
+- Code action: Make private enums public
+- Inserts `pub ` at the beginning of symbol declarations
+- Works for all top-level symbols (functions, classes, enums)
+- Created `test_add_pub.plat` for testing add pub refactoring
+- Second implementation from Tier 1 roadmap (Low complexity, AST-only)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Action (1/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (2/8) Complete, Phase 13+ Planned

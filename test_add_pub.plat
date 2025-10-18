@@ -1,0 +1,39 @@
+// Test file for "Add pub keyword" code action
+
+fn private_function() -> Int32 {
+  return 42;
+}
+
+class PrivateClass {
+  let value: Int32;
+
+  fn init(self, value: Int32) {
+    self.value = value;
+  }
+}
+
+enum PrivateEnum {
+  First,
+  Second(Int32),
+}
+
+pub fn public_function() -> Int32 {
+  return 0;
+}
+
+pub class PublicClass {
+  let name: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+  }
+}
+
+pub enum PublicEnum {
+  Ok,
+  Err(String),
+}
+
+fn main() -> Int32 {
+  return 0;
+}

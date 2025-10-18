@@ -338,6 +338,10 @@ impl PlatLanguageServer {
         let mut concat_finder = StringConcatFinder::new(start_offset, end_offset);
         concat_finder.visit_program(&ast);
 
+        // Search for private symbols that could be made public
+        let mut private_finder = PrivateSymbolFinder::new(start_offset, end_offset);
+        private_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -430,6 +434,93 @@ impl PlatLanguageServer {
                 }),
                 command: None,
                 is_preferred: Some(true),  // Mark this as preferred since it's idiomatic
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Add pub keyword to private functions
+        for (name, span) in &private_finder.private_functions {
+            let action = CodeAction {
+                title: format!("Make '{}' public", name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, span.start),
+                                end: offset_to_position(&doc.content, span.start),
+                            },
+                            new_text: "pub ".to_string(),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Add pub keyword to private classes
+        for (name, span) in &private_finder.private_classes {
+            let action = CodeAction {
+                title: format!("Make '{}' public", name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, span.start),
+                                end: offset_to_position(&doc.content, span.start),
+                            },
+                            new_text: "pub ".to_string(),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Add pub keyword to private enums
+        for (name, span) in &private_finder.private_enums {
+            let action = CodeAction {
+                title: format!("Make '{}' public", name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, span.start),
+                                end: offset_to_position(&doc.content, span.start),
+                            },
+                            new_text: "pub ".to_string(),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
                 disabled: None,
                 data: None,
             };
@@ -1589,6 +1680,55 @@ impl StringConcatFinder {
             }
             Expression::Call { function, .. } => format!("{}(...)", function),
             _ => "...".to_string(),
+        }
+    }
+}
+
+/// Find private symbols (functions, classes, enums) that could be made public
+struct PrivateSymbolFinder {
+    start_offset: usize,
+    end_offset: usize,
+    private_functions: Vec<(String, Span)>,  // (name, span)
+    private_classes: Vec<(String, Span)>,    // (name, span)
+    private_enums: Vec<(String, Span)>,      // (name, span)
+}
+
+impl PrivateSymbolFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            private_functions: Vec::new(),
+            private_classes: Vec::new(),
+            private_enums: Vec::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // Check top-level functions
+        for func in &program.functions {
+            if !func.is_public && self.check_range(&func.span) {
+                self.private_functions.push((func.name.clone(), func.span.clone()));
+            }
+        }
+
+        // Check classes
+        for class in &program.classes {
+            if !class.is_public && self.check_range(&class.span) {
+                self.private_classes.push((class.name.clone(), class.span.clone()));
+            }
+        }
+
+        // Check enums
+        for enum_decl in &program.enums {
+            if !enum_decl.is_public && self.check_range(&enum_decl.span) {
+                self.private_enums.push((enum_decl.name.clone(), enum_decl.span.clone()));
+            }
         }
     }
 }
