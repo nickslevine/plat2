@@ -1,0 +1,11 @@
+// Test file for unused imports code action
+use std::net;
+use std::io;    // This is unused
+use std::regex; // This is also unused
+
+fn main() -> Int32 {
+  // Only tcp_connect from std::net is used
+  let fd: Int32 = tcp_connect(host = "127.0.0.1", port = 8080);
+  tcp_close(fd = fd);
+  return 0;
+}

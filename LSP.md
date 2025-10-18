@@ -1095,10 +1095,10 @@ Code actions are organized into tiers based on **developer impact**, **implement
 
 These actions fix common errors and provide immediate value with straightforward AST analysis.
 
-**Progress: 6/8 Completed** ✅
-- AST-only actions: Fully implemented (5/5)
-- Enum-based actions: Implemented using AST enum declarations (1/3)
-- HIR-dependent actions: Require type checking integration (2 remaining)
+**Progress: 7/8 Completed** ✅
+- AST-only actions: Fully implemented (6/6)
+- Enum-based actions: Implemented using AST enum declarations (1/1)
+- HIR-dependent actions: Require type checking integration (1 remaining)
 
 1. **✅ Add missing `pub` keyword** (COMPLETED)
    - **Why**: Frequent visibility errors when refactoring
@@ -1123,10 +1123,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Requires**: Enum declarations from AST (implemented without full HIR)
    - **Implementation**: MissingMatchArmsFinder detects incomplete match expressions, offers individual or bulk arm additions
 
-5. **Remove unused imports**
+5. **✅ Remove unused imports** (COMPLETED)
    - **Why**: Clean up code after refactoring
    - **Complexity**: Low - track usage, remove unused use statements
-   - **Requires**: Symbol resolution across file
+   - **Requires**: Symbol resolution across file (heuristic implementation)
+   - **Implementation**: UnusedImportsFinder collects all identifiers used in code, checks if module path components appear in usage, offers to remove unused imports
 
 6. **✅ Add missing field initialization in init()** (COMPLETED)
    - **Why**: Constructors must initialize all fields
@@ -1150,17 +1151,17 @@ These actions fix common errors and provide immediate value with straightforward
 
 **Tier 1 Summary:**
 
-**Completed (6/8)** - AST-based and enum-based code actions:
+**Completed (7/8)** - AST-based and enum-based code actions:
 1. ✅ Add missing `pub` keyword
 2. ✅ Add missing return statement
 3. ✅ Convert string concatenation to interpolation
 4. ✅ Add missing field initialization in init()
 5. ✅ Remove unreachable code
 6. ✅ Generate missing match arms (AST-based enum analysis)
+7. ✅ Remove unused imports (heuristic-based identifier tracking)
 
-**Remaining (2/8)** - Require HIR integration:
+**Remaining (1/8)** - Require HIR integration:
 - **Fix type mismatch with cast()**: Needs HIR type checker integration
-- **Remove unused imports**: Needs module resolution and symbol tracking
 
 **Next Steps:**
 The remaining Tier 1 actions require integrating with the HIR (High-level Intermediate Representation) type checker to access semantic information. This is a natural next milestone that will unlock:
@@ -2340,7 +2341,20 @@ plat2/
 - Sixth implementation from Tier 1 roadmap (Medium complexity, enum analysis)
 - **Pattern matching exhaustiveness** is now supported in the LSP!
 
+### 2025-10-18 - Remove Unused Imports Code Action
+- Implemented code action to remove unused import declarations
+- Created `UnusedImportsFinder` to track imported modules and symbol usage
+- Collects all identifiers referenced in code (functions, classes, methods, etc.)
+- Uses heuristic matching: checks if module path components appear in referenced identifiers
+- Offers "Remove unused import" action for each unused module
+- Removes entire import line including trailing newline
+- Code action marked as "Quick Fix" with preferred status
+- Works with AST-only analysis (no HIR required)
+- Created `test_unused_imports.plat` for testing functionality
+- Seventh implementation from Tier 1 roadmap (Low complexity, identifier tracking)
+- **Note**: Heuristic approach catches most cases; full accuracy requires HIR module resolution
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (6/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (7/8) Complete, Phase 13+ Planned

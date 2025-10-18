@@ -4,7 +4,7 @@ use plat_diags::DiagnosticError;
 use plat_fmt::Formatter;
 use plat_lexer::Span;
 use plat_parser::Parser;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
@@ -357,6 +357,10 @@ impl PlatLanguageServer {
         // Search for incomplete match expressions (missing enum variant arms)
         let mut match_finder = MissingMatchArmsFinder::new(start_offset, end_offset);
         match_finder.visit_program(&ast);
+
+        // Search for unused imports
+        let mut imports_finder = UnusedImportsFinder::new(start_offset, end_offset);
+        imports_finder.visit_program(&ast);
 
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
@@ -711,6 +715,52 @@ impl PlatLanguageServer {
                 };
                 actions.push(CodeActionOrCommand::CodeAction(action));
             }
+        }
+
+        // Remove unused imports
+        for unused_import in &imports_finder.unused_imports {
+            let module_path_str = unused_import.module_path.join("::");
+
+            // Create a code action to remove the entire import line
+            // We need to include the newline after the import
+            let import_start = unused_import.span.start;
+            let import_end = unused_import.span.end;
+
+            // Try to find and include the newline after the import
+            let text_after = &doc.content[import_end..];
+            let newline_offset = if text_after.starts_with('\n') {
+                1
+            } else if text_after.starts_with("\r\n") {
+                2
+            } else {
+                0
+            };
+
+            let action = CodeAction {
+                title: format!("Remove unused import '{}'", module_path_str),
+                kind: Some(CodeActionKind::QUICKFIX),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, import_start),
+                                end: offset_to_position(&doc.content, import_end + newline_offset),
+                            },
+                            new_text: String::new(), // Delete the import
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(true), // Removing unused imports is a good practice
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
         }
 
         if actions.is_empty() {
@@ -2718,10 +2768,10 @@ impl MissingMatchArmsFinder {
     fn check_match_exhaustiveness(&mut self, _value: &Expression, arms: &[MatchArm], span: &Span) {
         // Extract enum name from the first arm pattern (if it's an enum pattern)
         let enum_name = match arms.first() {
-            Some(MatchArm { pattern: Pattern::EnumVariant { enum_name: Some(name), .. }, .. }) => {
+            Some(MatchArm { pattern: plat_ast::Pattern::EnumVariant { enum_name: Some(name), .. }, .. }) => {
                 name.clone()
             }
-            Some(MatchArm { pattern: Pattern::EnumVariant { variant, .. }, .. }) => {
+            Some(MatchArm { pattern: plat_ast::Pattern::EnumVariant { variant, .. }, .. }) => {
                 // Try to infer enum from variant name
                 // This is a heuristic - we look for an enum that has this variant
                 let mut found_enum = None;
@@ -2748,7 +2798,7 @@ impl MissingMatchArmsFinder {
         // Collect all variants present in the match arms
         let mut covered_variants = std::collections::HashSet::new();
         for arm in arms {
-            if let Pattern::EnumVariant { variant, .. } = &arm.pattern {
+            if let plat_ast::Pattern::EnumVariant { variant, .. } = &arm.pattern {
                 covered_variants.insert(variant.clone());
             }
         }
@@ -2780,6 +2830,249 @@ impl MissingMatchArmsFinder {
                 missing_arms: missing,
                 insert_position,
             });
+        }
+    }
+}
+
+/// Finder for unused import declarations
+struct UnusedImportsFinder {
+    start_offset: usize,
+    end_offset: usize,
+    unused_imports: Vec<UnusedImport>,
+    referenced_identifiers: HashSet<String>, // Track all identifiers used in the code
+}
+
+#[derive(Debug, Clone)]
+struct UnusedImport {
+    module_path: Vec<String>,  // e.g., ["std", "net"]
+    span: Span,
+}
+
+impl UnusedImportsFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            unused_imports: Vec::new(),
+            referenced_identifiers: HashSet::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // First pass: collect all referenced identifiers
+        for func in &program.functions {
+            self.collect_identifiers_from_function(func);
+        }
+        for class in &program.classes {
+            for method in &class.methods {
+                self.collect_identifiers_from_function(method);
+            }
+        }
+        for test_block in &program.test_blocks {
+            for func in &test_block.functions {
+                self.collect_identifiers_from_function(func);
+            }
+        }
+        for bench_block in &program.bench_blocks {
+            for func in &bench_block.functions {
+                self.collect_identifiers_from_function(func);
+            }
+        }
+
+        // Second pass: check which imports are unused
+        for use_decl in &program.use_decls {
+            if !self.check_range(&use_decl.span) {
+                continue; // Skip if not in requested range
+            }
+
+            // Check if any part of the module path appears in referenced identifiers
+            // This is a heuristic: we check if any component of the path is referenced
+            let is_used = use_decl.path.iter().any(|component| {
+                self.referenced_identifiers.contains(component)
+            });
+
+            if !is_used {
+                self.unused_imports.push(UnusedImport {
+                    module_path: use_decl.path.clone(),
+                    span: use_decl.span.clone(),
+                });
+            }
+        }
+    }
+
+    fn collect_identifiers_from_function(&mut self, func: &Function) {
+        self.collect_identifiers_from_block(&func.body);
+    }
+
+    fn collect_identifiers_from_block(&mut self, block: &Block) {
+        for stmt in &block.statements {
+            self.collect_identifiers_from_statement(stmt);
+        }
+    }
+
+    fn collect_identifiers_from_statement(&mut self, stmt: &Statement) {
+        match stmt {
+            Statement::Let { value, .. } | Statement::Var { value, .. } => {
+                self.collect_identifiers_from_expression(value);
+            }
+            Statement::Expression(expr) => {
+                self.collect_identifiers_from_expression(expr);
+            }
+            Statement::Return { value, .. } => {
+                if let Some(expr) = value {
+                    self.collect_identifiers_from_expression(expr);
+                }
+            }
+            Statement::If { condition, then_branch, else_branch, .. } => {
+                self.collect_identifiers_from_expression(condition);
+                self.collect_identifiers_from_block(then_branch);
+                if let Some(else_block) = else_branch {
+                    self.collect_identifiers_from_block(else_block);
+                }
+            }
+            Statement::While { condition, body, .. } => {
+                self.collect_identifiers_from_expression(condition);
+                self.collect_identifiers_from_block(body);
+            }
+            Statement::For { iterable, body, .. } => {
+                self.collect_identifiers_from_expression(iterable);
+                self.collect_identifiers_from_block(body);
+            }
+            Statement::Print { value, .. } => {
+                self.collect_identifiers_from_expression(value);
+            }
+            Statement::Concurrent { body, .. } => {
+                self.collect_identifiers_from_block(body);
+            }
+        }
+    }
+
+    fn collect_identifiers_from_expression(&mut self, expr: &Expression) {
+        match expr {
+            Expression::Identifier { name, .. } => {
+                self.referenced_identifiers.insert(name.clone());
+            }
+            Expression::Call { function, args, .. } => {
+                self.referenced_identifiers.insert(function.clone());
+                for arg in args {
+                    self.collect_identifiers_from_expression(&arg.value);
+                }
+            }
+            Expression::MethodCall { object, method, args, .. } => {
+                self.referenced_identifiers.insert(method.clone());
+                self.collect_identifiers_from_expression(object);
+                for arg in args {
+                    self.collect_identifiers_from_expression(&arg.value);
+                }
+            }
+            Expression::ConstructorCall { class_name, args, .. } => {
+                self.referenced_identifiers.insert(class_name.clone());
+                for arg in args {
+                    self.collect_identifiers_from_expression(&arg.value);
+                }
+            }
+            Expression::EnumConstructor { enum_name, variant, args, .. } => {
+                self.referenced_identifiers.insert(enum_name.clone());
+                self.referenced_identifiers.insert(variant.clone());
+                for arg in args {
+                    self.collect_identifiers_from_expression(&arg.value);
+                }
+            }
+            Expression::Binary { left, right, .. } => {
+                self.collect_identifiers_from_expression(left);
+                self.collect_identifiers_from_expression(right);
+            }
+            Expression::Unary { operand, .. } => {
+                self.collect_identifiers_from_expression(operand);
+            }
+            Expression::Match { value, arms, .. } => {
+                self.collect_identifiers_from_expression(value);
+                for arm in arms {
+                    self.collect_identifiers_from_expression(&arm.body);
+                }
+            }
+            Expression::Block(block) => {
+                self.collect_identifiers_from_block(block);
+            }
+            Expression::If { condition, then_branch, else_branch, .. } => {
+                self.collect_identifiers_from_expression(condition);
+                self.collect_identifiers_from_expression(then_branch);
+                if let Some(else_expr) = else_branch {
+                    self.collect_identifiers_from_expression(else_expr);
+                }
+            }
+            Expression::Assignment { target, value, .. } => {
+                self.collect_identifiers_from_expression(target);
+                self.collect_identifiers_from_expression(value);
+            }
+            Expression::Index { object, index, .. } => {
+                self.collect_identifiers_from_expression(object);
+                self.collect_identifiers_from_expression(index);
+            }
+            Expression::MemberAccess { object, member, .. } => {
+                self.referenced_identifiers.insert(member.clone());
+                self.collect_identifiers_from_expression(object);
+            }
+            Expression::Range { start, end, .. } => {
+                self.collect_identifiers_from_expression(start);
+                self.collect_identifiers_from_expression(end);
+            }
+            Expression::Cast { value, .. } => {
+                self.collect_identifiers_from_expression(value);
+            }
+            Expression::SuperCall { args, .. } => {
+                for arg in args {
+                    self.collect_identifiers_from_expression(&arg.value);
+                }
+            }
+            Expression::Try { expression, .. } => {
+                self.collect_identifiers_from_expression(expression);
+            }
+            Expression::Spawn { body, .. } => {
+                self.collect_identifiers_from_expression(body);
+            }
+            Expression::Literal(lit) => {
+                self.collect_identifiers_from_literal(lit);
+            }
+            Expression::Self_ { .. } => {
+                // No identifiers to track
+            }
+        }
+    }
+
+    fn collect_identifiers_from_literal(&mut self, lit: &Literal) {
+        match lit {
+            Literal::InterpolatedString(parts, _) => {
+                for part in parts {
+                    if let InterpolationPart::Expression(expr) = part {
+                        self.collect_identifiers_from_expression(expr);
+                    }
+                }
+            }
+            Literal::Array(elements, _) => {
+                for elem in elements {
+                    self.collect_identifiers_from_expression(elem);
+                }
+            }
+            Literal::Dict(pairs, _) => {
+                for (key, value) in pairs {
+                    self.collect_identifiers_from_expression(key);
+                    self.collect_identifiers_from_expression(value);
+                }
+            }
+            Literal::Set(elements, _) => {
+                for elem in elements {
+                    self.collect_identifiers_from_expression(elem);
+                }
+            }
+            _ => {
+                // No identifiers in other literals
+            }
         }
     }
 }
