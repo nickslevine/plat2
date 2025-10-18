@@ -1,0 +1,61 @@
+// Test file for missing match arms code action
+
+enum Result {
+  Ok(Int32),
+  Err(String)
+}
+
+enum Option {
+  Some(Int32),
+  None
+}
+
+enum Status {
+  Active,
+  Inactive,
+  Pending,
+  Cancelled
+}
+
+fn test_incomplete_match() -> Int32 {
+  let result: Result = Result::Ok(value = 42);
+
+  // This match is missing the Err arm
+  match result {
+    Result::Ok(val) => {
+      return val;
+    }
+  }
+
+  return 0;
+}
+
+fn test_option_match() -> Int32 {
+  let opt: Option = Option::Some(value = 10);
+
+  // This match is missing the None arm
+  match opt {
+    Option::Some(x) => {
+      return x;
+    }
+  }
+
+  return 0;
+}
+
+fn test_multi_missing_arms() -> String {
+  let status: Status = Status::Active;
+
+  // This match is missing multiple arms
+  match status {
+    Status::Active => {
+      return "active";
+    }
+  }
+
+  return "unknown";
+}
+
+fn main() -> Int32 {
+  return 0;
+}

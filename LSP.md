@@ -1095,9 +1095,10 @@ Code actions are organized into tiers based on **developer impact**, **implement
 
 These actions fix common errors and provide immediate value with straightforward AST analysis.
 
-**Progress: 5/8 Completed** ✅
-- AST-only actions: Fully implemented
-- HIR-dependent actions: Require type checking integration (next milestone)
+**Progress: 6/8 Completed** ✅
+- AST-only actions: Fully implemented (5/5)
+- Enum-based actions: Implemented using AST enum declarations (1/3)
+- HIR-dependent actions: Require type checking integration (2 remaining)
 
 1. **✅ Add missing `pub` keyword** (COMPLETED)
    - **Why**: Frequent visibility errors when refactoring
@@ -1116,10 +1117,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Requires**: Control flow analysis
    - **Implementation**: MissingReturnFinder walks AST, detects functions with return types but no return statements, offers to add return with default value
 
-4. **Generate missing match arms**
+4. **✅ Generate missing match arms** (COMPLETED)
    - **Why**: Pattern matching exhaustiveness is core to Plat
    - **Complexity**: Medium - enumerate enum variants, generate patterns
-   - **Requires**: Type information to know all variants
+   - **Requires**: Enum declarations from AST (implemented without full HIR)
+   - **Implementation**: MissingMatchArmsFinder detects incomplete match expressions, offers individual or bulk arm additions
 
 5. **Remove unused imports**
    - **Why**: Clean up code after refactoring
@@ -1148,16 +1150,16 @@ These actions fix common errors and provide immediate value with straightforward
 
 **Tier 1 Summary:**
 
-**Completed (5/8)** - All AST-only code actions:
+**Completed (6/8)** - AST-based and enum-based code actions:
 1. ✅ Add missing `pub` keyword
 2. ✅ Add missing return statement
 3. ✅ Convert string concatenation to interpolation
 4. ✅ Add missing field initialization in init()
 5. ✅ Remove unreachable code
+6. ✅ Generate missing match arms (AST-based enum analysis)
 
-**Remaining (3/8)** - Require additional infrastructure:
+**Remaining (2/8)** - Require HIR integration:
 - **Fix type mismatch with cast()**: Needs HIR type checker integration
-- **Generate missing match arms**: Needs type information and enum variant tracking
 - **Remove unused imports**: Needs module resolution and symbol tracking
 
 **Next Steps:**
@@ -2323,7 +2325,22 @@ plat2/
 - Created `test_missing_return.plat` for testing missing return statement action
 - Fifth implementation from Tier 1 roadmap (Low complexity, control flow analysis)
 
+### 2025-10-18 - Generate Missing Match Arms Code Action
+- Implemented code action to generate missing enum variant arms in match expressions
+- Created `MissingMatchArmsFinder` to detect incomplete match expressions
+- Analyzes match expressions to determine which enum is being matched
+- Compares existing arms against all enum variants from AST declarations
+- Generates individual code actions for each missing variant
+- Offers bulk "Add all missing arms" action when multiple arms are missing
+- Generated arms include proper bindings for variant fields (e.g., `_0`, `_1`)
+- Arms include TODO comment placeholders for implementation
+- Code actions marked as "Quick Fix" with preferred status
+- Works without HIR integration by using enum declarations from AST
+- Created `test_missing_match_arms.plat` for testing functionality
+- Sixth implementation from Tier 1 roadmap (Medium complexity, enum analysis)
+- **Pattern matching exhaustiveness** is now supported in the LSP!
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (5/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (6/8) Complete, Phase 13+ Planned
