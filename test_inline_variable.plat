@@ -1,0 +1,64 @@
+// Test file for inline variable refactoring
+
+fn calculate_result() -> Int32 {
+  // Simple variable that can be inlined
+  let temp: Int32 = 42i32;
+  return temp;
+}
+
+fn multiple_usages() -> Int32 {
+  // Variable used multiple times - should still offer inline
+  let x: Int32 = 10i32;
+  let y: Int32 = x + x;
+  return y;
+}
+
+fn complex_expression() -> Int32 {
+  // Complex expression that can be inlined
+  let sum: Int32 = 10i32 + 20i32 + 30i32;
+  print(text = "Sum: ${sum}");
+  return sum;
+}
+
+fn reassigned_variable() -> Int32 {
+  // This should NOT be inlineable (variable is reassigned)
+  var counter: Int32 = 0i32;
+  counter = counter + 1i32;
+  return counter;
+}
+
+fn with_function_call() -> Int32 {
+  // Variable with function call
+  let result: Int32 = add(a = 5i32, b = 10i32);
+  return result;
+}
+
+fn add(a: Int32, b: Int32) -> Int32 {
+  return a + b;
+}
+
+fn binary_expression() -> Int32 {
+  // Binary expression inline
+  let doubled: Int32 = 10i32 * 2i32;
+  let final_result: Int32 = doubled + 5i32;
+  return final_result;
+}
+
+fn unused_variable() -> Int32 {
+  // Variable that's not used (should not offer inline)
+  let unused: Int32 = 100i32;
+  return 0i32;
+}
+
+fn main() -> Int32 {
+  let result1: Int32 = calculate_result();
+  let result2: Int32 = multiple_usages();
+  let result3: Int32 = complex_expression();
+  let result4: Int32 = reassigned_variable();
+  let result5: Int32 = with_function_call();
+  let result6: Int32 = binary_expression();
+
+  print(text = "Results: ${result1}, ${result2}, ${result3}, ${result4}, ${result5}, ${result6}");
+
+  return 0i32;
+}
