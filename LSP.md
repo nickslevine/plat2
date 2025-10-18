@@ -2392,5 +2392,59 @@ plat2/
 
 ---
 
+### 2025-10-18 - Organize Imports Code Action (Tier 2 #1)
+- **Implemented first Tier 2 code action: "Organize imports"**
+  - Created `OrganizeImportsFinder` to collect and sort import declarations
+  - Analyzes all `use` declarations in the program
+  - Groups imports: std library first, then custom modules
+  - Sorts imports alphabetically within each group
+  - Adds blank line between groups for readability
+  - Code action kind: `SOURCE_ORGANIZE_IMPORTS` (standard LSP action)
+  - Triggers when cursor is on any import statement
+  - Replaces all imports with organized version in single edit
+  - Created `test_organize_imports.plat` for testing functionality
+  - **First implementation from Tier 2 roadmap (Low-Medium complexity, import management)**
+
+**What Works**:
+- Click on any import → See "Organize imports" action
+- Automatically sorts std library imports first (alphabetically)
+- Groups custom module imports separately (alphabetically)
+- Single action reorganizes all imports at once
+- Preserves import functionality while improving code style
+
+**Example**:
+```plat
+// Before (unorganized)
+use myapp::models;
+use std::regex;
+use std::io;
+use another::module;
+use std::net;
+use local::utils;
+
+// After (organized)
+use std::io;
+use std::net;
+use std::regex;
+
+use another::module;
+use local::utils;
+use myapp::models;
+```
+
+**Tier 2 Progress: 1/10 Started** 🚀
+- ✅ Organize imports (COMPLETED)
+- Auto-import missing symbols (TODO)
+- Extract variable (TODO)
+- Extract function (TODO)
+- Rename symbol (TODO)
+- Inline variable (TODO)
+- Generate getter/setter methods (TODO)
+- Implement missing methods (TODO)
+- Wrap in Option/Result (TODO)
+- Add parallel iteration with chunk() (TODO)
+
+---
+
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 1/10** 🚀, Phase 13+ Planned

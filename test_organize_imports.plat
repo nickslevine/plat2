@@ -1,0 +1,17 @@
+// Test file for organize imports code action
+// Imports are intentionally unorganized (not sorted, not grouped)
+
+use myapp::models;
+use std::regex;
+use std::io;
+use another::module;
+use std::net;
+use local::utils;
+
+pub fn main() -> Int32 {
+  // Use some functions from the imported modules
+  tcp_listen(host = "0.0.0.0", port = 8080);
+  file_read(path = "/tmp/test.txt");
+
+  return 0;
+}

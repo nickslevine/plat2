@@ -380,6 +380,10 @@ impl PlatLanguageServer {
         let mut type_mismatch_finder = TypeMismatchFinder::new(start_offset, end_offset);
         type_mismatch_finder.visit_program(&ast);
 
+        // Search for imports that can be organized
+        let mut organize_imports_finder = OrganizeImportsFinder::new(start_offset, end_offset);
+        organize_imports_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -813,6 +817,37 @@ impl PlatLanguageServer {
                 }),
                 command: None,
                 is_preferred: Some(true), // Type casts fix type errors
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Add organize imports action if there are imports in the range
+        if let Some((organized_text, span)) = organize_imports_finder.get_organized_imports() {
+            let imports_range = Range {
+                start: offset_to_position(&doc.content, span.start),
+                end: offset_to_position(&doc.content, span.end),
+            };
+
+            let action = CodeAction {
+                title: "Organize imports".to_string(),
+                kind: Some(CodeActionKind::SOURCE_ORGANIZE_IMPORTS),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: imports_range,
+                            new_text: organized_text,
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
                 disabled: None,
                 data: None,
             };
@@ -3129,6 +3164,91 @@ impl UnusedImportsFinder {
             _ => {
                 // No identifiers in other literals
             }
+        }
+    }
+}
+
+/// Organize Imports Finder - collects and sorts import declarations
+struct OrganizeImportsFinder {
+    start_offset: usize,
+    end_offset: usize,
+    imports: Vec<ImportDecl>,
+    has_imports_in_range: bool,
+}
+
+#[derive(Debug, Clone)]
+struct ImportDecl {
+    path: Vec<String>,
+    span: Span,
+}
+
+impl OrganizeImportsFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            imports: Vec::new(),
+            has_imports_in_range: false,
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // Collect all import declarations
+        for use_decl in &program.use_decls {
+            self.imports.push(ImportDecl {
+                path: use_decl.path.clone(),
+                span: use_decl.span.clone(),
+            });
+
+            // Check if any import is in the requested range
+            if self.check_range(&use_decl.span) {
+                self.has_imports_in_range = true;
+            }
+        }
+    }
+
+    fn get_organized_imports(&self) -> Option<(String, Span)> {
+        if self.imports.is_empty() || !self.has_imports_in_range {
+            return None;
+        }
+
+        // Sort imports: std library first, then others, all alphabetically
+        let mut std_imports: Vec<&ImportDecl> = self.imports.iter()
+            .filter(|imp| imp.path.first().map(|s| s.as_str()) == Some("std"))
+            .collect();
+        let mut other_imports: Vec<&ImportDecl> = self.imports.iter()
+            .filter(|imp| imp.path.first().map(|s| s.as_str()) != Some("std"))
+            .collect();
+
+        // Sort each group alphabetically
+        std_imports.sort_by(|a, b| a.path.cmp(&b.path));
+        other_imports.sort_by(|a, b| a.path.cmp(&b.path));
+
+        // Build organized import text
+        let mut organized = String::new();
+        for imp in &std_imports {
+            organized.push_str(&format!("use {};\n", imp.path.join("::")));
+        }
+        if !std_imports.is_empty() && !other_imports.is_empty() {
+            organized.push('\n'); // Blank line between groups
+        }
+        for imp in &other_imports {
+            organized.push_str(&format!("use {};\n", imp.path.join("::")));
+        }
+
+        // Find the span covering all imports
+        if let (Some(first), Some(last)) = (self.imports.first(), self.imports.last()) {
+            let start = first.span.start.min(last.span.start);
+            let end = first.span.end.max(last.span.end);
+            let span = Span { start, end };
+            Some((organized, span))
+        } else {
+            None
         }
     }
 }
