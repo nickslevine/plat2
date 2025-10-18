@@ -356,29 +356,118 @@ export function deactivate(): Thenable<void> | undefined {
 
 ---
 
-### 🚧 Phase 7: Hover Information (TODO)
+### ✅ Phase 7: Hover Information (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
 
 **Goal**: Show type info and documentation on hover
 
-**Implementation**:
-1. **Add `textDocument/hover` handler**
-2. **Compute hover content**:
-   - Type information: `let x: Int32` shows "Int32"
-   - Function signatures: `fn add(a: Int32, b: Int32) -> Int32`
-   - Documentation comments (if added to language)
-3. **Return `Hover` with markdown**:
-   ```markdown
-   ### Function: `add`
-   ```plat
-   fn add(a: Int32, b: Int32) -> Int32
-   ```
-   Adds two integers and returns the sum.
+#### Implementation
+
+**Handler**: `hover()`
+- Receives cursor position in document
+- Converts LSP position to byte offset
+- Finds identifier at cursor position
+- Looks up symbol information in AST
+- Returns formatted hover content as markdown
+
+**HoverInfoBuilder**:
+- Searches AST for symbol by name
+- Formats symbol information with proper signatures
+- Supports functions, classes, methods, enums, variants, test/bench functions
+- Returns markdown with syntax highlighting
+
+**Formatting Functions**:
+- `format_function()` - Shows function signature with visibility and parameters
+- `format_class()` - Shows class declaration with parent class, field/method counts
+- `format_method()` - Shows method signature with modifiers (virtual/override)
+- `format_enum()` - Shows enum declaration with all variants
+- `format_variant()` - Shows enum variant with field types
+- `format_type()` - Formats type annotations (primitives, generics, collections)
+
+#### What Works
+- Hover over function names → See full signature with parameters and return type
+- Hover over class names → See class declaration, parent class, field/method counts
+- Hover over method names → See method signature with modifiers
+- Hover over enum names → See all variants with their fields
+- Hover over enum variants → See variant signature
+- Hover over symbols in expressions → See their definitions
+- Markdown formatting with syntax highlighting
+- Proper visibility modifiers (pub, virtual, override)
+
+#### Hover Information Format
+
+**Functions**:
+```markdown
+```plat
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32
+```
+
+**Function**: `calculate_sum`
+```
+
+**Classes**:
+```markdown
+```plat
+pub class Animal extends BaseClass
+```
+
+**Class**: `Animal`
+
+- 2 field(s)
+- 3 method(s)
+```
+
+**Methods**:
+```markdown
+```plat
+pub virtual fn make_sound(self) -> String
+```
+
+**Method**: `Animal::make_sound`
+```
+
+**Enums**:
+```markdown
+```plat
+pub enum Result
+```
+
+**Enum**: `Result`
+
+**Variants** (2):
+- `Ok(T)`
+- `Err(E)`
+```
+
+#### Known Limitations
+- No local variable type inference (only top-level symbols)
+- No parameter type information on hover
+- No documentation comments yet (language feature needed)
+- Single-file only (no cross-module hover)
+
+#### Testing
+To test hover functionality:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
    ```
 
-**Example Behavior**:
-- Hover over variable → See its type
-- Hover over function name → See signature and docs
-- Hover over type → See definition location
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Open test file**:
+   - Open `test_hover.plat` in the extension host window
+   - Hover over function names (e.g., `calculate_sum`)
+   - Hover over class names (e.g., `Animal`, `Dog`)
+   - Hover over method names (e.g., `make_sound`)
+   - Hover over enum names and variants (e.g., `Result::Ok`)
+
+4. **Expected behavior**:
+   - Hover popup appears with formatted signature
+   - Syntax highlighting in code blocks
+   - Clear type information
+   - Visibility modifiers displayed
 
 ---
 
@@ -671,7 +760,19 @@ plat2/
 - Support for functions, classes, enums, methods, variants
 - Jump to definition with F12 or Ctrl+Click
 
+### 2025-10-18 - Hover Information Implementation
+- Implemented `textDocument/hover` handler
+- Created `HoverInfoBuilder` to format symbol information
+- Comprehensive type formatting for all Plat types
+- Hover support for functions, classes, methods, enums, variants
+- Markdown-formatted hover content with syntax highlighting
+- Shows function signatures with parameters and return types
+- Shows class information with field/method counts
+- Shows method modifiers (pub, virtual, override)
+- Shows enum variants with field types
+- Created `test_hover.plat` for testing hover functionality
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-6 Complete, Phase 7-10 Planned
+**Status**: Phase 1-7 Complete, Phase 8-10 Planned

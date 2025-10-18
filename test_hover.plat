@@ -1,0 +1,81 @@
+// Test file for LSP hover functionality
+
+// Test function hover
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+    return a + b;
+}
+
+fn private_function(x: String) -> Bool {
+    return false;
+}
+
+// Test class hover
+pub class Animal {
+    let name: String;
+    var age: Int32;
+
+    fn init(self, n: String, a: Int32) {
+        self.name = n;
+        self.age = a;
+    }
+
+    pub virtual fn make_sound(self) -> String {
+        return "Some sound";
+    }
+
+    fn get_age(self) -> Int32 {
+        return self.age;
+    }
+}
+
+// Test class inheritance
+class Dog extends Animal {
+    let breed: String;
+
+    fn init(self, n: String, a: Int32, b: String) {
+        super(n = n, a = a);
+        self.breed = b;
+    }
+
+    pub override fn make_sound(self) -> String {
+        return "Woof!";
+    }
+}
+
+// Test enum hover
+pub enum Result<T, E> {
+    Ok(T),
+    Err(E)
+}
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+    RGB(Int32, Int32, Int32)
+}
+
+// Test usage - hover over function calls, constructors, etc.
+fn main() {
+    // Hover over function name should show signature
+    let sum: Int32 = calculate_sum(a = 10, b = 20);
+
+    // Hover over class name should show class info
+    let dog: Dog = Dog(n = "Buddy", a = 3, b = "Labrador");
+
+    // Hover over method call
+    let sound: String = dog.make_sound();
+
+    // Hover over enum constructor
+    let result: Result<Int32, String> = Result::Ok(value = 42);
+
+    // Hover over Color variants
+    let color: Color = Color::RGB(r = 255, g = 128, b = 64);
+}
+
+test {
+    fn test_calculation() {
+        let result: Int32 = calculate_sum(a = 5, b = 7);
+        // Test should pass
+    }
+}
