@@ -987,14 +987,109 @@ let counter: Int32 = 0;
 - Doesn't check if variable is actually mutated
 - Single-file only (no cross-module refactorings)
 
-#### Future Enhancements
-- Add missing `pub` keyword quick fix
-- Extract variable refactoring
-- Extract function refactoring
-- Rename symbol refactoring
-- Auto-import missing modules
-- Implement missing methods
-- Convert between collection types
+#### Future Code Actions
+
+**Quick Fixes** (Fix common compiler errors):
+- **Add missing `pub` keyword** - Make private symbols public
+- **Add missing return statement** - Insert return with default value
+- **Fix type mismatch** - Suggest cast() with appropriate types
+- **Add missing field initialization** - Complete constructor init
+- **Fix incorrect visibility** - Change pub/private based on usage
+- **Add missing enum variant** - Suggest match arm for uncovered variant
+- **Implement all match arms** - Generate exhaustive match for enum
+- **Remove unreachable code** - Delete code after return/panic
+
+**Refactoring Actions** (Restructure code):
+- **Extract variable** - Extract expression into named variable
+- **Extract function** - Extract selection into new function
+- **Extract method** - Extract code into class method
+- **Inline variable** - Replace variable with its value
+- **Inline function** - Replace function call with body
+- **Rename symbol** - Rename across all files in workspace
+- **Move function to class** - Convert function to method
+- **Move method to superclass** - Pull up method for reuse
+- **Convert to static method** - Remove self parameter
+- **Introduce parameter** - Extract value to function parameter
+
+**Code Generation** (Generate boilerplate):
+- **Generate getter method** - Create accessor for field
+- **Generate setter method** - Create mutator for field
+- **Generate constructor** - Create init() with all fields
+- **Generate builder pattern** - Create fluent builder class
+- **Generate test function** - Create test scaffolding
+- **Generate benchmark** - Create bench scaffolding
+- **Implement missing methods** - Generate stubs for interface
+- **Override parent method** - Generate override with super call
+
+**Import/Module Actions**:
+- **Auto-import symbol** - Add use statement for undefined symbol
+- **Remove unused imports** - Clean up unused use statements
+- **Organize imports** - Sort and group use statements
+- **Convert to absolute import** - Change relative to absolute path
+- **Convert to relative import** - Change absolute to relative path
+- **Add module declaration** - Create mod statement for file
+
+**Type Conversion Actions**:
+- **Convert List to Set** - Deduplicate collection
+- **Convert Set to List** - Add ordering to collection
+- **Convert Dict to pairs** - Convert to List of tuples
+- **Add explicit type annotation** - Infer and add type
+- **Remove redundant type** - Remove when type is obvious
+- **Wrap in Option** - Handle potential None value
+- **Wrap in Result** - Handle potential error
+- **Unwrap Option** - Add pattern match for Some/None
+- **Unwrap Result** - Add pattern match for Ok/Err
+- **Add `?` operator** - Propagate Result/Option error
+
+**Plat-Specific Actions**:
+- **Convert to concurrent function** - Wrap in concurrent {}
+- **Spawn in new thread** - Wrap selection in spawn {}
+- **Add parallel iteration** - Convert to list.chunk() pattern
+- **Add Mutex synchronization** - Wrap shared state in Mutex
+- **Add Semaphore** - Limit concurrent access
+- **Convert to string interpolation** - Change concatenation to ${...}
+- **Convert to named arguments** - Add parameter names to call
+- **Add default parameter** - Specify default value in signature
+- **Convert match to if-let** - Simplify single-variant match
+- **Convert if-let to match** - Make pattern matching explicit
+
+**Code Quality Actions**:
+- **Remove unused variable** - Delete or prefix with _
+- **Make variable immutable** - Change var to let when possible
+- **Simplify boolean expression** - Reduce complex conditions
+- **Convert if-else to match** - Use pattern matching
+- **Convert nested if to guard clauses** - Improve readability
+- **Split long function** - Suggest extraction points
+- **Combine similar if branches** - Reduce duplication
+- **Replace magic number** - Extract to named constant
+
+**Documentation Actions**:
+- **Generate doc comment** - Add /// documentation template
+- **Add parameter documentation** - Document all params
+- **Add return documentation** - Explain return value
+- **Add example usage** - Generate example in doc comment
+- **Add error documentation** - Document error conditions
+
+**Testing Actions**:
+- **Generate test from function** - Create test_function_name
+- **Generate test cases** - Create tests for edge cases
+- **Add assertion** - Insert common assertion patterns
+- **Mock method call** - Generate test double
+- **Add benchmark** - Create performance test
+
+**Performance Actions**:
+- **Cache repeated calculation** - Extract to variable
+- **Convert to lazy evaluation** - Defer computation
+- **Add parallel map** - Use chunk() for data parallelism
+- **Batch operations** - Combine repeated calls
+- **Use move semantics** - Avoid unnecessary copies
+
+**Safety Actions**:
+- **Add bounds check** - Verify array/list access
+- **Add null check** - Handle Option safely
+- **Add error handling** - Wrap in Result
+- **Add mutex lock** - Protect concurrent access
+- **Add atomic operation** - Use Atomic types
 
 ---
 
