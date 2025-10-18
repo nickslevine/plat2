@@ -1,0 +1,41 @@
+mod test_iterator_subclass_simple;
+
+use std::iterator;
+
+// Simple iterator that counts from start to end
+class CountIterator : iterator::Iterator<Int32> {
+    var current: Int32;
+    var end: Int32;
+
+    pub init(start: Int32, end: Int32) -> CountIterator {
+        self.current = start;
+        self.end = end;
+        return self;
+    }
+
+    pub override fn has_next() -> Bool {
+        return self.current < self.end;
+    }
+
+    pub override fn next() -> Option<Int32> {
+        if (self.has_next()) {
+            let value: Int32 = self.current;
+            self.current = self.current + 1;
+            return Option::Some(field0 = value);
+        } else {
+            return Option::None;
+        }
+    }
+}
+
+fn main() -> Int32 {
+    println(value = "Testing Iterator subclass with for loop:");
+    let iter: CountIterator = CountIterator.init(start = 1, end = 6);
+
+    for (num: Int32 in iter) {
+        println(value = "  Value: ${num}");
+    }
+
+    println(value = "\nSuccess! Iterator subclass works with for loops.");
+    return 0;
+}

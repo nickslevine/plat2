@@ -2081,7 +2081,7 @@ impl CodeGenerator {
             variable_types.insert(param.name.clone(), var_type);
         }
 
-        // Special handling for init methods: allocate self and set up vtable
+        // Special handling for init methods: get self parameter and set up vtable
         let is_init_method = name.ends_with("__init");
         if is_init_method {
             // Extract class name from method name (e.g., "Point__init" -> "Point")
@@ -2089,25 +2089,11 @@ impl CodeGenerator {
 
             // Look up class metadata
             if let Some(metadata) = self.class_metadata.get(class_name) {
-                let class_size = metadata.size as i64;
                 let has_vtable = metadata.has_vtable;
 
-                // Allocate memory using GC
-                let gc_alloc_sig = {
-                    let mut sig = self.module.make_signature();
-                    sig.call_conv = CallConv::SystemV;
-                    sig.params.push(AbiParam::new(I64)); // size
-                    sig.returns.push(AbiParam::new(I64)); // pointer
-                    sig
-                };
-
-                let gc_alloc_id = self.module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
-                    .map_err(CodegenError::ModuleError)?;
-                let gc_alloc_ref = self.module.declare_func_in_func(gc_alloc_id, builder.func);
-
-                let size_val = builder.ins().iconst(I64, class_size);
-                let call = builder.ins().call(gc_alloc_ref, &[size_val]);
-                let class_ptr = builder.inst_results(call)[0];
+                // Init methods now receive self as the first parameter (already allocated)
+                // Get the self parameter value
+                let class_ptr = params[0];
 
                 // If this class has a vtable, store the vtable pointer at offset 0
                 if has_vtable {
@@ -2136,7 +2122,7 @@ impl CodeGenerator {
                 variables.insert("self".to_string(), self_var);
                 variable_types.insert("self".to_string(), VariableType::Class(class_name.to_string()));
 
-                eprintln!("DEBUG init: Allocated memory for class '{}', size={}", class_name, class_size);
+                eprintln!("DEBUG init: Using pre-allocated instance for class '{}'", class_name);
             }
         }
 
@@ -4096,8 +4082,39 @@ impl CodeGenerator {
         // Get function reference in current function
         let init_func_ref = module.declare_func_in_func(init_func_id, builder.func);
 
+        // Allocate the class instance first
+        // Look up class metadata to get the size
+        let class_size = if let Some(metadata) = class_metadata.get(resolved_class_name) {
+            metadata.size as i64
+        } else {
+            return Err(CodegenError::UnsupportedFeature(
+                format!("No metadata found for class '{}'", resolved_class_name)
+            ));
+        };
+
+        // Declare plat_gc_alloc function
+        let gc_alloc_sig = {
+            let mut sig = module.make_signature();
+            sig.call_conv = CallConv::SystemV;
+            sig.params.push(AbiParam::new(I64)); // size
+            sig.returns.push(AbiParam::new(I64)); // pointer
+            sig
+        };
+        let gc_alloc_id = module.declare_function("plat_gc_alloc", Linkage::Import, &gc_alloc_sig)
+            .map_err(CodegenError::ModuleError)?;
+        let gc_alloc_ref = module.declare_func_in_func(gc_alloc_id, builder.func);
+
+        // Allocate memory
+        let size_val = builder.ins().iconst(I64, class_size);
+        let alloc_call = builder.ins().call(gc_alloc_ref, &[size_val]);
+        let class_ptr = builder.inst_results(alloc_call)[0];
+
         // Generate argument values in the order they appear in args
         let mut arg_values = Vec::new();
+        // First argument is the allocated instance (self)
+        arg_values.push(class_ptr);
+
+        // Then add user-provided arguments
         for arg in args {
             let arg_val = Self::generate_expression_helper(
                 builder, &arg.value, variables, variable_types, functions, module,
@@ -4108,9 +4125,9 @@ impl CodeGenerator {
             arg_values.push(arg_val);
         }
 
-        // Call the init function
+        // Call the init function with (self, user_args...)
         let call = builder.ins().call(init_func_ref, &arg_values);
-        let class_ptr = builder.inst_results(call)[0];
+        let _result = builder.inst_results(call)[0]; // Init returns self, but we already have class_ptr
 
         eprintln!("DEBUG typed_constructor: Calling init method '{}' for class '{}'",
                  init_method_name, resolved_class_name);
