@@ -987,6 +987,61 @@ let counter: Int32 = 0;
 - Doesn't check if variable is actually mutated
 - Single-file only (no cross-module refactorings)
 
+#### Implementation Priority
+
+**Tier 1: High Impact** (Implement first - frequent use, clear value)
+1. **Auto-import missing symbols** - Automatically add `use` statements
+2. **Extract variable** - Extract complex expressions into named variables
+3. **Extract function** - Extract code blocks into reusable functions
+4. **Generate missing match arms** - Auto-complete exhaustive pattern matching
+5. **Add missing return statement** - Fix common compilation errors
+6. **Wrap in Option/Result** - Handle nullable/fallible values safely
+7. **Rename symbol** - Workspace-wide symbol renaming
+8. **Generate getter/setter** - Quick property access boilerplate
+
+**Tier 2: Medium Impact** (Implement second - useful, good ROI)
+1. **Add missing `pub` keyword** - Fix visibility errors quickly
+2. **Fix type mismatch with cast()** - Suggest appropriate type conversions
+3. **Convert to string interpolation** - Modernize string concatenation
+4. **Add parallel iteration** - Convert to `list.chunk()` pattern
+5. **Generate test scaffolding** - Create test templates quickly
+6. **Implement missing methods** - Generate interface implementation stubs
+7. **Remove unused imports** - Clean up code automatically
+8. **Organize imports** - Sort and group use statements
+9. **Inline variable/function** - Simplify code when appropriate
+10. **Generate constructor** - Create `init()` with all fields
+
+**Tier 3: Lower Impact** (Nice to have - less frequent use)
+1. **Convert List ↔ Set ↔ Dict** - Collection type conversions
+2. **Add explicit type annotations** - Make implicit types explicit
+3. **Generate builder pattern** - Create fluent builder classes
+4. **Move method to superclass** - Pull up method for inheritance
+5. **Convert match ↔ if-let** - Pattern matching style conversion
+6. **Add Mutex/Semaphore** - Concurrent access protection
+7. **Generate benchmark** - Create performance test templates
+8. **Convert to named arguments** - Add parameter names to calls
+9. **Add default parameter values** - Specify defaults in signatures
+10. **Replace magic numbers** - Extract to named constants
+
+**Tier 4: Advanced** (Complex, lower frequency)
+1. **Move function to class** - Convert standalone to method
+2. **Convert to concurrent/spawn** - Add concurrency wrappers
+3. **Generate doc comments** - Documentation templates
+4. **Split long function** - Suggest extraction points
+5. **Add bounds/null/error checking** - Safety enhancements
+6. **Batch operations** - Combine repeated calls
+7. **Cache repeated calculations** - Performance optimizations
+8. **Combine similar if branches** - Reduce duplication
+9. **Convert nested if to guards** - Improve readability
+10. **Override parent method** - Generate override with super call
+
+**Implementation Notes**:
+- Tier 1 actions provide immediate developer value and should be prioritized
+- Each tier requires progressively more complex analysis and AST manipulation
+- Start with single-file actions, then add cross-module support
+- Consider implementing quick fixes (errors) before refactorings (improvements)
+- Actions that generate code are generally easier than those that restructure
+
 #### Future Code Actions
 
 **Quick Fixes** (Fix common compiler errors):
