@@ -234,7 +234,9 @@ export function deactivate(): Thenable<void> | undefined {
 
 ---
 
-### 🚧 Phase 5: Semantic Tokens (TODO)
+### ✅ Phase 5: Semantic Tokens (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
 
 **Goal**: Accurate, AST-based syntax highlighting
 
@@ -246,19 +248,54 @@ export function deactivate(): Thenable<void> | undefined {
 - Color method calls differently from function calls
 - Mark readonly vs mutable variables
 
-**Implementation**:
-1. **Add `textDocument/semanticTokens/full` handler**
-2. **Walk the AST** and emit tokens with types:
-   - Keywords, types, functions, variables, parameters
-   - Classes, enums, enum members, methods
-   - Strings, numbers, comments, operators
-3. **Token Modifiers**:
-   - `declaration`, `definition`, `readonly`, `static`
+#### Implementation
 
-**LSP Token Types** (already declared):
-- KEYWORD, TYPE, FUNCTION, VARIABLE, PARAMETER
-- STRING, NUMBER, COMMENT, OPERATOR
-- NAMESPACE, CLASS, ENUM, ENUM_MEMBER, METHOD
+**Handler**: `semantic_tokens_full()`
+- Parses document to AST
+- Uses `SemanticTokenBuilder` to walk AST
+- Returns semantic tokens in LSP format
+
+**SemanticTokenBuilder**:
+- Visits all AST nodes (functions, classes, enums, statements, expressions)
+- Emits tokens with precise byte-offset-to-line/column conversion
+- Applies token types and modifiers based on AST context
+
+**Token Types Implemented**:
+- `KEYWORD` - Bool literals (true, false)
+- `FUNCTION` - Function declarations
+- `METHOD` - Method declarations
+- `CLASS` - Class declarations
+- `ENUM` - Enum declarations
+- `ENUM_MEMBER` - Enum variant declarations
+- `VARIABLE` - Field declarations
+- `STRING` - String literals
+- `NUMBER` - Integer and float literals
+
+**Token Modifiers Implemented**:
+- `DECLARATION` - Applied to all definition sites
+- `READONLY` - Applied to immutable fields (let vs var)
+
+**Token Types Available (Not Yet Used)**:
+- `TYPE` - Will be used when type spans are added to AST
+- `PARAMETER` - Will be used for parameter highlighting
+- `COMMENT` - Will be used when comments are exposed in AST
+- `OPERATOR` - Will be used for operator highlighting
+- `NAMESPACE` - Will be used for module path highlighting
+
+#### What Works
+- Real-time semantic highlighting as you type
+- Functions, methods, and classes get distinct colors
+- Enums and enum variants are highlighted
+- String and number literals are highlighted
+- Readonly vs mutable fields are distinguished
+- Complements TextMate grammar for enhanced accuracy
+
+#### Known Limitations
+- Types don't have spans in current AST, so type names aren't highlighted
+- Parameters aren't highlighted separately from variables
+- Comments aren't exposed in AST, so they rely on TextMate grammar
+- Operators aren't highlighted separately from code
+- Future: Enhance AST to track spans for all syntax elements
 
 ---
 
@@ -584,7 +621,15 @@ plat2/
 - Created test file for LSP diagnostics verification
 - Full end-to-end LSP integration working
 
+### 2025-10-18 - Semantic Tokens Implementation
+- Implemented `textDocument/semanticTokens/full` handler
+- Created `SemanticTokenBuilder` AST visitor
+- Added byte-offset-to-line/column conversion
+- Semantic highlighting for functions, methods, classes, enums, literals
+- Token modifiers for declarations and readonly fields
+- Complements TextMate grammar with AST-based precision
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-4 Complete, Phase 5-10 Planned
+**Status**: Phase 1-5 Complete, Phase 6-10 Planned

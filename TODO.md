@@ -1,29 +1,16 @@
 ## Next
 ## stdlib
+add type inference
+remove required argument. 
 
-  * confirm iterator working
 
-  Short-term (easiest):
-
-  Create an optional Iterator<T> base class that
-  users can inherit from if they want:
-  - Provides for loop support
-  - Provides default chunk() implementation for
-  parallel iteration
-  - Users who need to inherit from something else
-  can use composition instead
-
-  Medium-term (most practical):
-
-  Add syntactic sugar for parallel operations on
-  built-in collections:
-  // These work on List, Dict, Set without needing
-  inheritance
-  numbers.parallel_map(fn = process);
-  data.parallel_for_each(fn = validate);
-  results.parallel_reduce(init = 0, fn = sum);
-  This gives you 90% of the value without forcing
-  users into inheritance hierarchies.
+// Types don't have spans
+           + in the current AST, so we can't
+           + highlight them directly
+       473 +          // This would require
+           + parser changes to track type spans
+       474 +      }
+       475 +  }
 
 ## Tooling
 Syntax Highlighting
@@ -161,3 +148,18 @@ sqlite
 * caching
 * double check finalizers for non-regex modules (each file descriptors, etc.)
 make sure there are simple functions for tqdm, requests.get, etc. 
+
+
+
+  Medium-term (most practical):
+
+  Add syntactic sugar for parallel operations on
+  built-in collections:
+  // These work on List, Dict, Set without needing
+  inheritance
+  numbers.parallel_map(fn = process);
+  data.parallel_for_each(fn = validate);
+  results.parallel_reduce(init = 0, fn = sum);
+  This gives you 90% of the value without forcing
+  users into inheritance hierarchies.
+
