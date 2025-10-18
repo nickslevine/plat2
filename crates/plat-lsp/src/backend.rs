@@ -239,6 +239,87 @@ impl PlatLanguageServer {
 
         Some(DocumentSymbolResponse::Nested(symbols))
     }
+
+    /// Get signature help for function at position
+    async fn get_signature_help(&self, uri: &Url, position: Position) -> Option<SignatureHelp> {
+        let doc = self.documents.get(uri).await?;
+        let filename = uri.path();
+
+        // Parse the document (best effort - may have errors)
+        let parser = Parser::with_filename(&doc.content, filename).ok()?;
+        let ast = parser.parse().ok()?;
+
+        // Convert LSP position to byte offset
+        let offset = position_to_offset(&doc.content, position)?;
+
+        // Find the function call context at cursor position
+        let call_context = Self::find_call_context(&doc.content, offset)?;
+
+        // Find the function signature in the AST
+        let signature_info = SignatureHelpBuilder::find_function_signature(&ast, &call_context.function_name)?;
+
+        Some(SignatureHelp {
+            signatures: vec![signature_info],
+            active_signature: Some(0),
+            active_parameter: Some(call_context.active_parameter as u32),
+        })
+    }
+
+    /// Find the function call context at cursor position
+    /// Returns the function name and the active parameter index
+    fn find_call_context(source: &str, offset: usize) -> Option<CallContext> {
+        // Walk backwards from the cursor to find the opening parenthesis
+        // Count commas to determine which parameter we're on
+        let mut paren_depth = 0;
+        let mut comma_count = 0;
+        let mut func_name_end = None;
+
+        // First, find the opening '(' and count commas
+        for (i, ch) in source[..offset].char_indices().rev() {
+            match ch {
+                ')' => paren_depth += 1,
+                '(' => {
+                    if paren_depth == 0 {
+                        // Found the opening paren for our call
+                        func_name_end = Some(i);
+                        break;
+                    } else {
+                        paren_depth -= 1;
+                    }
+                }
+                ',' if paren_depth == 0 => {
+                    comma_count += 1;
+                }
+                _ => {}
+            }
+        }
+
+        let func_name_end = func_name_end?;
+
+        // Now extract the function name before the '('
+        // Walk backwards from '(' to find the start of the identifier
+        let before_paren = &source[..func_name_end];
+        let func_name_start = before_paren
+            .char_indices()
+            .rev()
+            .take_while(|(_, ch)| ch.is_alphanumeric() || *ch == '_')
+            .last()
+            .map(|(i, _)| i)?;
+
+        let function_name = before_paren[func_name_start..].trim().to_string();
+
+        Some(CallContext {
+            function_name,
+            active_parameter: comma_count,
+        })
+    }
+}
+
+/// Context for function call signature help
+#[derive(Debug, Clone)]
+struct CallContext {
+    function_name: String,
+    active_parameter: usize,
 }
 
 /// Context for completion - what triggered the completion
@@ -1766,6 +1847,141 @@ impl DocumentSymbolBuilder {
     }
 }
 
+/// Helper to build signature help from function signatures
+struct SignatureHelpBuilder;
+
+impl SignatureHelpBuilder {
+    /// Find function signature information in the AST
+    fn find_function_signature(program: &Program, function_name: &str) -> Option<SignatureInformation> {
+        // Search for functions
+        for func in &program.functions {
+            if func.name == function_name {
+                return Some(Self::build_signature(func));
+            }
+        }
+
+        // Search for methods in classes
+        for class in &program.classes {
+            for method in &class.methods {
+                if method.name == function_name {
+                    return Some(Self::build_signature(method));
+                }
+            }
+        }
+
+        // Search for enum methods
+        for enum_decl in &program.enums {
+            for method in &enum_decl.methods {
+                if method.name == function_name {
+                    return Some(Self::build_signature(method));
+                }
+            }
+        }
+
+        // Search test blocks
+        for test_block in &program.test_blocks {
+            for func in &test_block.functions {
+                if func.name == function_name {
+                    return Some(Self::build_signature(func));
+                }
+            }
+        }
+
+        // Search bench blocks
+        for bench_block in &program.bench_blocks {
+            for func in &bench_block.functions {
+                if func.name == function_name {
+                    return Some(Self::build_signature(func));
+                }
+            }
+        }
+
+        None
+    }
+
+    /// Build signature information from a function
+    fn build_signature(func: &Function) -> SignatureInformation {
+        // Build the signature label
+        let mut label = String::new();
+        label.push_str(&func.name);
+        label.push('(');
+
+        let mut parameters = Vec::new();
+
+        for (i, param) in func.params.iter().enumerate() {
+            if i > 0 {
+                label.push_str(", ");
+            }
+
+            let param_start = label.len();
+            label.push_str(&param.name);
+            label.push_str(": ");
+            label.push_str(&Self::format_type(&param.ty));
+            let param_end = label.len();
+
+            parameters.push(ParameterInformation {
+                label: ParameterLabel::LabelOffsets([param_start as u32, param_end as u32]),
+                documentation: None,
+            });
+        }
+
+        label.push(')');
+
+        // Add return type
+        if let Some(ret_ty) = &func.return_type {
+            label.push_str(" -> ");
+            label.push_str(&Self::format_type(ret_ty));
+        }
+
+        SignatureInformation {
+            label,
+            documentation: None,
+            parameters: Some(parameters),
+            active_parameter: None,
+        }
+    }
+
+    fn format_type(ty: &Type) -> String {
+        match ty {
+            Type::Int8 => "Int8".to_string(),
+            Type::Int16 => "Int16".to_string(),
+            Type::Int32 => "Int32".to_string(),
+            Type::Int64 => "Int64".to_string(),
+            Type::Float8 => "Float8".to_string(),
+            Type::Float16 => "Float16".to_string(),
+            Type::Float32 => "Float32".to_string(),
+            Type::Float64 => "Float64".to_string(),
+            Type::Bool => "Bool".to_string(),
+            Type::String => "String".to_string(),
+            Type::List(elem_ty) => {
+                format!("List<{}>", Self::format_type(elem_ty))
+            }
+            Type::Dict(key_ty, val_ty) => {
+                format!("Dict<{}, {}>", Self::format_type(key_ty), Self::format_type(val_ty))
+            }
+            Type::Set(elem_ty) => {
+                format!("Set<{}>", Self::format_type(elem_ty))
+            }
+            Type::Named(name, type_args) => {
+                if type_args.is_empty() {
+                    name.clone()
+                } else {
+                    let mut result = name.clone();
+                    result.push('<');
+                    for (i, arg) in type_args.iter().enumerate() {
+                        if i > 0 {
+                            result.push_str(", ");
+                        }
+                        result.push_str(&Self::format_type(arg));
+                    }
+                    result.push('>');
+                    result
+                }
+            }
+        }
+    }
+}
+
 #[tower_lsp::async_trait]
 impl LanguageServer for PlatLanguageServer {
     async fn initialize(&self, _: InitializeParams) -> Result<InitializeResult> {
@@ -1782,6 +1998,11 @@ impl LanguageServer for PlatLanguageServer {
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 definition_provider: Some(OneOf::Left(true)),
                 document_symbol_provider: Some(OneOf::Left(true)),
+                signature_help_provider: Some(SignatureHelpOptions {
+                    trigger_characters: Some(vec!["(".to_string(), ",".to_string()]),
+                    retrigger_characters: None,
+                    work_done_progress_options: WorkDoneProgressOptions::default(),
+                }),
                 semantic_tokens_provider: Some(
                     SemanticTokensServerCapabilities::SemanticTokensOptions(
                         SemanticTokensOptions {
@@ -1902,5 +2123,15 @@ impl LanguageServer for PlatLanguageServer {
     ) -> Result<Option<DocumentSymbolResponse>> {
         let uri = &params.text_document.uri;
         Ok(self.get_document_symbols(uri).await)
+    }
+
+    async fn signature_help(
+        &self,
+        params: SignatureHelpParams,
+    ) -> Result<Option<SignatureHelp>> {
+        let uri = &params.text_document_position_params.text_document.uri;
+        let position = params.text_document_position_params.position;
+
+        Ok(self.get_signature_help(uri, position).await)
     }
 }

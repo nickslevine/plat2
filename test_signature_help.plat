@@ -1,0 +1,103 @@
+// Test file for LSP signature help functionality
+// This file tests parameter hints while typing function calls
+
+// Simple function with multiple parameters
+pub fn calculate_sum(a: Int32, b: Int32, c: Int32) -> Int32 {
+    return a + b + c;
+}
+
+// Function with mixed parameter types
+pub fn format_message(name: String, age: Int32, active: Bool) -> String {
+    return "Hello ${name}, you are ${age} years old";
+}
+
+// Function with collection parameters
+pub fn process_list(items: List<Int32>, multiplier: Int32) -> List<Int32> {
+    let result: List<Int32> = [];
+    return result;
+}
+
+// Function with no parameters
+pub fn get_current_time() -> Int32 {
+    return 42i32;
+}
+
+// Function with single parameter
+pub fn square(n: Int32) -> Int32 {
+    return n * n;
+}
+
+// Class with method
+pub class Calculator {
+    let value: Int32;
+
+    pub fn init(initial_value: Int32) {
+        self.value = initial_value;
+    }
+
+    pub fn add(self, x: Int32, y: Int32) -> Int32 {
+        return self.value + x + y;
+    }
+
+    pub fn multiply(self, factor: Int32) -> Int32 {
+        return self.value * factor;
+    }
+}
+
+// Main function to test signature help
+pub fn main() -> Int32 {
+    // Test signature help by typing these function calls
+    // Place cursor after '(' or between commas to see parameter hints
+
+    // Test 1: Multi-parameter function
+    // Type: calculate_sum(
+    let sum1: Int32 = calculate_sum(a = 1i32, b = 2i32, c = 3i32);
+
+    // Test 2: Mixed parameter types
+    // Type: format_message(
+    let msg: String = format_message(name = "Alice", age = 30i32, active = true);
+
+    // Test 3: Collection parameters
+    // Type: process_list(
+    let nums: List<Int32> = [1i32, 2i32, 3i32];
+    let processed: List<Int32> = process_list(items = nums, multiplier = 2i32);
+
+    // Test 4: No parameters
+    // Type: get_current_time(
+    let time: Int32 = get_current_time();
+
+    // Test 5: Single parameter
+    // Type: square(
+    let squared: Int32 = square(n = 5i32);
+
+    // Test 6: Method calls
+    let calc: Calculator = Calculator(initial_value = 10i32);
+
+    // Type: calc.add(
+    let result1: Int32 = calc.add(x = 5i32, y = 3i32);
+
+    // Type: calc.multiply(
+    let result2: Int32 = calc.multiply(factor = 2i32);
+
+    // Test 7: Nested function calls
+    // Signature help should work for both inner and outer calls
+    let nested: Int32 = calculate_sum(
+        a = square(n = 2i32),
+        b = square(n = 3i32),
+        c = 1i32
+    );
+
+    return 0i32;
+}
+
+// Instructions for testing:
+// 1. Build the LSP server: cargo build -p plat-lsp
+// 2. Launch VS Code Extension Development Host (F5)
+// 3. Open this file in the extension host window
+// 4. Place cursor after '(' in function calls
+// 5. Type ',' to move between parameters
+// 6. Verify signature help popup appears with:
+//    - Function signature
+//    - Parameter types
+//    - Current parameter highlighted
+// 7. Test with different functions and parameter positions

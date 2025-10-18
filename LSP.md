@@ -687,7 +687,107 @@ bench (1 benchmark(s))
 
 ---
 
-### 🚧 Phase 10: Multi-Editor Support (TODO)
+### ✅ Phase 10: Signature Help (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
+
+**Goal**: Show parameter hints while typing function arguments
+
+#### Implementation
+
+**Handler**: `signature_help()`
+- Receives cursor position in document
+- Finds function call context (function name and active parameter)
+- Looks up function signature in AST
+- Returns signature information with parameter details
+
+**CallContext**:
+- Parses text before cursor to find function call
+- Walks backwards to find opening `(`
+- Counts commas to determine active parameter index
+- Extracts function name before `(`
+
+**SignatureHelpBuilder**:
+- Searches AST for function signature by name
+- Supports functions, class methods, enum methods, test/bench functions
+- Builds `SignatureInformation` with parameter labels and types
+- Uses label offsets to highlight individual parameters
+
+**Trigger Characters**:
+- `(` - Opens signature help when starting function call
+- `,` - Updates signature help when moving to next parameter
+
+#### What Works
+- Signature help appears when typing `(` after function name
+- Parameter information updates when typing `,`
+- Current parameter is highlighted in signature
+- Shows parameter names and types
+- Shows return type in signature
+- Works with functions, methods, and constructors
+- Handles nested function calls
+- Real-time updates as you type
+
+#### Testing
+To test signature help functionality:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Open test file**:
+   - Open `test_signature_help.plat` in the extension host window
+   - Type a function call: `calculate_sum(`
+   - Verify signature popup appears with parameter information
+   - Type arguments and commas to see parameter highlighting update
+   - Test with different functions and methods
+
+4. **Expected behavior**:
+   - Signature popup appears when typing `(`
+   - Current parameter is highlighted
+   - Signature updates when typing `,`
+   - Parameter types and return type are shown
+   - Works with methods and nested calls
+
+#### Example Signatures
+
+**Simple Function**:
+```
+calculate_sum(a: Int32, b: Int32, c: Int32) -> Int32
+```
+
+**Method**:
+```
+add(x: Int32, y: Int32) -> Int32
+```
+
+**Mixed Parameters**:
+```
+format_message(name: String, age: Int32, active: Bool) -> String
+```
+
+**Collections**:
+```
+process_list(items: List<Int32>, multiplier: Int32) -> List<Int32>
+```
+
+#### Known Limitations
+- Single-file only (no cross-module function lookups)
+- Simple parameter extraction (doesn't handle all edge cases)
+- No documentation strings (language doesn't support doc comments yet)
+- No overload support (Plat doesn't have function overloading)
+
+#### Future Enhancements
+- Cross-module function signature lookup
+- Documentation from doc comments
+- Better handling of complex nested calls
+- Method call signature help with type-aware resolution
+
+---
+
+### 🚧 Phase 11: Multi-Editor Support (TODO)
 
 **Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
 
@@ -729,7 +829,7 @@ require'lspconfig'.plat.setup{
 
 ---
 
-### 🚧 Phase 11: Advanced Features (FUTURE)
+### 🚧 Phase 12: Advanced Features (FUTURE)
 
 **Refactoring**:
 - Rename symbol (across files)
@@ -978,7 +1078,18 @@ plat2/
 - Created `test_symbols.plat` for testing document symbols
 - Proper symbol kinds with VS Code icons (function, class, field, method, enum, etc.)
 
+### 2025-10-18 - Signature Help Implementation
+- Implemented `textDocument/signatureHelp` handler
+- Created `SignatureHelpBuilder` to extract function signatures from AST
+- Created `CallContext` to track function name and active parameter
+- Added signature help capability with trigger characters `(` and `,`
+- Shows function signature with parameter names and types
+- Highlights current parameter based on cursor position
+- Supports functions, methods, test/bench functions
+- Created `test_signature_help.plat` for testing signature help
+- Real-time parameter hints as you type function calls
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-9 Complete, Phase 10-11 Planned
+**Status**: Phase 1-10 Complete, Phase 11-12 Planned
