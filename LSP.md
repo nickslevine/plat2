@@ -471,31 +471,111 @@ To test hover functionality:
 
 ---
 
-### 🚧 Phase 8: Autocomplete (TODO)
+### ✅ Phase 8: Autocomplete (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
 
 **Goal**: Intelligent code completion
 
-**Implementation**:
-1. **Add `textDocument/completion` handler**
-2. **Trigger Characters**: `.` (for methods), `:` (for namespaces)
-3. **Completion Types**:
-   - **Method completion**: After `obj.` show available methods
-   - **Namespace completion**: After `std::` show modules
-   - **Keyword completion**: `fn`, `class`, `if`, `for`, etc.
-   - **Type completion**: When writing type annotations
-   - **Variable completion**: Local variables in scope
+#### Implementation
 
-4. **Completion Items**:
-   - Label (what appears in list)
-   - Kind (function, method, variable, keyword, etc.)
-   - Detail (type signature)
-   - Documentation (description)
-   - Insert text (what gets inserted)
+**Handler**: `completion()`
+- Receives cursor position in document
+- Determines completion context from text before cursor
+- Returns appropriate completion items based on context
 
-**Example Behavior**:
-- Type `list.` → Show: `push`, `pop`, `get`, `length`, etc.
-- Type `std::` → Show: `test`, `sync`, `term`, etc.
-- Type `fn ` → Show function template snippet
+**CompletionContext**:
+- `Normal` - Default context: keywords + symbols
+- `AfterDot` - After `.`: method completions
+- `AfterDoubleColon` - After `::`: enum variants and namespace members
+
+**Completion Types Implemented**:
+
+1. **Keyword Completion** (`get_keyword_completions`)
+   - Language keywords: `fn`, `class`, `enum`, `let`, `var`
+   - Control flow: `if`, `else`, `for`, `while`, `match`, `return`
+   - Visibility: `pub`, `use`, `mod`
+   - Test/bench: `test`, `bench`
+   - Concurrency: `virtual`, `override`, `concurrent`, `spawn`
+   - Literals: `true`, `false`
+
+2. **Method Completion** (`get_method_completions`)
+   - List methods: `push`, `pop`, `get`, `length`, `is_empty`, `chunk`
+   - Dict methods: `insert`, `remove`, `contains_key`
+   - Set methods: `add`, `contains`
+   - String methods: `split`, `trim`, `to_uppercase`, `to_lowercase`
+
+3. **Namespace Completion** (`get_namespace_completions`)
+   - Enum variants from AST
+   - Shows variant name with or without fields
+   - Example: `Result::Ok`, `Result::Err`
+
+4. **Symbol Completion** (`get_symbol_completions`)
+   - Functions with parameter and return type info
+   - Classes with basic class info
+   - Enums with enum declaration
+
+**Completion Items Include**:
+- Label (what appears in completion list)
+- Kind (function, method, variable, keyword, class, enum, etc.)
+- Detail (type signature or description)
+- Insert text (what gets inserted when selected)
+
+#### What Works
+- Autocomplete triggered automatically while typing
+- Trigger characters `.` and `:` for context-specific completions
+- Keyword suggestions for language constructs
+- Function/class/enum symbols from current file
+- Method completions after `.` operator
+- Enum variant completions after `::` operator
+- Proper completion item kinds (icons in VS Code)
+- Detail text showing signatures and descriptions
+
+#### Example Behavior
+```plat
+// Type 'f' → Shows: fn, for, false
+// Type 'let list: List<Int32> = [1, 2, 3]; list.' → Shows: push, pop, get, length, is_empty, chunk
+// Type 'Result::' → Shows: Ok, Err (enum variants)
+// Type 'cal' → Shows: calculate_sum (function from current file)
+```
+
+#### Testing
+To test autocomplete functionality:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Open test file**:
+   - Open `test_completion.plat` in the extension host window
+   - Start typing keywords: `f`, `c`, `l`
+   - Type variable names followed by `.` to see method completions
+   - Type enum names followed by `::` to see variants
+   - Use Ctrl+Space to manually trigger completions
+
+4. **Expected behavior**:
+   - Completion popup appears automatically
+   - Appropriate suggestions based on context
+   - Icons indicating item kind (function, class, keyword, etc.)
+   - Detail text showing signatures
+
+#### Known Limitations
+- Single-file only (no cross-module completions yet)
+- No local variable completions (only top-level symbols)
+- No type-aware method completions (shows all methods, not filtered by type)
+- No snippet expansions (e.g., `fn` → full function template)
+- No documentation strings (language doesn't have doc comments yet)
+
+#### Future Enhancements
+- Cross-module symbol completion
+- Local variable and parameter tracking
+- Type-aware method filtering
+- Snippet templates for common patterns
+- Documentation from doc comments
+- Import statement completions
 
 ---
 
@@ -772,7 +852,18 @@ plat2/
 - Shows enum variants with field types
 - Created `test_hover.plat` for testing hover functionality
 
+### 2025-10-18 - Autocomplete Implementation
+- Implemented `textDocument/completion` handler
+- Created `CompletionContext` to detect completion triggers
+- Keyword completions for all Plat language constructs
+- Method completions after `.` operator (List, Dict, Set, String methods)
+- Namespace completions after `::` operator (enum variants)
+- Symbol completions for functions, classes, and enums
+- Completion items with proper kinds, details, and insert text
+- Trigger characters: `.` and `:` for context-specific completions
+- Created `test_completion.plat` for testing autocomplete functionality
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-7 Complete, Phase 8-10 Planned
+**Status**: Phase 1-8 Complete, Phase 9-10 Planned

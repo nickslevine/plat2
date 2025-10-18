@@ -1,0 +1,57 @@
+// Test file for LSP autocomplete functionality
+
+// Test 1: Keyword completions
+// Type 'f' and you should see: fn, for, false
+// Type 'c' and you should see: class, concurrent
+// Type 'l' and you should see: let
+
+// Test 2: Symbol completions (functions, classes, enums)
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+    return a + b;
+}
+
+pub class Animal {
+    let name: String;
+
+    fn init(self, name: String) {
+        self.name = name;
+    }
+
+    pub fn get_name(self) -> String {
+        return self.name;
+    }
+}
+
+pub enum Result {
+    Ok(String),
+    Err(String),
+}
+
+// Test 3: Method completions (after '.')
+fn test_method_completions() {
+    let list: List<Int32> = [1, 2, 3];
+    // Type 'list.' and you should see: push, pop, get, length, is_empty, chunk
+
+    let dict: Dict<String, Int32> = {"a": 1, "b": 2};
+    // Type 'dict.' and you should see: insert, remove, contains_key
+
+    let text: String = "hello world";
+    // Type 'text.' and you should see: split, trim, to_uppercase, to_lowercase
+}
+
+// Test 4: Namespace completions (after '::')
+fn test_namespace_completions() {
+    // Type 'Result::' and you should see: Ok, Err
+    let result: Result = Result::Ok("success");
+}
+
+// Test 5: General symbol completions
+fn test_symbol_completions() {
+    // Type 'cal' and you should see: calculate_sum
+    // Type 'Ani' and you should see: Animal
+    // Type 'Res' and you should see: Result
+}
+
+// Test the completions by typing in this area:
+
+

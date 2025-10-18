@@ -182,6 +182,248 @@ impl PlatLanguageServer {
             range: None,
         })
     }
+
+    /// Get completions for position
+    async fn get_completions(&self, uri: &Url, position: Position) -> Option<CompletionResponse> {
+        let doc = self.documents.get(uri).await?;
+        let filename = uri.path();
+
+        // Parse the document (best effort - may have errors)
+        let parser = Parser::with_filename(&doc.content, filename).ok()?;
+        let ast = parser.parse().ok();
+
+        // Get the text before the cursor to determine context
+        let offset = position_to_offset(&doc.content, position)?;
+        let text_before_cursor = &doc.content[..offset];
+
+        // Check what triggered the completion
+        let context = CompletionContext::from_text(text_before_cursor);
+
+        let mut items = Vec::new();
+
+        match context {
+            CompletionContext::AfterDot => {
+                // Method completions - provide common List/Dict/Set/String methods
+                items.extend(Self::get_method_completions());
+            }
+            CompletionContext::AfterDoubleColon => {
+                // Namespace completions - provide enum variants and static methods
+                if let Some(ast) = &ast {
+                    items.extend(Self::get_namespace_completions(ast));
+                }
+            }
+            CompletionContext::Normal => {
+                // General completions: keywords + symbols
+                items.extend(Self::get_keyword_completions());
+
+                if let Some(ast) = &ast {
+                    items.extend(Self::get_symbol_completions(ast));
+                }
+            }
+        }
+
+        Some(CompletionResponse::Array(items))
+    }
+}
+
+/// Context for completion - what triggered the completion
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum CompletionContext {
+    Normal,           // Default: keywords + symbols
+    AfterDot,         // After '.': methods
+    AfterDoubleColon, // After '::': enum variants, namespace members
+}
+
+impl CompletionContext {
+    fn from_text(text: &str) -> Self {
+        // Get last few characters to determine context
+        let chars: Vec<char> = text.chars().rev().take(2).collect();
+
+        if chars.len() >= 1 && chars[0] == '.' {
+            Self::AfterDot
+        } else if chars.len() >= 2 && chars[1] == ':' && chars[0] == ':' {
+            Self::AfterDoubleColon
+        } else {
+            Self::Normal
+        }
+    }
+}
+
+impl PlatLanguageServer {
+    /// Get keyword completions
+    fn get_keyword_completions() -> Vec<CompletionItem> {
+        let keywords = vec![
+            ("fn", "fn name(param: Type) -> ReturnType"),
+            ("class", "class Name"),
+            ("enum", "enum Name"),
+            ("let", "let name: Type = value"),
+            ("var", "var name: Type = value"),
+            ("if", "if condition"),
+            ("else", "else"),
+            ("for", "for item in iterable"),
+            ("while", "while condition"),
+            ("match", "match value"),
+            ("return", "return value"),
+            ("pub", "pub"),
+            ("use", "use module::path"),
+            ("mod", "mod name"),
+            ("test", "test"),
+            ("bench", "bench"),
+            ("virtual", "virtual"),
+            ("override", "override"),
+            ("concurrent", "concurrent"),
+            ("spawn", "spawn"),
+            ("true", "true"),
+            ("false", "false"),
+        ];
+
+        keywords
+            .into_iter()
+            .map(|(label, detail)| CompletionItem {
+                label: label.to_string(),
+                kind: Some(CompletionItemKind::KEYWORD),
+                detail: Some(detail.to_string()),
+                insert_text: Some(label.to_string()),
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    /// Get method completions (for after '.')
+    fn get_method_completions() -> Vec<CompletionItem> {
+        let methods = vec![
+            // List methods
+            ("push", "Add element to end", CompletionItemKind::METHOD),
+            ("pop", "Remove and return last element", CompletionItemKind::METHOD),
+            ("get", "Get element at index", CompletionItemKind::METHOD),
+            ("length", "Get number of elements", CompletionItemKind::METHOD),
+            ("is_empty", "Check if empty", CompletionItemKind::METHOD),
+            ("chunk", "Split into chunks for parallel processing", CompletionItemKind::METHOD),
+            // Dict methods
+            ("insert", "Insert key-value pair", CompletionItemKind::METHOD),
+            ("remove", "Remove entry by key", CompletionItemKind::METHOD),
+            ("contains_key", "Check if key exists", CompletionItemKind::METHOD),
+            // Set methods
+            ("add", "Add element to set", CompletionItemKind::METHOD),
+            ("contains", "Check if element exists", CompletionItemKind::METHOD),
+            // String methods
+            ("split", "Split string by delimiter", CompletionItemKind::METHOD),
+            ("trim", "Remove leading/trailing whitespace", CompletionItemKind::METHOD),
+            ("to_uppercase", "Convert to uppercase", CompletionItemKind::METHOD),
+            ("to_lowercase", "Convert to lowercase", CompletionItemKind::METHOD),
+        ];
+
+        methods
+            .into_iter()
+            .map(|(label, detail, kind)| CompletionItem {
+                label: label.to_string(),
+                kind: Some(kind),
+                detail: Some(detail.to_string()),
+                insert_text: Some(format!("{}()", label)),
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    /// Get namespace completions (for after '::')
+    fn get_namespace_completions(ast: &Program) -> Vec<CompletionItem> {
+        let mut items = Vec::new();
+
+        // Add enum variants
+        for enum_decl in &ast.enums {
+            for variant in &enum_decl.variants {
+                let label = variant.name.clone();
+                let detail = if variant.fields.is_empty() {
+                    format!("{}::{}", enum_decl.name, variant.name)
+                } else {
+                    format!("{}::{}(...)", enum_decl.name, variant.name)
+                };
+
+                items.push(CompletionItem {
+                    label,
+                    kind: Some(CompletionItemKind::ENUM_MEMBER),
+                    detail: Some(detail),
+                    ..Default::default()
+                });
+            }
+        }
+
+        items
+    }
+
+    /// Get symbol completions (functions, classes, enums)
+    fn get_symbol_completions(ast: &Program) -> Vec<CompletionItem> {
+        let mut items = Vec::new();
+
+        // Add functions
+        for func in &ast.functions {
+            let params_str = func
+                .params
+                .iter()
+                .map(|p| format!("{}: {}", p.name, format_type_simple(&p.ty)))
+                .collect::<Vec<_>>()
+                .join(", ");
+
+            let detail = if let Some(ret_ty) = &func.return_type {
+                format!("fn {}({}) -> {}", func.name, params_str, format_type_simple(ret_ty))
+            } else {
+                format!("fn {}({})", func.name, params_str)
+            };
+
+            items.push(CompletionItem {
+                label: func.name.clone(),
+                kind: Some(CompletionItemKind::FUNCTION),
+                detail: Some(detail),
+                ..Default::default()
+            });
+        }
+
+        // Add classes
+        for class in &ast.classes {
+            let detail = format!("class {}", class.name);
+            items.push(CompletionItem {
+                label: class.name.clone(),
+                kind: Some(CompletionItemKind::CLASS),
+                detail: Some(detail),
+                ..Default::default()
+            });
+        }
+
+        // Add enums
+        for enum_decl in &ast.enums {
+            let detail = format!("enum {}", enum_decl.name);
+            items.push(CompletionItem {
+                label: enum_decl.name.clone(),
+                kind: Some(CompletionItemKind::ENUM),
+                detail: Some(detail),
+                ..Default::default()
+            });
+        }
+
+        items
+    }
+}
+
+/// Simple type formatting for completion details
+fn format_type_simple(ty: &Type) -> String {
+    match ty {
+        Type::Int8 => "Int8".to_string(),
+        Type::Int16 => "Int16".to_string(),
+        Type::Int32 => "Int32".to_string(),
+        Type::Int64 => "Int64".to_string(),
+        Type::Float8 => "Float8".to_string(),
+        Type::Float16 => "Float16".to_string(),
+        Type::Float32 => "Float32".to_string(),
+        Type::Float64 => "Float64".to_string(),
+        Type::Bool => "Bool".to_string(),
+        Type::String => "String".to_string(),
+        Type::List(elem_ty) => format!("List<{}>", format_type_simple(elem_ty)),
+        Type::Dict(key_ty, val_ty) => {
+            format!("Dict<{}, {}>", format_type_simple(key_ty), format_type_simple(val_ty))
+        }
+        Type::Set(elem_ty) => format!("Set<{}>", format_type_simple(elem_ty)),
+        Type::Named(name, _) => name.clone(),
+    }
 }
 
 /// Convert LSP position (line, character) to byte offset
@@ -1340,5 +1582,12 @@ impl LanguageServer for PlatLanguageServer {
         let position = params.text_document_position_params.position;
 
         Ok(self.get_hover(uri, position).await)
+    }
+
+    async fn completion(&self, params: CompletionParams) -> Result<Option<CompletionResponse>> {
+        let uri = &params.text_document_position.text_document.uri;
+        let position = params.text_document_position.position;
+
+        Ok(self.get_completions(uri, position).await)
     }
 }
