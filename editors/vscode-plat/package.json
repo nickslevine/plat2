@@ -1,0 +1,68 @@
+{
+  "name": "plat-lang",
+  "displayName": "Plat Language Support",
+  "description": "Syntax highlighting and language support for the Plat programming language",
+  "version": "0.1.0",
+  "publisher": "plat-lang",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/plat-lang/plat"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "plat",
+    "plat-lang",
+    "programming-language"
+  ],
+  "activationEvents": [
+    "onLanguage:plat"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "plat",
+        "aliases": [
+          "Plat",
+          "plat"
+        ],
+        "extensions": [
+          ".plat"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/icon.png",
+          "dark": "./images/icon.png"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "plat",
+        "scopeName": "source.plat",
+        "path": "./syntaxes/plat.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^18.0.0",
+    "@types/vscode": "^1.75.0",
+    "@vscode/vsce": "^2.19.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^8.1.0"
+  }
+}

@@ -1,0 +1,243 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Plat",
+  "scopeName": "source.plat",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#keywords" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#functions" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.plat",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.plat",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.plat",
+          "match": "\\b(if|else|for|in|while|loop|break|continue|return|match)\\b"
+        },
+        {
+          "name": "keyword.declaration.plat",
+          "match": "\\b(fn|class|enum|type|newtype|mod|use|let|var|init)\\b"
+        },
+        {
+          "name": "keyword.modifier.plat",
+          "match": "\\b(pub|virtual|override|static)\\b"
+        },
+        {
+          "name": "keyword.other.plat",
+          "match": "\\b(self|super|test|bench|concurrent|spawn|await|cast|assert)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.plat",
+          "match": "\\b(Int8|Int16|Int32|Int64|Int|Float8|Float16|Float32|Float64|Float|Bool|String|Unit|Void)\\b"
+        },
+        {
+          "name": "support.type.builtin.plat",
+          "match": "\\b(Option|Result|List|Dict|Set|Task|Mutex|MutexInt64|MutexInt32|MutexBool|MutexGuardInt64|MutexGuardInt32|MutexGuardBool|Semaphore|AtomicInt64|AtomicInt32|AtomicBool|Barrier|CondVar|Regex)\\b"
+        },
+        {
+          "name": "entity.name.type.plat",
+          "match": "\\b([A-Z][a-zA-Z0-9_]*)\\b"
+        },
+        {
+          "name": "entity.name.type.parameter.plat",
+          "match": "<([A-Z][a-zA-Z0-9_]*(?:,\\s*[A-Z][a-zA-Z0-9_]*)*)>",
+          "captures": {
+            "1": { "name": "entity.name.type.plat" }
+          }
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.plat",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.enum.plat",
+          "match": "\\b([A-Z][a-zA-Z0-9_]*)::([A-Z][a-zA-Z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "entity.name.type.plat" },
+            "2": { "name": "constant.other.enum.plat" }
+          }
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.plat",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.plat",
+              "match": "\\\\(n|r|t|\\\\|\"|'|0|x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]{1,6}\\})"
+            },
+            {
+              "name": "meta.interpolation.plat",
+              "begin": "\\$\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": { "name": "punctuation.definition.interpolation.begin.plat" }
+              },
+              "endCaptures": {
+                "0": { "name": "punctuation.definition.interpolation.end.plat" }
+              },
+              "patterns": [
+                { "include": "$self" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.float.plat",
+          "match": "\\b\\d[\\d_]*\\.\\d[\\d_]*(f8|f16|f32|f64)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.plat",
+          "match": "\\b\\d[\\d_]*(i8|i16|i32|i64)?\\b"
+        },
+        {
+          "name": "constant.numeric.hex.plat",
+          "match": "\\b0x[0-9a-fA-F_]+\\b"
+        },
+        {
+          "name": "constant.numeric.binary.plat",
+          "match": "\\b0b[01_]+\\b"
+        },
+        {
+          "name": "constant.numeric.octal.plat",
+          "match": "\\b0o[0-7_]+\\b"
+        }
+      ]
+    },
+    "functions": {
+      "patterns": [
+        {
+          "name": "meta.function.call.plat",
+          "match": "\\b([a-z_][a-z0-9_]*)\\s*\\(",
+          "captures": {
+            "1": { "name": "entity.name.function.plat" }
+          }
+        },
+        {
+          "name": "meta.function.definition.plat",
+          "match": "\\bfn\\s+([a-z_][a-z0-9_]*)",
+          "captures": {
+            "1": { "name": "entity.name.function.plat" }
+          }
+        },
+        {
+          "name": "meta.method.call.plat",
+          "match": "\\.([a-z_][a-z0-9_]*)\\s*\\(",
+          "captures": {
+            "1": { "name": "entity.name.function.method.plat" }
+          }
+        },
+        {
+          "name": "meta.namespace.plat",
+          "match": "\\b([a-z_][a-z0-9_]*)::",
+          "captures": {
+            "1": { "name": "entity.name.namespace.plat" }
+          }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.plat",
+          "match": "=(?!=)"
+        },
+        {
+          "name": "keyword.operator.comparison.plat",
+          "match": "(==|!=|<=|>=|<|>)"
+        },
+        {
+          "name": "keyword.operator.arithmetic.plat",
+          "match": "(\\+|\\-|\\*|\\/|%)"
+        },
+        {
+          "name": "keyword.operator.logical.plat",
+          "match": "(&&|\\|\\||!)"
+        },
+        {
+          "name": "keyword.operator.range.plat",
+          "match": "(\\.\\.|\\.\\.=)"
+        },
+        {
+          "name": "keyword.operator.arrow.plat",
+          "match": "(->|=>)"
+        },
+        {
+          "name": "keyword.operator.question.plat",
+          "match": "\\?"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.plat",
+          "match": "[,;]"
+        },
+        {
+          "name": "punctuation.brackets.round.plat",
+          "match": "[()]"
+        },
+        {
+          "name": "punctuation.brackets.square.plat",
+          "match": "[\\[\\]]"
+        },
+        {
+          "name": "punctuation.brackets.curly.plat",
+          "match": "[{}]"
+        },
+        {
+          "name": "punctuation.brackets.angle.plat",
+          "match": "[<>]"
+        },
+        {
+          "name": "punctuation.accessor.plat",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.namespace.plat",
+          "match": "::"
+        },
+        {
+          "name": "punctuation.separator.type.plat",
+          "match": ":"
+        }
+      ]
+    }
+  }
+}

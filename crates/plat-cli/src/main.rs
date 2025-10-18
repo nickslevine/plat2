@@ -47,6 +47,8 @@ enum Commands {
         /// The Plat source file to benchmark (optional - benchmarks all .plat files in current directory if not specified)
         file: Option<PathBuf>,
     },
+    /// Start the Plat Language Server (LSP)
+    Lsp,
 }
 
 fn main() {
@@ -113,6 +115,7 @@ fn run() -> Result<()> {
         Commands::Fmt { file } => fmt_command(file),
         Commands::Test { file, filter } => test_command(file, filter),
         Commands::Bench { file } => bench_command(file),
+        Commands::Lsp => lsp_command(),
     }
 }
 
@@ -1583,6 +1586,40 @@ fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) ->
 
     // Clean up object file
     std::fs::remove_file(&object_file).ok();
+
+    Ok(())
+}
+
+fn lsp_command() -> Result<()> {
+    // Find the plat-lsp binary in the same directory as the current executable
+    let current_exe = std::env::current_exe()
+        .with_context(|| "Failed to get current executable path")?;
+
+    let exe_dir = current_exe.parent()
+        .ok_or_else(|| anyhow::anyhow!("Failed to get executable directory"))?;
+
+    let lsp_binary = exe_dir.join("plat-lsp");
+
+    if !lsp_binary.exists() {
+        anyhow::bail!(
+            "LSP server binary not found at: {}\n\
+            Please build it with: cargo build -p plat-lsp",
+            lsp_binary.display()
+        );
+    }
+
+    // Execute the LSP server (it will run until the client disconnects)
+    let status = Command::new(&lsp_binary)
+        .status()
+        .with_context(|| format!("Failed to execute LSP server: {}", lsp_binary.display()))?;
+
+    if !status.success() {
+        if let Some(code) = status.code() {
+            anyhow::bail!("LSP server exited with code: {}", code);
+        } else {
+            anyhow::bail!("LSP server terminated by signal");
+        }
+    }
 
     Ok(())
 }

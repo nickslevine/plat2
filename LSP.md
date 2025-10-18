@@ -1,0 +1,533 @@
+# Plat Language Server Protocol (LSP) Implementation
+
+This document tracks the progress and future plans for editor support in the Plat programming language.
+
+## Overview
+
+Plat provides editor support through two complementary technologies:
+
+1. **TextMate Grammar** - Fast, regex-based syntax highlighting for immediate visual feedback
+2. **Language Server Protocol (LSP)** - Semantic analysis for intelligent IDE features
+
+This dual approach ensures both performance (TextMate) and accuracy (LSP).
+
+---
+
+## Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ Editor Layer (VS Code, Vim, Emacs, etc.)                    │
+└─────────────────────────────────────────────────────────────┘
+                              │
+        ┌─────────────────────┴─────────────────────┐
+        │                                           │
+        ▼                                           ▼
+┌──────────────────┐                    ┌──────────────────────┐
+│ TextMate Grammar │                    │   LSP Client         │
+│ (Basic Syntax)   │                    │   (vscode-langclient)│
+└──────────────────┘                    └──────────────────────┘
+                                                   │
+                                                   │ JSON-RPC
+                                                   │
+                                        ┌──────────▼──────────┐
+                                        │   plat-lsp Server   │
+                                        │   (tower-lsp)       │
+                                        └──────────┬──────────┘
+                                                   │
+                        ┌──────────────────────────┼──────────────────────────┐
+                        │                          │                          │
+                        ▼                          ▼                          ▼
+                ┌──────────────┐          ┌──────────────┐          ┌──────────────┐
+                │ plat-lexer   │          │ plat-parser  │          │  plat-hir    │
+                │ (Tokenize)   │          │ (Parse AST)  │          │ (Type Check) │
+                └──────────────┘          └──────────────┘          └──────────────┘
+```
+
+---
+
+## Current Status
+
+### ✅ Phase 1: Basic Syntax Highlighting (COMPLETED)
+
+**Location**: `editors/vscode-plat/`
+
+#### TextMate Grammar (`syntaxes/plat.tmLanguage.json`)
+- [x] Keywords: `fn`, `class`, `init`, `virtual`, `override`, `let`, `var`, `if`, `else`, `for`, `match`, `return`, `use`, `mod`, `pub`, `test`, `bench`, `concurrent`, `spawn`, etc.
+- [x] Types: Primitives (`Int32`, `Bool`, `String`), Collections (`List`, `Dict`, `Set`), Generics (`Option<T>`, `Result<T, E>`)
+- [x] String interpolation: `${expression}` syntax
+- [x] Numeric literals: Type suffixes (`42i32`, `3.14f64`), underscores (`1_000_000`)
+- [x] Enum variants: `Option::Some`, `Result::Ok`, etc.
+- [x] Comments: Line (`//`) and block (`/* */`)
+- [x] Operators, function calls, method calls, namespaces
+
+#### Language Configuration (`language-configuration.json`)
+- [x] Auto-closing brackets, quotes, tags
+- [x] Bracket matching and navigation
+- [x] Comment toggling (Ctrl+/)
+- [x] Code folding
+- [x] Smart indentation
+
+#### Extension Metadata (`package.json`)
+- [x] VS Code extension configuration
+- [x] File association (`.plat` files)
+- [x] TypeScript compilation setup
+- [x] LSP client dependency (`vscode-languageclient`)
+
+---
+
+### ✅ Phase 2: LSP Server Foundation (COMPLETED)
+
+**Location**: `crates/plat-lsp/`
+
+#### Core Infrastructure
+- [x] **plat-lsp crate** - Language server implementation using `tower-lsp`
+- [x] **Document Management** - Thread-safe document store with RwLock
+- [x] **Parser Integration** - Reuses existing `plat-lexer` and `plat-parser`
+- [x] **Error Conversion** - Maps `DiagnosticError` to LSP `Diagnostic` format
+
+#### LSP Features Implemented
+- [x] **Server Lifecycle**
+  - `initialize` - Advertise server capabilities
+  - `initialized` - Server ready notification
+  - `shutdown` - Clean shutdown
+- [x] **Text Synchronization**
+  - `textDocument/didOpen` - Track new documents
+  - `textDocument/didChange` - Handle edits (full sync mode)
+  - `textDocument/didClose` - Remove documents
+  - `textDocument/didSave` - Revalidate on save
+- [x] **Diagnostics (Real-time Error Checking)**
+  - Lexer errors (invalid tokens, syntax errors)
+  - Parser errors (malformed code, unexpected tokens)
+  - Publishes errors to editor as you type
+
+#### Server Capabilities Declared
+- [x] Text document sync (full mode)
+- [x] Completion provider (declared, not yet implemented)
+- [x] Hover provider (declared, not yet implemented)
+- [x] Definition provider (declared, not yet implemented)
+- [x] Document symbols (declared, not yet implemented)
+- [x] Semantic tokens (declared, not yet implemented)
+
+---
+
+### ✅ Phase 3: CLI Integration (COMPLETED)
+
+**Location**: `crates/plat-cli/src/main.rs`
+
+- [x] **`plat lsp` command** - Launches the language server
+- [x] Binary location detection - Finds `plat-lsp` in same directory as `plat`
+- [x] Error handling - Clear messages if LSP server not built
+
+**Usage**:
+```bash
+# Build the LSP server
+cargo build -p plat-lsp
+
+# Start the language server (used by editor clients)
+plat lsp
+```
+
+---
+
+## Future Work
+
+### 🚧 Phase 4: VS Code Client Integration (TODO)
+
+**Goal**: Connect VS Code extension to the LSP server
+
+**Tasks**:
+1. **Update `src/extension.ts`**:
+   - Import `LanguageClient` from `vscode-languageclient/node`
+   - Create client configuration pointing to `plat lsp`
+   - Start client on activation
+   - Stop client on deactivation
+
+2. **Configure Server Options**:
+   - Server command: `plat lsp` (or absolute path to binary)
+   - Server arguments: None (LSP uses stdio by default)
+   - Working directory: Workspace root
+
+3. **Testing**:
+   - Press F5 in VS Code to launch Extension Development Host
+   - Open a `.plat` file
+   - Verify diagnostics appear in Problems panel
+   - Test real-time error checking as you type
+
+**Example `extension.ts`**:
+```typescript
+import * as vscode from 'vscode';
+import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
+
+let client: LanguageClient;
+
+export function activate(context: vscode.ExtensionContext) {
+    const serverOptions: ServerOptions = {
+        command: 'plat',
+        args: ['lsp'],
+    };
+
+    const clientOptions: LanguageClientOptions = {
+        documentSelector: [{ scheme: 'file', language: 'plat' }],
+    };
+
+    client = new LanguageClient('plat-lsp', 'Plat Language Server', serverOptions, clientOptions);
+    client.start();
+}
+
+export function deactivate() {
+    if (client) {
+        return client.stop();
+    }
+}
+```
+
+---
+
+### 🚧 Phase 5: Semantic Tokens (TODO)
+
+**Goal**: Accurate, AST-based syntax highlighting
+
+**Why?** TextMate grammar uses regex (fast but limited). Semantic tokens use the actual AST (slower but 100% accurate).
+
+**Benefits**:
+- Distinguish between variables, parameters, and fields
+- Highlight generic type parameters correctly
+- Color method calls differently from function calls
+- Mark readonly vs mutable variables
+
+**Implementation**:
+1. **Add `textDocument/semanticTokens/full` handler**
+2. **Walk the AST** and emit tokens with types:
+   - Keywords, types, functions, variables, parameters
+   - Classes, enums, enum members, methods
+   - Strings, numbers, comments, operators
+3. **Token Modifiers**:
+   - `declaration`, `definition`, `readonly`, `static`
+
+**LSP Token Types** (already declared):
+- KEYWORD, TYPE, FUNCTION, VARIABLE, PARAMETER
+- STRING, NUMBER, COMMENT, OPERATOR
+- NAMESPACE, CLASS, ENUM, ENUM_MEMBER, METHOD
+
+---
+
+### 🚧 Phase 6: Go-to-Definition (TODO)
+
+**Goal**: Jump to symbol definitions with F12 or Ctrl+Click
+
+**Implementation**:
+1. **Add `textDocument/definition` handler**
+2. **Track symbol locations** during type checking:
+   - Function definitions (file, line, column)
+   - Class definitions
+   - Variable declarations
+   - Enum definitions
+3. **Symbol lookup**:
+   - Parse document to find identifier at cursor position
+   - Look up in symbol table
+   - Return `Location` with file path and range
+
+**Example Behavior**:
+- Click on `List` in `let nums: List[Int32]` → Jump to `List` class definition
+- Click on function call → Jump to function definition
+- Works across files and modules
+
+---
+
+### 🚧 Phase 7: Hover Information (TODO)
+
+**Goal**: Show type info and documentation on hover
+
+**Implementation**:
+1. **Add `textDocument/hover` handler**
+2. **Compute hover content**:
+   - Type information: `let x: Int32` shows "Int32"
+   - Function signatures: `fn add(a: Int32, b: Int32) -> Int32`
+   - Documentation comments (if added to language)
+3. **Return `Hover` with markdown**:
+   ```markdown
+   ### Function: `add`
+   ```plat
+   fn add(a: Int32, b: Int32) -> Int32
+   ```
+   Adds two integers and returns the sum.
+   ```
+
+**Example Behavior**:
+- Hover over variable → See its type
+- Hover over function name → See signature and docs
+- Hover over type → See definition location
+
+---
+
+### 🚧 Phase 8: Autocomplete (TODO)
+
+**Goal**: Intelligent code completion
+
+**Implementation**:
+1. **Add `textDocument/completion` handler**
+2. **Trigger Characters**: `.` (for methods), `:` (for namespaces)
+3. **Completion Types**:
+   - **Method completion**: After `obj.` show available methods
+   - **Namespace completion**: After `std::` show modules
+   - **Keyword completion**: `fn`, `class`, `if`, `for`, etc.
+   - **Type completion**: When writing type annotations
+   - **Variable completion**: Local variables in scope
+
+4. **Completion Items**:
+   - Label (what appears in list)
+   - Kind (function, method, variable, keyword, etc.)
+   - Detail (type signature)
+   - Documentation (description)
+   - Insert text (what gets inserted)
+
+**Example Behavior**:
+- Type `list.` → Show: `push`, `pop`, `get`, `length`, etc.
+- Type `std::` → Show: `test`, `sync`, `term`, etc.
+- Type `fn ` → Show function template snippet
+
+---
+
+### 🚧 Phase 9: Multi-Editor Support (TODO)
+
+**Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
+
+Since we built a proper LSP server (not VS Code-specific), it works with any editor that supports LSP.
+
+**Vim/Neovim** (with `nvim-lspconfig`):
+```lua
+require'lspconfig'.plat.setup{
+  cmd = { 'plat', 'lsp' },
+  filetypes = { 'plat' },
+  root_dir = function(fname)
+    return vim.fn.getcwd()
+  end,
+}
+```
+
+**Emacs** (with `lsp-mode`):
+```elisp
+(add-to-list 'lsp-language-id-configuration '(plat-mode . "plat"))
+
+(lsp-register-client
+ (make-lsp-client :new-connection (lsp-stdio-connection '("plat" "lsp"))
+                  :major-modes '(plat-mode)
+                  :server-id 'plat-lsp))
+```
+
+**Sublime Text** (with LSP package):
+```json
+{
+  "clients": {
+    "plat": {
+      "enabled": true,
+      "command": ["plat", "lsp"],
+      "selector": "source.plat"
+    }
+  }
+}
+```
+
+---
+
+### 🚧 Phase 10: Advanced Features (FUTURE)
+
+**Refactoring**:
+- Rename symbol (across files)
+- Extract function/variable
+- Auto-import missing modules
+
+**Code Actions**:
+- Quick fixes for common errors
+- Add missing `pub` keyword
+- Convert `let` to `var`
+- Implement missing enum variants
+
+**Formatting**:
+- `textDocument/formatting` - Format entire file
+- `textDocument/rangeFormatting` - Format selection
+- Integration with `plat fmt`
+
+**Call Hierarchy**:
+- Show all callers of a function
+- Show all functions called by a function
+
+**Document Symbols**:
+- Outline view showing all functions, classes, enums
+- Quick navigation within file
+
+**Workspace Symbols**:
+- Search for symbols across entire project
+- Fuzzy matching
+
+**Signature Help**:
+- Show parameter hints as you type function arguments
+- Highlight current parameter
+
+---
+
+## Testing Plan
+
+### Unit Tests
+- [ ] Document store (insert, update, remove, get)
+- [ ] Diagnostic conversion (DiagnosticError → LSP Diagnostic)
+- [ ] Symbol table lookups
+- [ ] Token position mapping
+
+### Integration Tests
+- [ ] Full LSP lifecycle (initialize, shutdown)
+- [ ] Document sync (open, edit, close)
+- [ ] Diagnostic publishing
+- [ ] Each LSP feature end-to-end
+
+### Manual Testing
+- [ ] VS Code extension in development mode (F5)
+- [ ] Test with syntax errors, type errors
+- [ ] Performance with large files (10,000+ lines)
+- [ ] Multi-file workspace
+- [ ] Concurrent edits
+
+---
+
+## Performance Considerations
+
+### Current Approach
+- **Full Document Sync**: Re-parse entire file on every keystroke
+- **Synchronous Parsing**: Blocks until parsing completes
+- **No Caching**: No incremental parsing
+
+### Future Optimizations
+1. **Incremental Parsing**: Only re-parse changed regions
+2. **Async Processing**: Use tokio tasks for parallel parsing
+3. **Debouncing**: Wait 200-500ms after last keystroke before re-parsing
+4. **Symbol Table Caching**: Keep parsed symbols in memory
+5. **Lazy Loading**: Only parse visible files
+
+---
+
+## Known Limitations
+
+### Current Implementation
+- **No column information** in diagnostics (only line numbers)
+  - Plat's Span only tracks byte offsets, not line/column
+  - Future: Add line/column tracking to lexer/parser
+- **Full sync only** - No incremental updates
+- **Limited error recovery** - Parser stops at first error
+- **No semantic analysis** - Only lexer/parser errors (HIR not integrated yet)
+
+### TextMate Grammar Limitations
+- **Regex-based**: Can't understand context
+- **No type information**: All identifiers look the same
+- **Nesting issues**: Complex nested structures may not highlight correctly
+- **Solution**: Semantic tokens will provide accurate highlighting
+
+---
+
+## File Structure
+
+```
+plat2/
+├── editors/
+│   └── vscode-plat/              # VS Code extension
+│       ├── package.json          # Extension metadata
+│       ├── tsconfig.json         # TypeScript config
+│       ├── language-configuration.json  # Brackets, comments
+│       ├── syntaxes/
+│       │   └── plat.tmLanguage.json    # TextMate grammar
+│       └── src/
+│           └── extension.ts      # Extension entry point
+├── crates/
+│   └── plat-lsp/                 # LSP server crate
+│       ├── Cargo.toml            # Dependencies (tower-lsp, tokio)
+│       └── src/
+│           ├── main.rs           # Server binary
+│           ├── lib.rs            # Public API
+│           ├── backend.rs        # LSP implementation
+│           └── document.rs       # Document management
+└── LSP.md                        # This file
+```
+
+---
+
+## Dependencies
+
+### Rust Crates
+- `tower-lsp` (0.20) - LSP server framework
+- `tokio` (1.35) - Async runtime
+- `serde`, `serde_json` - JSON serialization
+- `plat-lexer`, `plat-parser`, `plat-hir` - Plat compiler
+- `plat-diags` - Error reporting
+
+### TypeScript/Node
+- `vscode` (^1.75.0) - VS Code API
+- `vscode-languageclient` (^8.1.0) - LSP client library
+- `typescript` (^5.0.0) - TypeScript compiler
+
+---
+
+## Contributing
+
+### Adding a New LSP Feature
+
+1. **Declare capability** in `backend.rs` `initialize()`:
+   ```rust
+   capabilities: ServerCapabilities {
+       your_feature_provider: Some(...),
+       ...
+   }
+   ```
+
+2. **Implement handler** in `backend.rs`:
+   ```rust
+   async fn your_feature(&self, params: YourParams) -> Result<YourResult> {
+       // Implementation
+   }
+   ```
+
+3. **Test** with VS Code Extension Development Host
+
+4. **Document** in this file (LSP.md)
+
+### Debugging Tips
+
+- **Enable LSP tracing** in VS Code:
+  ```json
+  "plat.trace.server": "verbose"
+  ```
+- **Check Output panel**: View → Output → "Plat Language Server"
+- **Server logs**: Written to stderr (captured by VS Code)
+- **Use `eprintln!` in Rust** for debug logs (appears in Output)
+
+---
+
+## Resources
+
+### LSP Specification
+- [Official LSP Spec](https://microsoft.github.io/language-server-protocol/)
+- [tower-lsp Documentation](https://docs.rs/tower-lsp/)
+- [VS Code Language Extensions](https://code.visualstudio.com/api/language-extensions/overview)
+
+### Example Implementations
+- [rust-analyzer](https://github.com/rust-lang/rust-analyzer) - Rust LSP (reference implementation)
+- [typescript-language-server](https://github.com/typescript-language-server/typescript-language-server) - TypeScript LSP
+
+### TextMate Grammars
+- [TextMate Manual](https://macromates.com/manual/en/language_grammars)
+- [VS Code Syntax Highlighting](https://code.visualstudio.com/api/language-extensions/syntax-highlight-guide)
+
+---
+
+## Changelog
+
+### 2025-01-XX - Initial Implementation
+- Created `plat-lsp` crate with tower-lsp
+- Implemented basic LSP server (initialize, diagnostics)
+- Added TextMate grammar for VS Code
+- Added `plat lsp` CLI command
+- Set up VS Code extension structure
+
+---
+
+**Last Updated**: 2025-01-XX
+**Status**: Phase 1-3 Complete, Phase 4-10 Planned
