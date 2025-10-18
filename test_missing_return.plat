@@ -1,0 +1,80 @@
+// Test file for missing return statement code action
+
+// Test 1: Function with Int32 return type but no return statement
+fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+  let sum: Int32 = a + b;
+  print(text = "Sum calculated");
+}
+
+// Test 2: Function with String return type but no return statement
+fn get_greeting(name: String) -> String {
+  let greeting: String = "Hello, ${name}!";
+  print(text = greeting);
+}
+
+// Test 3: Function with Bool return type but no return statement
+fn is_valid(value: Int32) -> Bool {
+  print(text = "Validating...");
+  let result: Bool = value > 0;
+}
+
+// Test 4: Function with List return type but no return statement
+fn get_numbers() -> List<Int32> {
+  let numbers: List<Int32> = [1, 2, 3];
+  print(text = "Numbers created");
+}
+
+// Test 5: Function with Option return type but no return statement
+fn find_value(x: Int32) -> Option<Int32> {
+  if x > 0 {
+    print(text = "Found");
+  }
+}
+
+// Test 6: This function SHOULD NOT trigger the action (has return)
+fn proper_function(x: Int32) -> Int32 {
+  let result: Int32 = x * 2;
+  return result;
+}
+
+// Test 7: Class with method missing return
+class Calculator {
+  let name: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+  }
+
+  fn add(self, a: Int32, b: Int32) -> Int32 {
+    let sum: Int32 = a + b;
+    print(text = "Adding...");
+  }
+
+  fn get_name(self) -> String {
+    print(text = "Getting name...");
+  }
+}
+
+// Test 8: Enum with method missing return
+enum Result {
+  Ok(Int32),
+  Err(String),
+
+  fn is_ok(self) -> Bool {
+    print(text = "Checking...");
+  }
+}
+
+// Test 9: Test function missing return
+test {
+  fn test_something() -> Int32 {
+    print(text = "Testing...");
+    let value: Int32 = 42;
+  }
+}
+
+// Test 10: Function with Dict return type
+fn create_dict() -> Dict<String, Int32> {
+  let dict: Dict<String, Int32> = Dict::new();
+  print(text = "Dict created");
+}

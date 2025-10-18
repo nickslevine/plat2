@@ -1106,10 +1106,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Complexity**: Low-Medium - needs type checking from HIR
    - **Requires**: HIR integration for type inference
 
-3. **Add missing return statement**
+3. **✅ Add missing return statement** (COMPLETED)
    - **Why**: Common beginner mistake and refactoring issue
    - **Complexity**: Low - detect missing returns, insert default value
    - **Requires**: Control flow analysis
+   - **Implementation**: MissingReturnFinder walks AST, detects functions with return types but no return statements, offers to add return with default value
 
 4. **Generate missing match arms**
    - **Why**: Pattern matching exhaustiveness is core to Plat
@@ -2283,7 +2284,18 @@ plat2/
 - Created `test_missing_field_init.plat` for testing field initialization
 - Fourth implementation from Tier 1 roadmap (Low complexity, class structure analysis)
 
+### 2025-10-18 - Add Missing Return Statement Code Action
+- Implemented code action to add missing return statements to functions
+- Created `MissingReturnFinder` to detect functions with return types but no return statements
+- Checks all function types: top-level functions, class methods, enum methods, test/bench functions
+- Skips init() methods (they don't need explicit returns)
+- Generates appropriate default values for return types (0, "", false, [], etc.)
+- Inserts return statement at the end of function body
+- Code action marked as "Quick Fix" with preferred status
+- Created `test_missing_return.plat` for testing missing return statement action
+- Fifth implementation from Tier 1 roadmap (Low complexity, control flow analysis)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (4/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (5/8) Complete, Phase 13+ Planned
