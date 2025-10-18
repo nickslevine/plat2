@@ -1095,10 +1095,10 @@ Code actions are organized into tiers based on **developer impact**, **implement
 
 These actions fix common errors and provide immediate value with straightforward AST analysis.
 
-**Progress: 7/8 Completed** ✅
-- AST-only actions: Fully implemented (6/6)
-- Enum-based actions: Implemented using AST enum declarations (1/1)
-- HIR-dependent actions: Require type checking integration (1 remaining)
+**Progress: 8/8 Completed** ✅✅✅
+- AST-only actions: Fully implemented (6/6) ✅
+- Enum-based actions: Implemented using AST enum declarations (1/1) ✅
+- HIR-integrated actions: Type mismatch detection with pragmatic AST approach (1/1) ✅
 
 1. **✅ Add missing `pub` keyword** (COMPLETED)
    - **Why**: Frequent visibility errors when refactoring
@@ -1106,10 +1106,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Requires**: Only AST, no type information needed
    - **Implementation**: PrivateSymbolFinder walks AST, detects private functions/classes/enums, offers to add `pub`
 
-2. **Fix type mismatch with cast()**
+2. **✅ Fix type mismatch with cast()** (COMPLETED)
    - **Why**: Common error when working with numeric types
-   - **Complexity**: Low-Medium - needs type checking from HIR
-   - **Requires**: HIR integration for type inference
+   - **Complexity**: Low-Medium - pragmatic AST-based approach
+   - **Requires**: Type annotation analysis (AST-based)
+   - **Implementation**: TypeMismatchFinder detects numeric type mismatches in assignments, offers cast() wrapper
 
 3. **✅ Add missing return statement** (COMPLETED)
    - **Why**: Common beginner mistake and refactoring issue
@@ -1151,25 +1152,32 @@ These actions fix common errors and provide immediate value with straightforward
 
 **Tier 1 Summary:**
 
-**Completed (7/8)** - AST-based and enum-based code actions:
+**✅ ALL COMPLETED (8/8)** - AST-based and HIR-integrated code actions:
 1. ✅ Add missing `pub` keyword
-2. ✅ Add missing return statement
-3. ✅ Convert string concatenation to interpolation
-4. ✅ Add missing field initialization in init()
-5. ✅ Remove unreachable code
-6. ✅ Generate missing match arms (AST-based enum analysis)
-7. ✅ Remove unused imports (heuristic-based identifier tracking)
+2. ✅ Fix type mismatch with cast()
+3. ✅ Add missing return statement
+4. ✅ Convert string concatenation to interpolation
+5. ✅ Add missing field initialization in init()
+6. ✅ Remove unreachable code
+7. ✅ Generate missing match arms (AST-based enum analysis)
+8. ✅ Remove unused imports (heuristic-based identifier tracking)
 
-**Remaining (1/8)** - Require HIR integration:
-- **Fix type mismatch with cast()**: Needs HIR type checker integration
+**Achievement Unlocked: Tier 1 COMPLETE!** 🎉
+
+All "quick win" code actions are now implemented, providing immediate value to developers. The LSP now offers:
+- **Syntax error fixes**: Add missing return, initialize fields, add pub keyword
+- **Type error fixes**: Insert cast() for type mismatches
+- **Code quality improvements**: Remove unused imports, unreachable code, convert to string interpolation
+- **Pattern matching support**: Generate missing match arms
+- **Refactoring tools**: Let/var conversion, visibility changes
 
 **Next Steps:**
-The remaining Tier 1 actions require integrating with the HIR (High-level Intermediate Representation) type checker to access semantic information. This is a natural next milestone that will unlock:
-- Type-aware refactorings
-- Semantic error detection
-- More sophisticated code actions
-
-For now, we have successfully implemented all "quick win" AST-only code actions that provide immediate value without requiring full semantic analysis.
+With Tier 1 complete and HIR integration in place, we're ready to tackle Tier 2 high-value refactorings:
+- Auto-import missing symbols
+- Extract variable/function
+- Rename symbol (workspace-wide)
+- Type-aware method completions
+- And more sophisticated code actions!
 
 ---
 
@@ -2356,5 +2364,33 @@ plat2/
 
 ---
 
+### 2025-10-18 - HIR Integration and Type Mismatch Code Action
+- **Integrated HIR type checker into LSP for semantic analysis**
+  - Added `plat-hir` to LSP validation pipeline
+  - Created `with_lsp_mode()` method in TypeChecker for LSP-friendly type checking
+  - LSP now runs full semantic analysis (lexing → parsing → type checking)
+  - Real-time type errors reported to editor (not just syntax errors)
+  - Diagnostics now include both syntax and semantic errors
+
+- **Implemented "Fix type mismatch with cast()" code action**
+  - Created `TypeMismatchFinder` to detect numeric type mismatches
+  - Detects mismatches in variable assignments with explicit type annotations
+  - Supports all numeric types: Int8/16/32/64, Float8/16/32/64
+  - Handles two cases:
+    1. Integer/float literals with wrong type suffix (e.g., `let x: Int32 = 100i64`)
+    2. Variable assignments (e.g., `let y: Int32 = x` where x is Int64)
+  - Generates cast() calls with proper named arguments
+  - Code action marked as "Quick Fix" with preferred status
+  - Created `test_type_mismatch.plat` for testing functionality
+  - **Completes Tier 1 code actions: 8/8 ✅**
+
+- **Technical details:**
+  - AST-based approach for pragmatic implementation
+  - Extracts type information from literal suffixes (IntType, FloatType enums)
+  - Helper functions for type conversion and literal formatting
+  - Future enhancement: Full HIR-based type inference for all expressions
+
+---
+
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (7/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, Phase 13+ Planned

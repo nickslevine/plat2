@@ -344,6 +344,14 @@ impl TypeChecker {
         self
     }
 
+    /// Enable LSP mode (no main function required, suitable for incomplete or library files)
+    pub fn with_lsp_mode(mut self) -> Self {
+        self.require_main = false; // LSP: don't require main (file might be incomplete or a library)
+        self.test_mode = false;
+        self.bench_mode = false;
+        self
+    }
+
     /// Set the filename for error reporting
     pub fn with_filename(mut self, filename: impl Into<String>) -> Self {
         self.filename = filename.into();

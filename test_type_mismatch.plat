@@ -1,0 +1,22 @@
+// Test file for type mismatch code actions
+
+fn main() -> Int32 {
+    // Test 1: Literal type mismatch
+    let x: Int32 = 100i64;  // Should suggest: cast(value = 100i64, target = Int32)
+
+    // Test 2: Variable type mismatch
+    let a: Int64 = 42i64;
+    let b: Int32 = a;  // Should suggest: cast(value = a, target = Int32)
+
+    // Test 3: Float type mismatch
+    let y: Float32 = 3.14f64;  // Should suggest: cast(value = 3.14f64, target = Float32)
+
+    // Test 4: Different int sizes
+    let small: Int8 = 127i32;  // Should suggest: cast(value = 127i32, target = Int8)
+
+    // Test 5: Variable assignment
+    let num: Int16 = 1000i16;
+    let bigger: Int32 = num;  // Should suggest: cast(value = num, target = Int32)
+
+    return 0;
+}
