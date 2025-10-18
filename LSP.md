@@ -1092,10 +1092,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Requires**: Only AST
    - **Implementation**: StringConcatFinder walks AST, detects binary + with strings, builds interpolated string
 
-8. **Remove unreachable code**
+8. **✅ Remove unreachable code** (COMPLETED)
    - **Why**: Cleanup after control flow changes
    - **Complexity**: Low - detect code after return/panic
    - **Requires**: Control flow analysis
+   - **Implementation**: UnreachableCodeFinder walks AST, detects statements after return, offers to delete them
 
 ---
 
@@ -2219,7 +2220,18 @@ plat2/
 - Created `test_add_pub.plat` for testing add pub refactoring
 - Second implementation from Tier 1 roadmap (Low complexity, AST-only)
 
+### 2025-10-18 - Remove Unreachable Code Action
+- Implemented code action to remove unreachable code after return statements
+- Created `UnreachableCodeFinder` to detect statements after return
+- Walks through blocks and detects code that follows return statements
+- Supports nested blocks (if, for, while, concurrent)
+- Code action marked as "Quick Fix" with preferred status (clear fix)
+- Shows count of unreachable statements in action title
+- Removes all unreachable code in one action
+- Created `test_unreachable_code.plat` for testing unreachable code removal
+- Third implementation from Tier 1 roadmap (Low complexity, control flow analysis)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (2/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (3/8) Complete, Phase 13+ Planned
