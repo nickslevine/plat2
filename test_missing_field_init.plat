@@ -1,0 +1,62 @@
+// Test file for "Add missing field initialization" code action
+
+class Person {
+  let name: String;
+  var age: Int32;
+  let email: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+    // Missing: self.age and self.email
+  }
+
+  fn get_name(self) -> String {
+    return self.name;
+  }
+}
+
+class Rectangle {
+  let width: Int32;
+  let height: Int32;
+  var color: String;
+
+  fn init(self, width: Int32, height: Int32) {
+    self.width = width;
+    self.height = height;
+    // Missing: self.color
+  }
+
+  fn area(self) -> Int32 {
+    return self.width * self.height;
+  }
+}
+
+class Point {
+  let x: Int32;
+  let y: Int32;
+
+  fn init(self) {
+    // Missing: both self.x and self.y
+  }
+}
+
+class Account {
+  let id: Int32;
+  let balance: Int32;
+  let active: Bool;
+
+  fn init(self, id: Int32) {
+    self.id = id;
+    // Missing: self.balance and self.active
+  }
+}
+
+fn main() -> Int32 {
+  let person: Person = Person::new(name = "Alice");
+  print(text = person.get_name());
+
+  let rect: Rectangle = Rectangle::new(width = 10, height = 20);
+  print(text = int_to_string(value = rect.area()));
+
+  return 0;
+}

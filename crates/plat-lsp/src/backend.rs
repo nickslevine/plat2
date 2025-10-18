@@ -346,6 +346,10 @@ impl PlatLanguageServer {
         let mut unreachable_finder = UnreachableCodeFinder::new(start_offset, end_offset);
         unreachable_finder.visit_program(&ast);
 
+        // Search for missing field initializations in init()
+        let mut field_init_finder = MissingFieldInitFinder::new(start_offset, end_offset);
+        field_init_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -559,10 +563,63 @@ impl PlatLanguageServer {
             actions.push(CodeActionOrCommand::CodeAction(action));
         }
 
+        // Add missing field initializations
+        for missing_init in &field_init_finder.missing_inits {
+            // Generate default value for the type
+            let default_value = Self::get_default_value_for_type(&missing_init.field_type);
+
+            // Generate the initialization statement
+            let init_statement = format!("\n    self.{} = {};", missing_init.field_name, default_value);
+
+            let action = CodeAction {
+                title: format!("Initialize field '{}'", missing_init.field_name),
+                kind: Some(CodeActionKind::QUICKFIX),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, missing_init.insert_position),
+                                end: offset_to_position(&doc.content, missing_init.insert_position),
+                            },
+                            new_text: init_statement,
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(true),  // Missing initialization is usually a mistake
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
         if actions.is_empty() {
             None
         } else {
             Some(actions)
+        }
+    }
+
+    /// Get a default value for a given type
+    fn get_default_value_for_type(type_: &Type) -> String {
+        match type_ {
+            Type::Int8 | Type::Int16 | Type::Int32 | Type::Int64 => "0".to_string(),
+            Type::Float8 | Type::Float16 | Type::Float32 | Type::Float64 => "0.0".to_string(),
+            Type::Bool => "false".to_string(),
+            Type::String => "\"\"".to_string(),
+            Type::List(_) => "[]".to_string(),
+            Type::Dict(_, _) => "Dict::new()".to_string(),
+            Type::Set(_) => "Set::new()".to_string(),
+            Type::Named(name, _) if name == "Option" => "Option::None".to_string(),
+            Type::Named(name, _) => {
+                // For custom types, try to use a constructor
+                format!("{}::new()", name)
+            }
         }
     }
 }
@@ -1937,6 +1994,162 @@ impl UnreachableCodeFinder {
                 self.visit_block(body);
             }
             _ => {}
+        }
+    }
+}
+
+/// Information about a missing field initialization
+#[derive(Debug, Clone)]
+struct MissingFieldInit {
+    class_name: String,
+    field_name: String,
+    field_type: Type,
+    insert_position: usize,  // Byte offset where to insert the initialization
+}
+
+/// Finds classes with missing field initializations in init()
+struct MissingFieldInitFinder {
+    start_offset: usize,
+    end_offset: usize,
+    missing_inits: Vec<MissingFieldInit>,
+}
+
+impl MissingFieldInitFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            missing_inits: Vec::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        for class in &program.classes {
+            self.visit_class(class);
+        }
+    }
+
+    fn visit_class(&mut self, class: &ClassDecl) {
+        // Find the init method
+        let init_method = class.methods.iter().find(|m| m.name == "init");
+
+        if let Some(init) = init_method {
+            // Check if the init method is in the requested range
+            if !self.check_range(&init.span) {
+                return;
+            }
+
+            // Collect all field names
+            let all_fields: Vec<_> = class.fields.iter().collect();
+
+            // Collect initialized fields in init()
+            let mut initialized_fields = std::collections::HashSet::new();
+            self.collect_initialized_fields(&init.body, &mut initialized_fields);
+
+            // Find uninitialized fields
+            for field in &all_fields {
+                if !initialized_fields.contains(&field.name) {
+                    // Find where to insert the initialization (at the end of init body)
+                    let insert_position = if !init.body.statements.is_empty() {
+                        // Insert after the last statement
+                        let last_stmt = &init.body.statements[init.body.statements.len() - 1];
+                        if let Some(span) = self.statement_span(last_stmt) {
+                            span.end
+                        } else {
+                            continue;
+                        }
+                    } else {
+                        // Empty init body - would need more context
+                        continue;
+                    };
+
+                    self.missing_inits.push(MissingFieldInit {
+                        class_name: class.name.clone(),
+                        field_name: field.name.clone(),
+                        field_type: field.ty.clone(),
+                        insert_position,
+                    });
+                }
+            }
+        }
+    }
+
+    fn collect_initialized_fields(&self, block: &Block, initialized: &mut std::collections::HashSet<String>) {
+        for stmt in &block.statements {
+            match stmt {
+                Statement::Expression(Expression::Assignment { target, .. }) => {
+                    // Check if this is self.field_name = ...
+                    if let Expression::MemberAccess { object, member, .. } = &**target {
+                        if let Expression::Self_ { .. } = &**object {
+                            initialized.insert(member.clone());
+                        }
+                    }
+                }
+                Statement::If { then_branch, else_branch, .. } => {
+                    self.collect_initialized_fields(then_branch, initialized);
+                    if let Some(else_block) = else_branch {
+                        self.collect_initialized_fields(else_block, initialized);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn statement_span(&self, stmt: &Statement) -> Option<Span> {
+        match stmt {
+            Statement::Let { span, .. } => Some(span.clone()),
+            Statement::Var { span, .. } => Some(span.clone()),
+            Statement::Expression(expr) => self.expression_span(expr),
+            Statement::Return { span, .. } => Some(span.clone()),
+            Statement::If { span, .. } => Some(span.clone()),
+            Statement::For { span, .. } => Some(span.clone()),
+            Statement::While { span, .. } => Some(span.clone()),
+            Statement::Print { span, .. } => Some(span.clone()),
+            Statement::Concurrent { span, .. } => Some(span.clone()),
+        }
+    }
+
+    fn expression_span(&self, expr: &Expression) -> Option<Span> {
+        match expr {
+            Expression::Literal(lit) => Some(self.literal_span(lit)),
+            Expression::Identifier { span, .. } => Some(span.clone()),
+            Expression::Binary { span, .. } => Some(span.clone()),
+            Expression::Unary { span, .. } => Some(span.clone()),
+            Expression::Call { span, .. } => Some(span.clone()),
+            Expression::MethodCall { span, .. } => Some(span.clone()),
+            Expression::Assignment { span, .. } => Some(span.clone()),
+            Expression::Index { span, .. } => Some(span.clone()),
+            Expression::Block(_) => None,
+            Expression::EnumConstructor { span, .. } => Some(span.clone()),
+            Expression::Match { span, .. } => Some(span.clone()),
+            Expression::Try { span, .. } => Some(span.clone()),
+            Expression::MemberAccess { span, .. } => Some(span.clone()),
+            Expression::ConstructorCall { span, .. } => Some(span.clone()),
+            Expression::SuperCall { span, .. } => Some(span.clone()),
+            Expression::Range { span, .. } => Some(span.clone()),
+            Expression::If { span, .. } => Some(span.clone()),
+            Expression::Cast { span, .. } => Some(span.clone()),
+            Expression::Spawn { span, .. } => Some(span.clone()),
+            Expression::Self_ { span } => Some(span.clone()),
+        }
+    }
+
+    fn literal_span(&self, lit: &Literal) -> Span {
+        match lit {
+            Literal::Integer(_, _, span) => span.clone(),
+            Literal::Float(_, _, span) => span.clone(),
+            Literal::String(_, span) => span.clone(),
+            Literal::Bool(_, span) => span.clone(),
+            Literal::InterpolatedString(_, span) => span.clone(),
+            Literal::Array(_, span) => span.clone(),
+            Literal::Dict(_, span) => span.clone(),
+            Literal::Set(_, span) => span.clone(),
         }
     }
 }

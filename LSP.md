@@ -944,6 +944,11 @@ To enable format-on-save in VS Code, add to `settings.json`:
   - Offers to add `pub` keyword to make it public
   - Inserts `pub ` at the beginning of the declaration
   - Works for top-level functions, classes, and enums
+- Add missing field initialization refactoring:
+  - Detects classes with init() methods that don't initialize all fields
+  - Offers to add initialization for missing fields with default values
+  - Generates appropriate default values based on type (0, "", false, [], etc.)
+  - Inserts initialization at the end of init() body
 
 #### Testing
 To test code actions:
@@ -966,6 +971,10 @@ To test code actions:
    - Click on any private function, class, or enum declaration
    - See the "Make 'X' public" refactoring option
    - Verify that `pub ` is inserted at the beginning
+   - Open `test_missing_field_init.plat` to test missing field initialization
+   - Click on any init() method that doesn't initialize all fields
+   - See "Initialize field 'field_name'" refactoring options
+   - Verify that the initialization is added with appropriate default values
 
 4. **Expected behavior**:
    - Lightbulb or "Refactor" option appears
@@ -1039,6 +1048,37 @@ pub fn private_function() -> Int32 {
 }
 ```
 
+**Before** (missing field initialization):
+```plat
+class Person {
+  let name: String;
+  var age: Int32;
+  let email: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+    // Missing: self.age and self.email
+  }
+}
+```
+
+**Actions**: "Initialize field 'age'" and "Initialize field 'email'"
+
+**After**:
+```plat
+class Person {
+  let name: String;
+  var age: Int32;
+  let email: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+    self.age = 0;
+    self.email = "";
+  }
+}
+```
+
 #### Known Limitations
 - Limited refactoring types (let/var conversion, string interpolation)
 - Doesn't check if variable is actually mutated (for let/var conversions)
@@ -1081,10 +1121,11 @@ These actions fix common errors and provide immediate value with straightforward
    - **Complexity**: Low - track usage, remove unused use statements
    - **Requires**: Symbol resolution across file
 
-6. **Add missing field initialization in init()**
+6. **✅ Add missing field initialization in init()** (COMPLETED)
    - **Why**: Constructors must initialize all fields
    - **Complexity**: Low - compare declared fields vs initialized
    - **Requires**: Class structure analysis
+   - **Implementation**: MissingFieldInitFinder walks classes, compares declared fields with initialized fields in init(), generates default initialization statements
 
 7. **✅ Convert string concatenation to interpolation** (COMPLETED)
    - **Why**: String interpolation is idiomatic Plat
@@ -2231,7 +2272,18 @@ plat2/
 - Created `test_unreachable_code.plat` for testing unreachable code removal
 - Third implementation from Tier 1 roadmap (Low complexity, control flow analysis)
 
+### 2025-10-18 - Add Missing Field Initialization Code Action
+- Implemented code action to initialize missing fields in init() methods
+- Created `MissingFieldInitFinder` to detect classes with incomplete field initialization
+- Compares declared fields with initialized fields in init() method
+- Generates appropriate default values for each type (0, "", false, [], etc.)
+- Supports all built-in types and custom types (using ClassName::new())
+- Inserts initialization statements at the end of init() body
+- Code action marked as "Quick Fix" with preferred status
+- Created `test_missing_field_init.plat` for testing field initialization
+- Fourth implementation from Tier 1 roadmap (Low complexity, class structure analysis)
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, Tier 1 Code Actions (3/8) Complete, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, Tier 1 Code Actions (4/8) Complete, Phase 13+ Planned
