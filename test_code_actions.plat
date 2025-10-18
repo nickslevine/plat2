@@ -1,0 +1,45 @@
+// Test file for code actions (let/var conversion)
+
+fn test_code_actions() -> Int32 {
+  // Test 1: Convert let to var
+  let x: Int32 = 10;
+
+  // Test 2: Convert var to let
+  var y: Int32 = 20;
+
+  // Test 3: Multiple variables
+  let a: String = "hello";
+  var b: String = "world";
+
+  // Test 4: In if statement
+  if x > 5 {
+    let z: Int32 = 30;
+    print(value = z);
+  }
+
+  // Test 5: In while loop
+  var counter: Int32 = 0;
+  while counter < 5 {
+    let temp: Int32 = counter + 1;
+    counter = temp;
+  }
+
+  return x + y;
+}
+
+class TestClass {
+  let name: String;
+  var age: Int32;
+
+  fn init(self, name: String, age: Int32) {
+    self.name = name;
+    self.age = age;
+  }
+
+  fn update_age(self, new_age: Int32) {
+    // Test 6: In method
+    let old_age: Int32 = self.age;
+    self.age = new_age;
+    print(value = old_age);
+  }
+}

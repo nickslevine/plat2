@@ -901,7 +901,104 @@ To enable format-on-save in VS Code, add to `settings.json`:
 
 ---
 
-### 🚧 Phase 12: Multi-Editor Support (TODO)
+### ✅ Phase 12: Code Actions (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
+
+**Goal**: Quick fixes and refactorings
+
+#### Implementation
+
+**Handler**: `code_action()`
+- Receives cursor range in document
+- Parses document to AST
+- Finds let/var statements in the range
+- Returns code actions for refactoring
+
+**LetVarFinder**:
+- Walks AST to find let and var statements
+- Checks if statements overlap with the requested range
+- Collects variable names, spans, and types
+
+**Code Actions Implemented**:
+1. **Convert `let` to `var`** - Make variable mutable
+2. **Convert `var` to `let`** - Make variable immutable
+
+#### What Works
+- Right-click on `let` or `var` keyword → See "Refactor" options
+- Quick fixes appear in lightbulb menu
+- Actions convert between let/var automatically
+- Works in functions, methods, classes, test blocks
+- Preserves variable name and type annotations
+- Single-click application of refactorings
+
+#### Testing
+To test code actions:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Test code actions**:
+   - Open `test_code_actions.plat` in the extension host window
+   - Click on any `let` or `var` keyword
+   - Right-click → "Refactor..." (or press Ctrl+Shift+R / Cmd+Shift+R)
+   - Or click the lightbulb icon that appears
+   - Select "Convert to mutable (var)" or "Convert to immutable (let)"
+   - Verify the change is applied correctly
+
+4. **Expected behavior**:
+   - Lightbulb or "Refactor" option appears
+   - Action title shows variable name
+   - Clicking action converts let ↔ var instantly
+   - Undo works correctly
+
+#### Example Code Actions
+
+**Before**:
+```plat
+let x: Int32 = 10;
+```
+
+**Action**: "Convert 'x' to mutable (var)"
+
+**After**:
+```plat
+var x: Int32 = 10;
+```
+
+**Before**:
+```plat
+var counter: Int32 = 0;
+```
+
+**Action**: "Convert 'counter' to immutable (let)"
+
+**After**:
+```plat
+let counter: Int32 = 0;
+```
+
+#### Known Limitations
+- Only supports let/var conversions (no other refactorings yet)
+- Doesn't check if variable is actually mutated
+- Single-file only (no cross-module refactorings)
+
+#### Future Enhancements
+- Add missing `pub` keyword quick fix
+- Extract variable refactoring
+- Extract function refactoring
+- Rename symbol refactoring
+- Auto-import missing modules
+- Implement missing methods
+- Convert between collection types
+
+---
+
+### 🚧 Phase 13: Multi-Editor Support (TODO)
 
 **Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
 
@@ -1208,7 +1305,17 @@ plat2/
 - Error handling for documents with syntax errors
 - Format-on-save support (when configured)
 
+### 2025-10-18 - Code Actions Implementation
+- Implemented `textDocument/codeAction` handler
+- Created `LetVarFinder` to locate let/var statements in AST
+- Added code_action_provider capability
+- Code action: Convert let to var (make mutable)
+- Code action: Convert var to let (make immutable)
+- Preserves variable names and type annotations
+- Works in all contexts (functions, methods, classes, test blocks)
+- Created `test_code_actions.plat` for testing refactorings
+
 ---
 
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-11 Complete, Phase 12-13 Planned
+**Status**: Phase 1-12 Complete, Phase 13+ Planned

@@ -314,6 +314,104 @@ impl PlatLanguageServer {
             active_parameter: comma_count,
         })
     }
+
+    /// Get code actions for a range
+    async fn get_code_actions(&self, uri: &Url, range: Range) -> Option<Vec<CodeActionOrCommand>> {
+        let doc = self.documents.get(uri).await?;
+        let filename = uri.path();
+
+        // Parse the document
+        let parser = Parser::with_filename(&doc.content, filename).ok()?;
+        let ast = parser.parse().ok()?;
+
+        let mut actions = Vec::new();
+
+        // Find let/var statements at the given position
+        let start_offset = position_to_offset(&doc.content, range.start)?;
+        let end_offset = position_to_offset(&doc.content, range.end)?;
+
+        // Search for let/var statements that overlap with the range
+        let mut finder = LetVarFinder::new(start_offset, end_offset);
+        finder.visit_program(&ast);
+
+        // Convert let to var
+        for (name, span, _) in &finder.let_statements {
+            let _range = span_to_range(&doc.content, span);
+
+            // Find the exact position of "let" keyword in the source
+            let let_start = span.start;
+            let let_end = let_start + 3; // "let" is 3 characters
+            let let_range = Range {
+                start: offset_to_position(&doc.content, let_start),
+                end: offset_to_position(&doc.content, let_end),
+            };
+
+            let action = CodeAction {
+                title: format!("Convert '{}' to mutable (var)", name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: let_range,
+                            new_text: "var".to_string(),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        // Convert var to let
+        for (name, span, _) in &finder.var_statements {
+            let _range = span_to_range(&doc.content, span);
+
+            // Find the exact position of "var" keyword in the source
+            let var_start = span.start;
+            let var_end = var_start + 3; // "var" is 3 characters
+            let var_range = Range {
+                start: offset_to_position(&doc.content, var_start),
+                end: offset_to_position(&doc.content, var_end),
+            };
+
+            let action = CodeAction {
+                title: format!("Convert '{}' to immutable (let)", name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: var_range,
+                            new_text: "let".to_string(),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
+        if actions.is_empty() {
+            None
+        } else {
+            Some(actions)
+        }
+    }
 }
 
 /// Context for function call signature help
@@ -916,6 +1014,220 @@ impl IdentifierFinder {
             Expression::Literal(_) | Expression::Self_ { .. } => {
                 // No identifiers to check
             }
+        }
+    }
+}
+
+/// Find let/var statements within a range for code actions
+struct LetVarFinder {
+    start_offset: usize,
+    end_offset: usize,
+    let_statements: Vec<(String, Span, Type)>,  // (name, span, type)
+    var_statements: Vec<(String, Span, Type)>,  // (name, span, type)
+}
+
+impl LetVarFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            let_statements: Vec::new(),
+            var_statements: Vec::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        for func in &program.functions {
+            self.visit_function(func);
+        }
+        for class in &program.classes {
+            for method in &class.methods {
+                self.visit_function(method);
+            }
+        }
+        for test_block in &program.test_blocks {
+            for func in &test_block.functions {
+                self.visit_function(func);
+            }
+        }
+        for bench_block in &program.bench_blocks {
+            for func in &bench_block.functions {
+                self.visit_function(func);
+            }
+        }
+    }
+
+    fn visit_function(&mut self, func: &Function) {
+        self.visit_block(&func.body);
+    }
+
+    fn visit_block(&mut self, block: &Block) {
+        for stmt in &block.statements {
+            self.visit_statement(stmt);
+        }
+    }
+
+    fn visit_statement(&mut self, stmt: &Statement) {
+        match stmt {
+            Statement::Let { name, ty, span, value } => {
+                if self.check_range(span) {
+                    self.let_statements.push((name.clone(), span.clone(), ty.clone()));
+                }
+                self.visit_expression(value);
+            }
+            Statement::Var { name, ty, span, value } => {
+                if self.check_range(span) {
+                    self.var_statements.push((name.clone(), span.clone(), ty.clone()));
+                }
+                self.visit_expression(value);
+            }
+            Statement::Expression(expr) => {
+                self.visit_expression(expr);
+            }
+            Statement::Return { value, .. } => {
+                if let Some(expr) = value {
+                    self.visit_expression(expr);
+                }
+            }
+            Statement::If { condition, then_branch, else_branch, .. } => {
+                self.visit_expression(condition);
+                self.visit_block(then_branch);
+                if let Some(else_block) = else_branch {
+                    self.visit_block(else_block);
+                }
+            }
+            Statement::While { condition, body, .. } => {
+                self.visit_expression(condition);
+                self.visit_block(body);
+            }
+            Statement::For { iterable, body, .. } => {
+                self.visit_expression(iterable);
+                self.visit_block(body);
+            }
+            Statement::Print { value, .. } => {
+                self.visit_expression(value);
+            }
+            Statement::Concurrent { body, .. } => {
+                self.visit_block(body);
+            }
+        }
+    }
+
+    fn visit_expression(&mut self, expr: &Expression) {
+        match expr {
+            Expression::Block(block) => {
+                self.visit_block(block);
+            }
+            Expression::If { condition, then_branch, else_branch, .. } => {
+                self.visit_expression(condition);
+                self.visit_expression(then_branch);
+                if let Some(else_expr) = else_branch {
+                    self.visit_expression(else_expr);
+                }
+            }
+            Expression::Match { value, arms, .. } => {
+                self.visit_expression(value);
+                for arm in arms {
+                    self.visit_expression(&arm.body);
+                }
+            }
+            Expression::Binary { left, right, .. } => {
+                self.visit_expression(left);
+                self.visit_expression(right);
+            }
+            Expression::Unary { operand, .. } => {
+                self.visit_expression(operand);
+            }
+            Expression::Call { args, .. } => {
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::MethodCall { object, args, .. } => {
+                self.visit_expression(object);
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::Assignment { target, value, .. } => {
+                self.visit_expression(target);
+                self.visit_expression(value);
+            }
+            Expression::Index { object, index, .. } => {
+                self.visit_expression(object);
+                self.visit_expression(index);
+            }
+            Expression::EnumConstructor { args, .. } => {
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::ConstructorCall { args, .. } => {
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::SuperCall { args, .. } => {
+                for arg in args {
+                    self.visit_expression(&arg.value);
+                }
+            }
+            Expression::Try { expression, .. } => {
+                self.visit_expression(expression);
+            }
+            Expression::MemberAccess { object, .. } => {
+                self.visit_expression(object);
+            }
+            Expression::Range { start, end, .. } => {
+                self.visit_expression(start);
+                self.visit_expression(end);
+            }
+            Expression::Cast { value, .. } => {
+                self.visit_expression(value);
+            }
+            Expression::Spawn { body, .. } => {
+                self.visit_expression(body);
+            }
+            Expression::Literal(lit) => {
+                self.visit_literal(lit);
+            }
+            Expression::Identifier { .. } | Expression::Self_ { .. } => {
+                // No nested expressions
+            }
+        }
+    }
+
+    fn visit_literal(&mut self, lit: &Literal) {
+        match lit {
+            Literal::InterpolatedString(parts, _) => {
+                for part in parts {
+                    if let InterpolationPart::Expression(expr) = part {
+                        self.visit_expression(expr);
+                    }
+                }
+            }
+            Literal::Array(elements, _) => {
+                for elem in elements {
+                    self.visit_expression(elem);
+                }
+            }
+            Literal::Dict(pairs, _) => {
+                for (key, value) in pairs {
+                    self.visit_expression(key);
+                    self.visit_expression(value);
+                }
+            }
+            Literal::Set(elements, _) => {
+                for elem in elements {
+                    self.visit_expression(elem);
+                }
+            }
+            _ => {}
         }
     }
 }
@@ -2039,6 +2351,7 @@ impl LanguageServer for PlatLanguageServer {
                 ),
                 document_formatting_provider: Some(OneOf::Left(true)),
                 document_range_formatting_provider: Some(OneOf::Left(true)),
+                code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
                 ..Default::default()
             },
             server_info: Some(ServerInfo {
@@ -2192,5 +2505,16 @@ impl LanguageServer for PlatLanguageServer {
         };
 
         self.formatting(formatting_params).await
+    }
+
+    async fn code_action(
+        &self,
+        params: CodeActionParams,
+    ) -> Result<Option<CodeActionResponse>> {
+        let uri = &params.text_document.uri;
+        let range = params.range;
+
+        let actions = self.get_code_actions(uri, range).await;
+        Ok(actions.map(CodeActionResponse::from))
     }
 }
