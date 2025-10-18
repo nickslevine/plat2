@@ -2432,10 +2432,10 @@ use local::utils;
 use myapp::models;
 ```
 
-**Tier 2 Progress: 1/10 Started** 🚀
+**Tier 2 Progress: 2/10 Started** 🚀
 - ✅ Organize imports (COMPLETED)
+- ✅ Extract variable (COMPLETED)
 - Auto-import missing symbols (TODO)
-- Extract variable (TODO)
 - Extract function (TODO)
 - Rename symbol (TODO)
 - Inline variable (TODO)
@@ -2446,5 +2446,54 @@ use myapp::models;
 
 ---
 
+### 2025-10-18 - Extract Variable Code Action (Tier 2 #2)
+- **Implemented second Tier 2 code action: "Extract variable"**
+  - Created `ExpressionExtractor` to find extractable expressions in selected range
+  - Analyzes complex expressions that benefit from extraction
+  - Excludes simple literals and identifiers (already simple enough)
+  - Generates smart variable name suggestions based on expression type
+  - Inserts variable declaration before the statement containing the expression
+  - Replaces the expression with the variable name
+  - Code action kind: `REFACTOR_EXTRACT` (standard LSP extract refactoring)
+  - Created `test_extract_variable.plat` for testing functionality
+  - **Second implementation from Tier 2 roadmap (Medium complexity, expression analysis)**
+
+**What Works**:
+- Select a complex expression → See "Extract variable 'suggested_name'" action
+- Automatically suggests meaningful variable names based on context:
+  - Binary expressions → `result`
+  - Function calls → function name + `_result` or last word
+  - Method calls → method name + `_result` or last word
+  - Constructor calls → class name (lowercase)
+  - Enum constructors → variant name (lowercase)
+  - Member access → member name
+  - Index operations → `element`
+  - Cast expressions → `casted_value`
+- Preserves correct indentation
+- Works in functions, methods, classes, test blocks
+- Single action extracts expression and replaces all occurrences
+
+**Example**:
+```plat
+// Before (select: (a * 2 + b * 3))
+let result: Int32 = (a * 2 + b * 3) / (c - 5);
+
+// After (invoke "Extract variable 'result'")
+let result_TODO_TYPE = (a * 2 + b * 3);
+let result: Int32 = result_TODO_TYPE / (c - 5);
+
+// User fills in the type annotation:
+let result_temp: Int32 = a * 2 + b * 3;
+let result: Int32 = result_temp / (c - 5);
+```
+
+**Known Limitations**:
+- Type annotation must be added manually (placeholder: `_TODO_TYPE`)
+- Single-file only (expressions within current file)
+- Simple expression detection (doesn't handle all edge cases)
+- Future enhancement: Type inference from HIR to auto-fill type
+
+---
+
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 1/10** 🚀, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 2/10** 🚀, Phase 13+ Planned

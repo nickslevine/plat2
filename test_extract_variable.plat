@@ -1,0 +1,47 @@
+// Test file for Extract Variable code action
+
+fn calculate_total(a: Int32, b: Int32, c: Int32) -> Int32 {
+  // Try extracting: a * 2 + b * 3
+  let result: Int32 = (a * 2 + b * 3) / (c - 5);
+  return result;
+}
+
+fn process_list(items: List<Int32>) -> Int32 {
+  // Try extracting: items.length()
+  let count: Int32 = items.length();
+
+  // Try extracting: count * 2
+  let doubled: Int32 = count * 2;
+
+  return doubled;
+}
+
+fn complex_expression() -> String {
+  // Try extracting: format_message(name = "Alice", age = 30)
+  let message: String = format_message(name = "Alice", age = 30);
+  return message;
+}
+
+fn format_message(name: String, age: Int32) -> String {
+  return "Hello";
+}
+
+fn nested_calls() -> Int32 {
+  // Try extracting: calculate_sum(x = 10, y = 20)
+  let result: Int32 = double_value(value = calculate_sum(x = 10, y = 20));
+  return result;
+}
+
+fn calculate_sum(x: Int32, y: Int32) -> Int32 {
+  return x + y;
+}
+
+fn double_value(value: Int32) -> Int32 {
+  return value * 2;
+}
+
+fn main() -> Int32 {
+  let total: Int32 = calculate_total(a = 1, b = 2, c = 10);
+  print(text = "${total}");
+  return 0;
+}
