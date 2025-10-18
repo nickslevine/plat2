@@ -19,19 +19,20 @@ This extension provides language support for the [Plat programming language](htt
 - Code folding
 - Smart indentation
 
-### Language Server Protocol (LSP) Support (Coming Soon)
-The extension will include LSP support for advanced features:
-- Real-time diagnostics (errors and warnings)
-- Go-to-definition
-- Hover information (type hints)
-- Autocomplete
-- Document symbols (outline view)
-- Semantic syntax highlighting
+### Language Server Protocol (LSP) Support ✅
+The extension includes LSP support for advanced features:
+- **Real-time diagnostics** - See syntax and parser errors as you type
+- Go-to-definition (planned)
+- Hover information (planned)
+- Autocomplete (planned)
+- Document symbols (planned)
+- Semantic syntax highlighting (planned)
 
 ## Requirements
 
 - Visual Studio Code 1.75.0 or higher
 - Plat compiler installed and available in PATH
+- For LSP features: `plat-lsp` server must be built (`cargo build -p plat-lsp`)
 
 ## Installation
 
@@ -54,7 +55,9 @@ npm run compile
 
 1. Open any `.plat` file
 2. Syntax highlighting will be applied automatically
-3. Use standard VS Code editing features (auto-closing, bracket matching, etc.)
+3. The LSP server will start automatically and provide real-time diagnostics
+4. Check the Problems panel (Ctrl+Shift+M) to see syntax errors
+5. Use standard VS Code editing features (auto-closing, bracket matching, etc.)
 
 ## Extension Settings
 
@@ -65,9 +68,16 @@ This extension contributes the following settings:
 
 ## Known Issues
 
-- LSP support is currently under development
+- Advanced LSP features (go-to-definition, hover, autocomplete) are planned but not yet implemented
+- Diagnostics currently show line-level errors (column information coming soon)
 
 ## Release Notes
+
+### 0.2.0 (Current)
+- **LSP Integration**: Real-time syntax error checking
+- Language server connects via `plat lsp` command
+- Diagnostics appear in Problems panel as you type
+- File system watcher for .plat file changes
 
 ### 0.1.0
 - Initial release

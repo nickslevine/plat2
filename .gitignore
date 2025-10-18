@@ -8,3 +8,11 @@ Cargo.lock
 # Backup and test files
 test_files_backup/
 *.bak
+
+# VS Code extension artifacts
+editors/vscode-plat/node_modules/
+editors/vscode-plat/out/
+editors/vscode-plat/package-lock.json
+
+# LSP test files
+test_lsp.plat

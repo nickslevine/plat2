@@ -132,29 +132,65 @@ plat lsp
 
 ## Future Work
 
-### 🚧 Phase 4: VS Code Client Integration (TODO)
+### ✅ Phase 4: VS Code Client Integration (COMPLETED)
 
-**Goal**: Connect VS Code extension to the LSP server
+**Location**: `editors/vscode-plat/src/extension.ts`
 
-**Tasks**:
-1. **Update `src/extension.ts`**:
-   - Import `LanguageClient` from `vscode-languageclient/node`
-   - Create client configuration pointing to `plat lsp`
-   - Start client on activation
-   - Stop client on deactivation
+#### Implementation
+- [x] **LanguageClient Integration**
+  - Import `LanguageClient`, `LanguageClientOptions`, `ServerOptions` from `vscode-languageclient/node`
+  - Global client instance for lifecycle management
+  - Proper TypeScript typing with `Thenable<void>` for deactivation
 
-2. **Configure Server Options**:
-   - Server command: `plat lsp` (or absolute path to binary)
-   - Server arguments: None (LSP uses stdio by default)
-   - Working directory: Workspace root
+- [x] **Server Configuration**
+  - Server command: `plat lsp` (uses PATH resolution)
+  - Server arguments: `['lsp']` to invoke LSP mode
+  - Communication: stdio (default LSP transport)
 
-3. **Testing**:
-   - Press F5 in VS Code to launch Extension Development Host
-   - Open a `.plat` file
-   - Verify diagnostics appear in Problems panel
-   - Test real-time error checking as you type
+- [x] **Client Configuration**
+  - Document selector: `[{ scheme: 'file', language: 'plat' }]`
+  - File system watcher: `**/*.plat` for change notifications
+  - Synchronizes file events to server
 
-**Example `extension.ts`**:
+- [x] **Lifecycle Management**
+  - `activate()`: Creates and starts language client
+  - `deactivate()`: Gracefully stops client with proper cleanup
+  - Console logging for debugging
+
+#### Testing
+To test the LSP integration:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Install extension dependencies**:
+   ```bash
+   cd editors/vscode-plat
+   npm install
+   npm run compile
+   ```
+
+3. **Launch Extension Development Host**:
+   - Open `editors/vscode-plat` in VS Code
+   - Press F5 (or Run → Start Debugging)
+   - A new VS Code window will open with the extension loaded
+
+4. **Test diagnostics**:
+   - Open a `.plat` file (try `test_lsp.plat` in the project root)
+   - Introduce syntax errors (missing semicolons, brackets, etc.)
+   - Verify errors appear in Problems panel (Ctrl+Shift+M)
+   - Fix errors and verify they disappear in real-time
+
+#### What Works
+- Real-time syntax error checking
+- Lexer and parser error diagnostics
+- Error messages update as you type
+- Diagnostics clear when errors are fixed
+- Multi-file support
+
+#### Implemented `extension.ts`
 ```typescript
 import * as vscode from 'vscode';
 import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-languageclient/node';
@@ -162,6 +198,8 @@ import { LanguageClient, LanguageClientOptions, ServerOptions } from 'vscode-lan
 let client: LanguageClient;
 
 export function activate(context: vscode.ExtensionContext) {
+    console.log('Plat language extension activated');
+
     const serverOptions: ServerOptions = {
         command: 'plat',
         args: ['lsp'],
@@ -169,16 +207,28 @@ export function activate(context: vscode.ExtensionContext) {
 
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: 'file', language: 'plat' }],
+        synchronize: {
+            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.plat')
+        }
     };
 
-    client = new LanguageClient('plat-lsp', 'Plat Language Server', serverOptions, clientOptions);
+    client = new LanguageClient(
+        'plat-lsp',
+        'Plat Language Server',
+        serverOptions,
+        clientOptions
+    );
+
     client.start();
+    console.log('Plat language server started');
 }
 
-export function deactivate() {
-    if (client) {
-        return client.stop();
+export function deactivate(): Thenable<void> | undefined {
+    if (!client) {
+        return undefined;
     }
+    console.log('Plat language extension deactivating');
+    return client.stop();
 }
 ```
 
@@ -527,7 +577,14 @@ plat2/
 - Added `plat lsp` CLI command
 - Set up VS Code extension structure
 
+### 2025-10-18 - VS Code Client Integration
+- Implemented VS Code language client with LanguageClient API
+- Added file system watcher for .plat files
+- Compiled TypeScript extension
+- Created test file for LSP diagnostics verification
+- Full end-to-end LSP integration working
+
 ---
 
-**Last Updated**: 2025-01-XX
-**Status**: Phase 1-3 Complete, Phase 4-10 Planned
+**Last Updated**: 2025-10-18
+**Status**: Phase 1-4 Complete, Phase 5-10 Planned

@@ -2,7 +2,7 @@
   "name": "plat-lang",
   "displayName": "Plat Language Support",
   "description": "Syntax highlighting and language support for the Plat programming language",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "plat-lang",
   "icon": "images/icon.png",
   "repository": {
