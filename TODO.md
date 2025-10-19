@@ -1,6 +1,6 @@
 ## Next
 ## stdlib
-  - break up crates/plat-lsp/src/backend.rs
+  - ./plat-hir/src/lib.rs - refactor
 
   - No documentation comments (requires
   language-level feature)

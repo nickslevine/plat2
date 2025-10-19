@@ -1,6 +1,14 @@
 /// Cranelift-based code generation for the Plat language
 /// Generates native machine code from the Plat AST
 
+// Module declarations
+mod type_conversions;
+mod type_inference;
+mod class_metadata;
+
+// Re-export public types
+pub use class_metadata::{ClassField, ClassMetadata, VirtualMethod};
+
 use plat_ast::{self as ast, BinaryOp, Block, Expression, IntType, Literal, MatchArm, NamedArg, Parameter, Pattern, Program, Statement, UnaryOp, FloatType};
 use plat_ast::Type as AstType;
 use plat_hir::HirType;
@@ -39,36 +47,6 @@ pub enum VariableType {
     Enum(String), // enum name
     Task(Box<VariableType>), // Task<T> with inner type
     Channel(Box<VariableType>), // Channel<T> with element type
-}
-
-/// Metadata about a class field
-#[derive(Debug, Clone)]
-#[allow(dead_code)]
-struct ClassField {
-    name: String,
-    ty: AstType,
-    offset: i32,
-    cranelift_type: Type,
-}
-
-/// Metadata about a virtual method in a class
-#[derive(Debug, Clone)]
-struct VirtualMethod {
-    name: String,
-    vtable_index: usize,
-    func_id: Option<FuncId>,
-}
-
-/// Metadata about a class definition
-#[derive(Debug, Clone)]
-#[allow(dead_code)]
-struct ClassMetadata {
-    name: String,
-    fields: Vec<ClassField>,
-    size: i32,
-    parent_class: Option<String>,
-    virtual_methods: Vec<VirtualMethod>,
-    has_vtable: bool,
 }
 
 pub struct CodeGenerator {
@@ -114,92 +92,12 @@ impl CodeGenerator {
         functions: &HashMap<String, FuncId>,
         class_metadata: &HashMap<String, ClassMetadata>
     ) -> Option<String> {
-        // First check if the method exists on the current class
-        let func_name = format!("{}__{}", class_name, method_name);
-        if functions.contains_key(&func_name) {
-            return Some(class_name.to_string());
-        }
-
-        // If not found, check parent class recursively
-        if let Some(metadata) = class_metadata.get(class_name) {
-            if let Some(parent_name) = &metadata.parent_class {
-                return Self::find_method_implementation(parent_name, method_name, functions, class_metadata);
-            }
-        }
-
-        None
+        class_metadata::find_method_implementation(class_name, method_name, functions, class_metadata)
     }
 
     /// Determine the variable type that a match expression returns
-    fn determine_match_return_type(arms: &[MatchArm], _variable_types: &HashMap<String, VariableType>) -> VariableType {
-        if arms.is_empty() {
-            return VariableType::Int32;
-        }
-
-        // Check if the arm body is an identifier that refers to a pattern binding
-        // If so, use the type from the pattern binding
-        for arm in arms {
-            if let Expression::Identifier { name, .. } = &arm.body {
-                // Check if this identifier is a pattern binding
-                if let Pattern::EnumVariant { bindings, .. } = &arm.pattern {
-                    for (binding_name, binding_type) in bindings {
-                        if binding_name == name {
-                            // Found the binding, convert its type
-                            return match binding_type {
-                                AstType::Bool(_) => VariableType::Bool,
-                                AstType::Int8(_) => VariableType::Int8,
-                                AstType::Int16(_) => VariableType::Int16,
-                                AstType::Int32(_) => VariableType::Int32,
-                                AstType::Int64(_) => VariableType::Int64,
-                                AstType::Float8(_) => VariableType::Float8,
-                                AstType::Float16(_) => VariableType::Float16,
-                                AstType::Float32(_) => VariableType::Float32,
-                                AstType::Float64(_) => VariableType::Float64,
-                                AstType::String(_) => VariableType::String,
-                                AstType::List(elem, _) => VariableType::Array(Box::new(VariableType::Int32)), // Simplified
-                                AstType::Dict(_, _, _) => VariableType::Dict,
-                                AstType::Set(_, _) => VariableType::Set,
-                                AstType::Named(type_name, _, _) => VariableType::Class(type_name.clone()),
-                            };
-                        }
-                    }
-                }
-            }
-        }
-
-        // Check all arms to determine if we have mixed types requiring unified handling
-        let mut has_string_literal = false;
-        let mut has_integer_literal = false;
-
-        for arm in arms {
-            match &arm.body {
-                Expression::Literal(Literal::String(_, _)) => has_string_literal = true,
-                Expression::Literal(Literal::InterpolatedString(_, _)) => has_string_literal = true,
-                Expression::Literal(Literal::Integer(_, _, _)) => has_integer_literal = true,
-                _ => {}
-            }
-        }
-
-        // If we have string literals, use String (I64)
-        if has_string_literal {
-            return VariableType::String;
-        }
-
-        // For integer literals, use I32
-        if has_integer_literal {
-            return VariableType::Int32;
-        }
-
-        // Fallback to specific type detection
-        match &arms[0].body {
-            Expression::Literal(Literal::Bool(_, _)) => VariableType::Bool,
-            Expression::Literal(Literal::Array(_, _)) => VariableType::Array(Box::new(VariableType::Int32)),
-            Expression::Literal(Literal::Dict(_, _)) => VariableType::Dict,
-            Expression::Literal(Literal::Set(_, _)) => VariableType::Set,
-            Expression::EnumConstructor { enum_name, .. } => VariableType::Enum(enum_name.clone()),
-            Expression::ConstructorCall { class_name, .. } => VariableType::Class(class_name.clone()),
-            _ => VariableType::Int32,
-        }
+    fn determine_match_return_type(arms: &[MatchArm], variable_types: &HashMap<String, VariableType>) -> VariableType {
+        type_inference::determine_match_return_type(arms, variable_types)
     }
 
     /// Infer the element type from an iterable expression (array)
@@ -655,30 +553,12 @@ impl CodeGenerator {
 
     /// Convert a VariableType to the corresponding Cranelift Type
     fn variable_type_to_cranelift_type(var_type: &VariableType) -> Type {
-        match var_type {
-            VariableType::Bool => I32,      // Booleans are represented as i32
-            VariableType::Int8 => I8,
-            VariableType::Int16 => I16,
-            VariableType::Int32 => I32,
-            VariableType::Int64 => I64,
-            VariableType::Float8 => F32,    // Using F32 for 8-bit float
-            VariableType::Float16 => F32,   // Using F32 for 16-bit float
-            VariableType::Float32 => F32,
-            VariableType::Float64 => F64,
-            VariableType::String => I64,    // Strings are pointers
-            VariableType::Array(_) => I64,  // Arrays are pointers
-            VariableType::Dict => I64,      // Dicts are pointers
-            VariableType::Set => I64,       // Sets are pointers
-            VariableType::Class(_) => I64,  // Class instances are pointers
-            VariableType::Enum(_) => I64,   // Enums are 64-bit values (discriminant + data)
-            VariableType::Task(_) => I64,   // Task handles are 64-bit IDs
-            VariableType::Channel(_) => I64, // Channel IDs are 64-bit
-        }
+        type_conversions::variable_type_to_cranelift_type(var_type)
     }
 
     /// Resolve a type alias recursively
     fn resolve_type_alias(&self, ty: &AstType) -> AstType {
-        Self::resolve_type_alias_or_newtype(&self.type_aliases, &self.newtypes, ty)
+        type_conversions::resolve_type_alias_or_newtype(&self.type_aliases, &self.newtypes, ty)
     }
 
     /// Resolve both type aliases and newtypes to their underlying types
@@ -687,92 +567,27 @@ impl CodeGenerator {
         newtypes: &HashMap<String, AstType>,
         ty: &AstType
     ) -> AstType {
-        match ty {
-            AstType::Named(name, type_params, _) if type_params.is_empty() => {
-                // Check if this is a newtype first (resolve to underlying type)
-                if let Some(resolved) = newtypes.get(name) {
-                    // Recursively resolve in case of chained newtypes/aliases
-                    Self::resolve_type_alias_or_newtype(type_aliases, newtypes, resolved)
-                }
-                // Check if this is a type alias
-                else if let Some(resolved) = type_aliases.get(name) {
-                    // Recursively resolve in case of chained aliases
-                    Self::resolve_type_alias_or_newtype(type_aliases, newtypes, resolved)
-                } else {
-                    ty.clone()
-                }
-            }
-            _ => ty.clone(),
-        }
+        type_conversions::resolve_type_alias_or_newtype(type_aliases, newtypes, ty)
     }
 
     /// Static version of resolve_type_alias for use in helper methods
     fn resolve_type_alias_static(type_aliases: &HashMap<String, AstType>, ty: &AstType) -> AstType {
-        match ty {
-            AstType::Named(name, type_params, _) if type_params.is_empty() => {
-                // Check if this is a type alias
-                if let Some(resolved) = type_aliases.get(name) {
-                    // Recursively resolve in case of chained aliases
-                    Self::resolve_type_alias_static(type_aliases, resolved)
-                } else {
-                    ty.clone()
-                }
-            }
-            _ => ty.clone(),
-        }
+        type_conversions::resolve_type_alias_static(type_aliases, ty)
     }
 
     /// Convert an AST type to a Cranelift type (resolving aliases first)
     fn ast_type_to_cranelift(&self, ty: &AstType) -> Type {
-        let resolved_ty = self.resolve_type_alias(ty);
-        match resolved_ty {
-            AstType::String(_) => I64,
-            AstType::Int64(_) => I64,
-            AstType::Float64(_) => F64,
-            AstType::List(_, _) => I64,
-            AstType::Dict(_, _, _) => I64,
-            AstType::Set(_, _) => I64,
-            AstType::Named(_, _, _) => I64, // Custom types (classes, enums) are pointers
-            AstType::Bool(_) => I32, // Booleans are I32
-            AstType::Int8(_) => I8,
-            AstType::Int16(_) => I16,
-            AstType::Int32(_) => I32,
-            AstType::Float8(_) => F32, // Cranelift doesn't support 8-bit floats, use F32
-            AstType::Float16(_) => F32, // Cranelift doesn't support 16-bit floats, use F32
-            AstType::Float32(_) => F32,
-        }
+        type_conversions::ast_type_to_cranelift(ty, &self.type_aliases, &self.newtypes)
     }
 
     /// Convert a HIR type to a Cranelift type
     fn hir_type_to_cranelift(ty: &HirType) -> Type {
-        match ty {
-            HirType::Bool => I32,
-            HirType::Int8 => I8,
-            HirType::Int16 => I16,
-            HirType::Int32 => I32,
-            HirType::Int64 => I64,
-            HirType::Float8 => F32, // Cranelift doesn't support 8-bit floats, use F32
-            HirType::Float16 => F32, // Cranelift doesn't support 16-bit floats, use F32
-            HirType::Float32 => F32,
-            HirType::Float64 => F64,
-            HirType::String => I64,
-            HirType::List(_) => I64,
-            HirType::Dict(_, _) => I64,
-            HirType::Set(_) => I64,
-            HirType::Enum(_, _) => I64, // Enums are pointers
-            HirType::Class(_, _) => I64, // Classes are pointers
-            HirType::TypeParameter(_) => I64, // Generic type parameters become pointers at runtime
-            HirType::Newtype(_) => I64, // Newtypes are represented the same as their underlying type (usually pointer)
-            HirType::Task(_) => I64, // Task handles are pointers
-            HirType::Channel(_) => I64, // Channels are pointers
-            HirType::Unit => I64, // Unit type is represented as i64 0
-            HirType::Never => I64, // Never type (functions that don't return) - value is never used
-        }
+        type_conversions::hir_type_to_cranelift(ty)
     }
 
     /// Convert an AST type to a VariableType
     fn ast_type_to_variable_type(&self, ast_type: &AstType) -> VariableType {
-        Self::ast_type_to_variable_type_static(&self.type_aliases, ast_type)
+        type_conversions::ast_type_to_variable_type_static(&self.type_aliases, ast_type)
     }
 
     /// Static version of ast_type_to_variable_type for use in helper methods
@@ -808,59 +623,11 @@ impl CodeGenerator {
     }
 
     fn ast_type_to_hir_type(ast_ty: &AstType) -> HirType {
-        match ast_ty {
-            AstType::Bool(_) => HirType::Bool,
-            AstType::Int8(_) => HirType::Int8,
-            AstType::Int16(_) => HirType::Int16,
-            AstType::Int32(_) => HirType::Int32,
-            AstType::Int64(_) => HirType::Int64,
-            AstType::Float8(_) => HirType::Float8,
-            AstType::Float16(_) => HirType::Float16,
-            AstType::Float32(_) => HirType::Float32,
-            AstType::Float64(_) => HirType::Float64,
-            AstType::String(_) => HirType::String,
-            AstType::List(inner, _) => HirType::List(Box::new(Self::ast_type_to_hir_type(inner))),
-            AstType::Dict(k, v, _) => HirType::Dict(
-                Box::new(Self::ast_type_to_hir_type(k)),
-                Box::new(Self::ast_type_to_hir_type(v))
-            ),
-            AstType::Set(inner, _) => HirType::Set(Box::new(Self::ast_type_to_hir_type(inner))),
-            AstType::Named(name, args, _) => {
-                let hir_args = args.iter().map(|arg| Self::ast_type_to_hir_type(arg)).collect();
-                HirType::Class(name.clone(), hir_args)
-            }
-        }
+        type_conversions::ast_type_to_hir_type(ast_ty)
     }
 
     fn ast_type_to_variable_type_static(type_aliases: &HashMap<String, AstType>, ast_type: &AstType) -> VariableType {
-        let resolved_ty = Self::resolve_type_alias_static(type_aliases, ast_type);
-        match resolved_ty {
-            AstType::Bool(_) => VariableType::Bool,
-            AstType::Int8(_) => VariableType::Int8,
-            AstType::Int16(_) => VariableType::Int16,
-            AstType::Int32(_) => VariableType::Int32,
-            AstType::Int64(_) => VariableType::Int64,
-            AstType::Float8(_) => VariableType::Float8,
-            AstType::Float16(_) => VariableType::Float16,
-            AstType::Float32(_) => VariableType::Float32,
-            AstType::Float64(_) => VariableType::Float64,
-            AstType::String(_) => VariableType::String,
-            AstType::List(element_type, _) => {
-                let element_var_type = Self::ast_type_to_variable_type_static(type_aliases, &element_type);
-                VariableType::Array(Box::new(element_var_type))
-            }
-            AstType::Dict(_, _, _) => VariableType::Dict,
-            AstType::Set(_, _) => VariableType::Set,
-            AstType::Named(type_name, type_params, _) => {
-                // Check if this is a Task<T> type
-                if type_name == "Task" && type_params.len() == 1 {
-                    let inner_var_type = Self::ast_type_to_variable_type_static(type_aliases, &type_params[0]);
-                    VariableType::Task(Box::new(inner_var_type))
-                } else {
-                    VariableType::Class(type_name.clone())
-                }
-            }
-        }
+        type_conversions::ast_type_to_variable_type_static(type_aliases, ast_type)
     }
     pub fn new() -> Result<Self, CodegenError> {
         // Create ISA for the target platform
