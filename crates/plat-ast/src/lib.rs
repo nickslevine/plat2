@@ -75,9 +75,10 @@ pub struct Function {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Parameter {
     pub name: String,
+    pub name_span: Span, // Span of just the parameter name
     pub ty: Type,
     pub default_value: Option<Expression>,
-    pub span: Span,
+    pub span: Span, // Span of the entire parameter declaration
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

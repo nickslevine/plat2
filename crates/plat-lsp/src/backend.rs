@@ -5061,6 +5061,8 @@ impl SemanticTokenBuilder {
 
         // Parameters
         for param in &func.params {
+            // Highlight parameter name
+            self.add_token(&param.name_span, Self::PARAMETER, Self::DECLARATION);
             self.visit_type(&param.ty);
         }
 

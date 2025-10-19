@@ -290,12 +290,16 @@ export function deactivate(): Thenable<void> | undefined {
 - Readonly vs mutable fields are distinguished
 - Complements TextMate grammar for enhanced accuracy
 
+#### Improvements (Latest)
+- ✅ **Parameter highlighting**: Function parameters are now highlighted separately with the PARAMETER token type, making them visually distinct from variables
+- Parameters appear with distinct coloring in function signatures
+- Helps identify parameter usage vs local variables in function bodies
+
 #### Known Limitations
-- Types don't have spans in current AST, so type names aren't highlighted
-- Parameters aren't highlighted separately from variables
-- Comments aren't exposed in AST, so they rely on TextMate grammar
-- Operators aren't highlighted separately from code
-- Future: Enhance AST to track spans for all syntax elements
+- **Types don't have spans in current AST**: Type names aren't highlighted separately (would require extensive parser changes to add spans to all Type variants)
+- **Comments aren't exposed in AST**: Comments rely on TextMate grammar (would require lexer changes to preserve comments in token stream)
+- **Operators aren't highlighted separately**: Binary/Unary operators use expression spans (would require adding op_span fields to Binary/Unary expressions)
+- Future: Enhance AST to track spans for all syntax elements (types, operators, comments)
 
 ---
 

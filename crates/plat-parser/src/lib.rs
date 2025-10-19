@@ -378,6 +378,7 @@ impl Parser {
             loop {
                 let start = self.current_span().start;
                 let name = self.consume_identifier("Expected parameter name")?;
+                let name_span = self.previous_span();
                 self.consume(Token::Colon, "Expected ':' after parameter name")?;
                 let ty = self.parse_type()?;
 
@@ -392,6 +393,7 @@ impl Parser {
 
                 params.push(Parameter {
                     name,
+                    name_span,
                     ty,
                     default_value,
                     span: Span::new(start, end),

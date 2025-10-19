@@ -3016,6 +3016,7 @@ impl CodeGenerator {
         let specialized_params: Vec<Parameter> = func.params.iter().map(|param| {
             Parameter {
                 name: param.name.clone(),
+                name_span: param.name_span.clone(),
                 ty: Self::substitute_type_in_ast(&param.ty, type_subst),
                 default_value: param.default_value.as_ref().map(|expr| Self::substitute_types_in_expression(expr, type_subst)),
                 span: param.span.clone(),
