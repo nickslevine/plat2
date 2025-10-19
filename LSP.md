@@ -1183,54 +1183,82 @@ With Tier 1 complete and HIR integration in place, we're ready to tackle Tier 2 
 
 **Tier 2: High-Value Refactorings** (High impact, medium-high complexity)
 
+**Progress: 5/10 Completed** ✅✅
+
+Implemented actions:
+1. ✅ **Organize imports** - Sort and group use statements (std first, then others)
+2. ✅ **Extract variable** - Pull complex expressions into named variables
+3. ✅ **Inline variable** - Replace variable usages with its value and remove declaration
+4. ✅ **Generate getter/setter methods** - Auto-generate accessor methods for class fields
+5. ✅ **Implement missing methods** - Generate override stubs for virtual methods from parent classes
+
+Remaining actions:
+- ❌ Auto-import missing symbols (requires workspace-wide symbol index)
+- ❌ Extract function (requires data flow analysis for parameters)
+- ❌ Rename symbol (requires cross-file reference tracking)
+- ❌ Wrap in Option/Result (requires type system integration)
+- ❌ Add parallel iteration with chunk() (requires loop analysis)
+
+---
+
 These actions require more sophisticated analysis but provide significant productivity gains.
 
 1. **Auto-import missing symbols**
+   - **Status**: ❌ TODO
    - **Why**: Most frequently requested IDE feature
    - **Complexity**: High - search workspace, resolve correct module
    - **Requires**: Workspace-wide symbol index, module system integration
 
-2. **Extract variable**
+2. **✅ Extract variable** (COMPLETED)
+   - **Status**: ✅ Implemented
    - **Why**: Improve readability by naming complex expressions
    - **Complexity**: Medium - extract expression, determine scope, generate name
-   - **Requires**: Expression analysis, naming suggestions
+   - **Implementation**: ExpressionExtractor finds complex expressions in selection, suggests variable name, inserts declaration and replaces expression with variable reference
 
 3. **Extract function**
+   - **Status**: ❌ TODO
    - **Why**: Core refactoring for code organization
    - **Complexity**: High - determine parameters, return type, update call site
    - **Requires**: Data flow analysis, type inference
 
 4. **Rename symbol**
+   - **Status**: ❌ TODO
    - **Why**: Essential refactoring tool
    - **Complexity**: High - find all references across workspace, update correctly
    - **Requires**: Cross-file reference tracking, symbol resolution
 
-5. **Organize imports**
+5. **✅ Organize imports** (COMPLETED)
+   - **Status**: ✅ Implemented
    - **Why**: Maintain consistent code style
    - **Complexity**: Low-Medium - sort and group use statements
-   - **Requires**: Module path parsing
+   - **Implementation**: OrganizeImportsFinder collects all imports, sorts them (std first, then others alphabetically), replaces import block with organized version
 
-6. **Inline variable**
+6. **✅ Inline variable** (COMPLETED)
+   - **Status**: ✅ Implemented
    - **Why**: Simplify when variable adds no value
    - **Complexity**: Medium - replace all uses with expression
-   - **Requires**: Usage analysis, scope checking
+   - **Implementation**: InlineVariableFinder tracks variable declarations with simple values, finds all usages, replaces usages with value and removes declaration
 
-7. **Generate getter/setter methods**
+7. **✅ Generate getter/setter methods** (COMPLETED)
+   - **Status**: ✅ Implemented
    - **Why**: Boilerplate reduction for encapsulation
    - **Complexity**: Low - template-based code generation
-   - **Requires**: Class structure analysis
+   - **Implementation**: GetterSetterFinder finds class fields, generates get_field() methods and set_field() methods (only for var fields)
 
-8. **Implement missing methods**
+8. **✅ Implement missing methods** (COMPLETED)
+   - **Status**: ✅ Implemented
    - **Why**: When inheriting or implementing interfaces
    - **Complexity**: Medium - generate method stubs with correct signatures
-   - **Requires**: Type system, inheritance tree
+   - **Implementation**: MissingVirtualMethodsFinder detects classes extending parents with virtual methods, generates override stubs with proper signatures
 
 9. **Wrap in Option/Result**
+   - **Status**: ❌ TODO
    - **Why**: Handle nullable/fallible values safely
    - **Complexity**: Medium - wrap expression, propagate type change
    - **Requires**: Type inference, control flow analysis
 
 10. **Add parallel iteration with chunk()**
+    - **Status**: ❌ TODO
     - **Why**: Leverage Plat's built-in parallelism
     - **Complexity**: Medium - convert for loop to chunk() pattern
     - **Requires**: Loop analysis, data dependency checking
