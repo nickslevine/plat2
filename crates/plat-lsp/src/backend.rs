@@ -396,6 +396,10 @@ impl PlatLanguageServer {
         let mut inline_variable_finder = InlineVariableFinder::new(start_offset, end_offset);
         inline_variable_finder.visit_program(&ast);
 
+        // Search for classes missing virtual method implementations
+        let mut virtual_methods_finder = MissingVirtualMethodsFinder::new(start_offset, end_offset);
+        virtual_methods_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -1079,6 +1083,37 @@ impl PlatLanguageServer {
             actions.push(CodeActionOrCommand::CodeAction(action));
         }
 
+        // Generate code actions for missing virtual method implementations
+        for missing in &virtual_methods_finder.missing_methods {
+            let method_stub = Self::generate_override_method_stub(&missing.method);
+
+            let action = CodeAction {
+                title: format!("Implement '{}' (from parent class)", missing.method_name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, missing.insert_position),
+                                end: offset_to_position(&doc.content, missing.insert_position),
+                            },
+                            new_text: format!("\n\n{}", method_stub),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
         if actions.is_empty() {
             None
         } else {
@@ -1123,6 +1158,87 @@ impl PlatLanguageServer {
             Type::Named(name, _) => {
                 // For custom types, try to use a constructor
                 format!("{}::new()", name)
+            }
+        }
+    }
+
+    /// Generate an override method stub for a virtual method
+    fn generate_override_method_stub(method: &Function) -> String {
+        let mut stub = String::new();
+
+        // Add indentation (2 spaces for class methods)
+        stub.push_str("  ");
+
+        // Add visibility
+        if method.is_public {
+            stub.push_str("pub ");
+        }
+
+        // Add override keyword
+        stub.push_str("override fn ");
+
+        // Add method name
+        stub.push_str(&method.name);
+        stub.push('(');
+
+        // Add parameters
+        for (i, param) in method.params.iter().enumerate() {
+            if i > 0 {
+                stub.push_str(", ");
+            }
+            stub.push_str(&param.name);
+            stub.push_str(": ");
+            stub.push_str(&Self::format_type(&param.ty));
+        }
+
+        stub.push(')');
+
+        // Add return type
+        if let Some(ref return_type) = method.return_type {
+            stub.push_str(" -> ");
+            stub.push_str(&Self::format_type(return_type));
+        }
+
+        // Add method body with TODO and super call
+        stub.push_str(" {\n");
+        stub.push_str("    // TODO: Implement override\n");
+
+        // Generate a default return statement or super call
+        if let Some(ref return_type) = method.return_type {
+            let default_value = Self::get_default_value_for_type(return_type);
+            stub.push_str(&format!("    return {};\n", default_value));
+        } else {
+            stub.push_str("    return 0;\n");
+        }
+
+        stub.push_str("  }");
+
+        stub
+    }
+
+    /// Format a type as a string
+    fn format_type(ty: &Type) -> String {
+        match ty {
+            Type::Int8 => "Int8".to_string(),
+            Type::Int16 => "Int16".to_string(),
+            Type::Int32 => "Int32".to_string(),
+            Type::Int64 => "Int64".to_string(),
+            Type::Float8 => "Float8".to_string(),
+            Type::Float16 => "Float16".to_string(),
+            Type::Float32 => "Float32".to_string(),
+            Type::Float64 => "Float64".to_string(),
+            Type::Bool => "Bool".to_string(),
+            Type::String => "String".to_string(),
+            Type::List(elem) => format!("List<{}>", Self::format_type(elem)),
+            Type::Dict(key, val) => format!("Dict<{}, {}>", Self::format_type(key), Self::format_type(val)),
+            Type::Set(elem) => format!("Set<{}>", Self::format_type(elem)),
+            Type::Named(name, generics) => {
+                if generics.is_empty() {
+                    name.clone()
+                } else {
+                    let generic_strs: Vec<_> = generics.iter().map(|g| Self::format_type(g)).collect();
+                    format!("{}<{}>", name, generic_strs.join(", "))
+                }
             }
         }
     }
@@ -4559,6 +4675,111 @@ impl InlineVariableFinder {
             Literal::Array(_, span) => span.clone(),
             Literal::Dict(_, span) => span.clone(),
             Literal::Set(_, span) => span.clone(),
+        }
+    }
+}
+
+/// Information about a missing virtual method that should be implemented
+#[derive(Debug, Clone)]
+struct MissingVirtualMethod {
+    class_name: String,
+    method_name: String,
+    method: Function,  // The virtual method from parent class
+    insert_position: usize,  // Byte offset where to insert the method
+}
+
+/// Finds classes that are missing implementations of virtual methods from parent class
+struct MissingVirtualMethodsFinder {
+    start_offset: usize,
+    end_offset: usize,
+    missing_methods: Vec<MissingVirtualMethod>,
+    // Cache of all classes for parent lookups
+    all_classes: HashMap<String, ClassDecl>,
+}
+
+impl MissingVirtualMethodsFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            missing_methods: Vec::new(),
+            all_classes: HashMap::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // First pass: collect all classes
+        for class in &program.classes {
+            self.all_classes.insert(class.name.clone(), class.clone());
+        }
+
+        // Second pass: check for missing virtual methods
+        for class in &program.classes {
+            self.visit_class(class);
+        }
+    }
+
+    fn visit_class(&mut self, class: &ClassDecl) {
+        // Only process classes that are in the requested range
+        if !self.check_range(&class.span) {
+            return;
+        }
+
+        // Only process classes that extend a parent
+        let Some(ref parent_name) = class.parent_class else {
+            return;
+        };
+
+        // Look up the parent class
+        let Some(parent_class) = self.all_classes.get(parent_name) else {
+            return;
+        };
+
+        // Collect all virtual methods from parent class
+        let virtual_methods: Vec<_> = parent_class
+            .methods
+            .iter()
+            .filter(|m| m.is_virtual)
+            .collect();
+
+        if virtual_methods.is_empty() {
+            return;
+        }
+
+        // Collect method names that are already implemented in this class
+        let implemented_methods: std::collections::HashSet<_> = class
+            .methods
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect();
+
+        // Find virtual methods that are not implemented
+        for virtual_method in virtual_methods {
+            if !implemented_methods.contains(virtual_method.name.as_str()) {
+                // This virtual method is not overridden
+                // Find where to insert it (after existing methods or fields)
+                let insert_position = if let Some(last_method) = class.methods.last() {
+                    last_method.span.end
+                } else if let Some(last_field) = class.fields.last() {
+                    last_field.span.end
+                } else {
+                    // No methods or fields - would insert after class name
+                    // This is tricky, so skip for now
+                    continue;
+                };
+
+                self.missing_methods.push(MissingVirtualMethod {
+                    class_name: class.name.clone(),
+                    method_name: virtual_method.name.clone(),
+                    method: virtual_method.clone(),
+                    insert_position,
+                });
+            }
         }
     }
 }

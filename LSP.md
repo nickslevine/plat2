@@ -2677,5 +2677,133 @@ fn unused_variable() -> Int32 {
 
 ---
 
+### 2025-10-18 - Implement Missing Methods Code Action (Tier 2 #8)
+- **Implemented fifth Tier 2 code action: "Implement missing methods"**
+  - Created `MissingVirtualMethodsFinder` to detect classes missing virtual method implementations
+  - Two-pass analysis: collect all classes, then check for missing overrides
+  - Analyzes inheritance hierarchy to find virtual methods from parent classes
+  - Detects which virtual methods are not overridden in child classes
+  - Generates complete method stubs with proper signatures
+  - Code action kind: `REFACTOR` (standard LSP refactoring)
+  - Created `test_missing_methods.plat` for testing functionality
+  - **Fifth implementation from Tier 2 roadmap (Medium complexity, inheritance analysis)**
+
+**What Works**:
+- Click on any class that extends a parent → See "Implement 'method_name' (from parent class)" actions
+- Automatically detects missing virtual method implementations:
+  - Finds all virtual methods in parent class
+  - Checks which ones are not overridden in child class
+  - Offers individual code actions for each missing method
+- Generated method stubs include:
+  - Correct visibility (pub if parent method is public)
+  - `override` keyword
+  - Complete method signature with parameters and return type
+  - Method body with TODO comment
+  - Default return value appropriate for the return type
+- Proper indentation (2 spaces for class methods)
+- Works with all inheritance patterns (single-level and multi-level)
+- Inserts methods after existing methods or fields
+
+**Example**:
+```plat
+// Before (Parent class with virtual methods)
+class Animal {
+  let name: String;
+
+  pub virtual fn make_sound(self) -> String {
+    return "Generic sound";
+  }
+
+  pub virtual fn move(self) -> String {
+    return "The animal moves";
+  }
+}
+
+// Child class missing implementations
+class Dog extends Animal {
+  let breed: String;
+
+  fn init(self, name: String, breed: String) {
+    self.name = name;
+    self.breed = breed;
+  }
+
+  // Missing: make_sound() and move()
+  // Click on class name to see both code actions
+}
+
+// After invoking "Implement 'make_sound' (from parent class)"
+class Dog extends Animal {
+  let breed: String;
+
+  fn init(self, name: String, breed: String) {
+    self.name = name;
+    self.breed = breed;
+  }
+
+  pub override fn make_sound(self) -> String {
+    // TODO: Implement override
+    return "";
+  }
+}
+
+// After also invoking "Implement 'move' (from parent class)"
+class Dog extends Animal {
+  let breed: String;
+
+  fn init(self, name: String, breed: String) {
+    self.name = name;
+    self.breed = breed;
+  }
+
+  pub override fn make_sound(self) -> String {
+    // TODO: Implement override
+    return "";
+  }
+
+  pub override fn move(self) -> String {
+    // TODO: Implement override
+    return "";
+  }
+}
+```
+
+**What Gets Generated**:
+- **Visibility**: Preserves `pub` from parent if applicable
+- **override keyword**: Always added for virtual method implementations
+- **Parameters**: Full parameter list with names and types
+- **Return type**: Correct return type from parent signature
+- **Default return values**:
+  - Numeric types → `0` or `0.0`
+  - Bool → `false`
+  - String → `""`
+  - Collections → `[]`, `Dict::new()`, `Set::new()`
+  - Custom types → `TypeName::new()`
+  - Option → `Option::None`
+
+**Known Limitations**:
+- Single-file only (parent class must be in same file)
+- No cross-module inheritance support yet
+- Doesn't handle generic type parameters in method signatures
+- Future enhancements:
+  - Cross-module parent class lookups
+  - Super call generation (call parent implementation)
+  - Bulk "Implement all missing methods" action
+  - Smart default implementations based on method name patterns
+
+**Tier 2 Progress: 5/10** 🚀
+- ✅ Organize imports (COMPLETED)
+- ✅ Extract variable (COMPLETED)
+- ✅ Generate getter/setter methods (COMPLETED)
+- ✅ Inline variable (COMPLETED)
+- ✅ Implement missing methods (COMPLETED)
+- Auto-import missing symbols (TODO)
+- Extract function (TODO)
+- Rename symbol (TODO)
+- Wrap in Option/Result (TODO)
+- Add parallel iteration with chunk() (TODO)
+
+---
+
 **Last Updated**: 2025-10-18
-**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 3/10** 🚀, Phase 13+ Planned
+**Status**: Phase 1-12 Complete, **Tier 1 Code Actions COMPLETE (8/8)** ✅, **Tier 2 Progress: 5/10** 🚀, Phase 13+ Planned
