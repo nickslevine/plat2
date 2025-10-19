@@ -462,9 +462,38 @@ pub enum Result
 - `Err(E)`
 ```
 
+#### What Works (Enhanced - Latest Update)
+- ✅ **Local variable hover**: Hover over `let` or `var` variables to see their types
+  - Shows immutable vs mutable status
+  - Works on variable declarations and usages
+  - Full type information with generic support
+- ✅ **Parameter hover**: Hover over function/method parameters to see their types
+  - Works on parameter declarations and usages within function bodies
+  - Displays parameter name and type
+- Hover over function names → See full signature with parameters and return type
+- Hover over class names → See class declaration, parent class, field/method counts
+- Hover over method names → See method signature with modifiers
+- Hover over enum names → See all variants with their fields
+- Hover over enum variants → See variant signature
+- Hover over symbols in expressions → See their definitions
+- Markdown formatting with syntax highlighting
+- Proper visibility modifiers (pub, virtual, override)
+
+#### Implementation Details
+The hover system now uses a two-phase approach:
+1. **Phase 1 - Local symbols**: `LocalSymbolFinder` searches for local variables and parameters within the current function scope
+2. **Phase 2 - Top-level symbols**: If no local symbol is found, falls back to searching for functions, classes, enums, and other top-level declarations
+
+**LocalSymbolFinder**:
+- Tracks cursor position and finds the enclosing function
+- Collects all parameters (excluding `self`)
+- Collects all local variable declarations (`let` and `var` statements)
+- Checks if the cursor is on a variable/parameter declaration or usage
+- Returns symbol information including type and mutability
+
 #### Known Limitations
-- No local variable type inference (only top-level symbols)
-- No parameter type information on hover
+- ✅ ~~No local variable type inference~~ → **FIXED** in latest update
+- ✅ ~~No parameter type information on hover~~ → **FIXED** in latest update
 - No documentation comments yet (language feature needed)
 - Single-file only (no cross-module hover)
 
@@ -478,18 +507,23 @@ To test hover functionality:
 
 2. **Launch VS Code Extension Development Host** (F5)
 
-3. **Open test file**:
-   - Open `test_hover.plat` in the extension host window
+3. **Open test files**:
+   - Open `test_hover.plat` in the extension host window for top-level symbols
+   - Open `test_hover_locals.plat` for local variable and parameter hover testing
    - Hover over function names (e.g., `calculate_sum`)
    - Hover over class names (e.g., `Animal`, `Dog`)
    - Hover over method names (e.g., `make_sound`)
    - Hover over enum names and variants (e.g., `Result::Ok`)
+   - **NEW**: Hover over local variables (e.g., `local_var`, `counter`)
+   - **NEW**: Hover over parameters (e.g., `x`, `name`, `param`)
 
 4. **Expected behavior**:
    - Hover popup appears with formatted signature
    - Syntax highlighting in code blocks
    - Clear type information
    - Visibility modifiers displayed
+   - **NEW**: Local variables show `let` or `var` with type
+   - **NEW**: Parameters show name and type
 
 ---
 

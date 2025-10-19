@@ -1,0 +1,23 @@
+// Test file for hover information on local variables and parameters
+
+fn test_function(x: Int32, name: String) -> Int32 {
+  let local_var: Int32 = x + 10;
+  var mutable_var: String = name;
+
+  mutable_var = "changed";
+
+  return local_var + x;
+}
+
+class TestClass {
+  let field: Int32;
+
+  fn method(self, param: String) -> String {
+    let result: String = param;
+    var counter: Int32 = 0;
+
+    counter = counter + 1;
+
+    return result;
+  }
+}
