@@ -551,7 +551,7 @@ mod tests {
 
         let result = type_check(input);
         assert!(result.is_err());
-        assert!(result.unwrap_err().to_string().contains("can only iterate over List or Range types"));
+        assert!(result.unwrap_err().to_string().contains("can only iterate over List, Range, or Iterator<T> types"));
     }
 
     #[test]

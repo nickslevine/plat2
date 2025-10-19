@@ -163,6 +163,7 @@ mod tests {
             Token::Assign,
             Token::IntLiteral(5, IntType::I32),
             Token::Semicolon,
+            Token::LineComment("this is a comment".to_string()),
             Token::Let,
             Token::Ident("y".to_string()),
             Token::Assign,
