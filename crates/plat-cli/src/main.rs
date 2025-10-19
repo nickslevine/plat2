@@ -943,22 +943,22 @@ fn discover_test_blocks(program: &plat_ast::Program, filter: &TestFilter, module
 /// Convert a Type to a string representation for code generation
 fn type_to_string(ty: &plat_ast::Type) -> String {
     match ty {
-        plat_ast::Type::Int32 => "Int32".to_string(),
-        plat_ast::Type::Int64 => "Int64".to_string(),
-        plat_ast::Type::Int8 => "Int8".to_string(),
-        plat_ast::Type::Int16 => "Int16".to_string(),
-        plat_ast::Type::Float32 => "Float32".to_string(),
-        plat_ast::Type::Float64 => "Float64".to_string(),
-        plat_ast::Type::Float8 => "Float8".to_string(),
-        plat_ast::Type::Float16 => "Float16".to_string(),
-        plat_ast::Type::Bool => "Bool".to_string(),
-        plat_ast::Type::String => "String".to_string(),
-        plat_ast::Type::List(inner) => format!("List[{}]", type_to_string(inner)),
-        plat_ast::Type::Dict(key, value) => {
+        plat_ast::Type::Int32(_) => "Int32".to_string(),
+        plat_ast::Type::Int64(_) => "Int64".to_string(),
+        plat_ast::Type::Int8(_) => "Int8".to_string(),
+        plat_ast::Type::Int16(_) => "Int16".to_string(),
+        plat_ast::Type::Float32(_) => "Float32".to_string(),
+        plat_ast::Type::Float64(_) => "Float64".to_string(),
+        plat_ast::Type::Float8(_) => "Float8".to_string(),
+        plat_ast::Type::Float16(_) => "Float16".to_string(),
+        plat_ast::Type::Bool(_) => "Bool".to_string(),
+        plat_ast::Type::String(_) => "String".to_string(),
+        plat_ast::Type::List(inner, _) => format!("List[{}]", type_to_string(inner)),
+        plat_ast::Type::Dict(key, value, _) => {
             format!("Dict[{}, {}]", type_to_string(key), type_to_string(value))
         }
-        plat_ast::Type::Set(inner) => format!("Set[{}]", type_to_string(inner)),
-        plat_ast::Type::Named(name, params) => {
+        plat_ast::Type::Set(inner, _) => format!("Set[{}]", type_to_string(inner)),
+        plat_ast::Type::Named(name, params, _) => {
             if params.is_empty() {
                 name.clone()
             } else {

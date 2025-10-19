@@ -37,10 +37,10 @@ mod tests {
         assert_eq!(func.name, "add");
         assert_eq!(func.params.len(), 2);
         assert_eq!(func.params[0].name, "x");
-        assert_eq!(func.params[0].ty, Type::Int32);
+        assert!(matches!(func.params[0].ty, Type::Int32(_)));
         assert_eq!(func.params[1].name, "y");
-        assert_eq!(func.params[1].ty, Type::Int32);
-        assert_eq!(func.return_type, Some(Type::Int32));
+        assert!(matches!(func.params[1].ty, Type::Int32(_)));
+        assert!(matches!(func.return_type, Some(Type::Int32(_))));
     }
 
     // FIXME: Outdated test - type annotations are now mandatory
@@ -421,12 +421,12 @@ mod tests {
 
         assert_eq!(enum_decl.variants[1].name, "Move");
         assert_eq!(enum_decl.variants[1].fields.len(), 2);
-        assert_eq!(enum_decl.variants[1].fields[0], Type::Int32);
-        assert_eq!(enum_decl.variants[1].fields[1], Type::Int32);
+        assert!(matches!(enum_decl.variants[1].fields[0], Type::Int32(_)));
+        assert!(matches!(enum_decl.variants[1].fields[1], Type::Int32(_)));
 
         assert_eq!(enum_decl.variants[2].name, "Write");
         assert_eq!(enum_decl.variants[2].fields.len(), 1);
-        assert_eq!(enum_decl.variants[2].fields[0], Type::String);
+        assert!(matches!(enum_decl.variants[2].fields[0], Type::String(_)));
     }
 
     #[test]
@@ -476,7 +476,7 @@ mod tests {
 
         assert_eq!(enum_decl.methods[0].name, "is_quit");
         assert_eq!(enum_decl.methods[0].is_mutable, false);
-        assert_eq!(enum_decl.methods[0].return_type, Some(Type::Bool));
+        assert!(matches!(enum_decl.methods[0].return_type, Some(Type::Bool(_))));
 
         assert_eq!(enum_decl.methods[1].name, "process");
         assert_eq!(enum_decl.methods[1].is_mutable, true);

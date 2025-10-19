@@ -1182,15 +1182,15 @@ impl PlatLanguageServer {
     /// Get a default value for a given type
     fn get_default_value_for_type(type_: &Type) -> String {
         match type_ {
-            Type::Int8 | Type::Int16 | Type::Int32 | Type::Int64 => "0".to_string(),
-            Type::Float8 | Type::Float16 | Type::Float32 | Type::Float64 => "0.0".to_string(),
-            Type::Bool => "false".to_string(),
-            Type::String => "\"\"".to_string(),
-            Type::List(_) => "[]".to_string(),
-            Type::Dict(_, _) => "Dict::new()".to_string(),
-            Type::Set(_) => "Set::new()".to_string(),
-            Type::Named(name, _) if name == "Option" => "Option::None".to_string(),
-            Type::Named(name, _) => {
+            Type::Int8(_) | Type::Int16(_) | Type::Int32(_) | Type::Int64(_) => "0".to_string(),
+            Type::Float8(_) | Type::Float16(_) | Type::Float32(_) | Type::Float64(_) => "0.0".to_string(),
+            Type::Bool(_) => "false".to_string(),
+            Type::String(_) => "\"\"".to_string(),
+            Type::List(_, _) => "[]".to_string(),
+            Type::Dict(_, _, _) => "Dict::new()".to_string(),
+            Type::Set(_, _) => "Set::new()".to_string(),
+            Type::Named(name, _, _) if name == "Option" => "Option::None".to_string(),
+            Type::Named(name, _, _) => {
                 // For custom types, try to use a constructor
                 format!("{}::new()", name)
             }
@@ -1308,20 +1308,20 @@ impl PlatLanguageServer {
     /// Format a type as a string
     fn format_type(ty: &Type) -> String {
         match ty {
-            Type::Int8 => "Int8".to_string(),
-            Type::Int16 => "Int16".to_string(),
-            Type::Int32 => "Int32".to_string(),
-            Type::Int64 => "Int64".to_string(),
-            Type::Float8 => "Float8".to_string(),
-            Type::Float16 => "Float16".to_string(),
-            Type::Float32 => "Float32".to_string(),
-            Type::Float64 => "Float64".to_string(),
-            Type::Bool => "Bool".to_string(),
-            Type::String => "String".to_string(),
-            Type::List(elem) => format!("List<{}>", Self::format_type(elem)),
-            Type::Dict(key, val) => format!("Dict<{}, {}>", Self::format_type(key), Self::format_type(val)),
-            Type::Set(elem) => format!("Set<{}>", Self::format_type(elem)),
-            Type::Named(name, generics) => {
+            Type::Int8(_) => "Int8".to_string(),
+            Type::Int16(_) => "Int16".to_string(),
+            Type::Int32(_) => "Int32".to_string(),
+            Type::Int64(_) => "Int64".to_string(),
+            Type::Float8(_) => "Float8".to_string(),
+            Type::Float16(_) => "Float16".to_string(),
+            Type::Float32(_) => "Float32".to_string(),
+            Type::Float64(_) => "Float64".to_string(),
+            Type::Bool(_) => "Bool".to_string(),
+            Type::String(_) => "String".to_string(),
+            Type::List(elem, _) => format!("List<{}>", Self::format_type(elem)),
+            Type::Dict(key, val, _) => format!("Dict<{}, {}>", Self::format_type(key), Self::format_type(val)),
+            Type::Set(elem, _) => format!("Set<{}>", Self::format_type(elem)),
+            Type::Named(name, generics, _) => {
                 if generics.is_empty() {
                     name.clone()
                 } else {
@@ -1521,22 +1521,22 @@ impl PlatLanguageServer {
 /// Simple type formatting for completion details
 fn format_type_simple(ty: &Type) -> String {
     match ty {
-        Type::Int8 => "Int8".to_string(),
-        Type::Int16 => "Int16".to_string(),
-        Type::Int32 => "Int32".to_string(),
-        Type::Int64 => "Int64".to_string(),
-        Type::Float8 => "Float8".to_string(),
-        Type::Float16 => "Float16".to_string(),
-        Type::Float32 => "Float32".to_string(),
-        Type::Float64 => "Float64".to_string(),
-        Type::Bool => "Bool".to_string(),
-        Type::String => "String".to_string(),
-        Type::List(elem_ty) => format!("List<{}>", format_type_simple(elem_ty)),
-        Type::Dict(key_ty, val_ty) => {
+        Type::Int8(_) => "Int8".to_string(),
+        Type::Int16(_) => "Int16".to_string(),
+        Type::Int32(_) => "Int32".to_string(),
+        Type::Int64(_) => "Int64".to_string(),
+        Type::Float8(_) => "Float8".to_string(),
+        Type::Float16(_) => "Float16".to_string(),
+        Type::Float32(_) => "Float32".to_string(),
+        Type::Float64(_) => "Float64".to_string(),
+        Type::Bool(_) => "Bool".to_string(),
+        Type::String(_) => "String".to_string(),
+        Type::List(elem_ty, _) => format!("List<{}>", format_type_simple(elem_ty)),
+        Type::Dict(key_ty, val_ty, _) => {
             format!("Dict<{}, {}>", format_type_simple(key_ty), format_type_simple(val_ty))
         }
-        Type::Set(elem_ty) => format!("Set<{}>", format_type_simple(elem_ty)),
-        Type::Named(name, _) => name.clone(),
+        Type::Set(elem_ty, _) => format!("Set<{}>", format_type_simple(elem_ty)),
+        Type::Named(name, _, _) => name.clone(),
     }
 }
 
@@ -3922,17 +3922,17 @@ impl TypeMismatchFinder {
 
     fn type_to_string(&self, ty: &Type) -> String {
         match ty {
-            Type::Bool => "Bool".to_string(),
-            Type::Int8 => "Int8".to_string(),
-            Type::Int16 => "Int16".to_string(),
-            Type::Int32 => "Int32".to_string(),
-            Type::Int64 => "Int64".to_string(),
-            Type::Float8 => "Float8".to_string(),
-            Type::Float16 => "Float16".to_string(),
-            Type::Float32 => "Float32".to_string(),
-            Type::Float64 => "Float64".to_string(),
-            Type::String => "String".to_string(),
-            Type::Named(name, _type_args) => name.clone(),
+            Type::Bool(_) => "Bool".to_string(),
+            Type::Int8(_) => "Int8".to_string(),
+            Type::Int16(_) => "Int16".to_string(),
+            Type::Int32(_) => "Int32".to_string(),
+            Type::Int64(_) => "Int64".to_string(),
+            Type::Float8(_) => "Float8".to_string(),
+            Type::Float16(_) => "Float16".to_string(),
+            Type::Float32(_) => "Float32".to_string(),
+            Type::Float64(_) => "Float64".to_string(),
+            Type::String(_) => "String".to_string(),
+            Type::Named(name, _type_args, _) => name.clone(),
             _ => String::new(),  // Skip complex types for now
         }
     }
@@ -4710,22 +4710,22 @@ impl InlineVariableFinder {
 
     fn type_to_string(ty: &Type) -> String {
         match ty {
-            Type::Int8 => "Int8".to_string(),
-            Type::Int16 => "Int16".to_string(),
-            Type::Int32 => "Int32".to_string(),
-            Type::Int64 => "Int64".to_string(),
-            Type::Float8 => "Float8".to_string(),
-            Type::Float16 => "Float16".to_string(),
-            Type::Float32 => "Float32".to_string(),
-            Type::Float64 => "Float64".to_string(),
-            Type::String => "String".to_string(),
-            Type::Bool => "Bool".to_string(),
-            Type::Named(name, _) => name.clone(),
-            Type::List(elem_ty) => format!("List<{}>", Self::type_to_string(elem_ty)),
-            Type::Dict(key_ty, val_ty) => {
+            Type::Int8(_) => "Int8".to_string(),
+            Type::Int16(_) => "Int16".to_string(),
+            Type::Int32(_) => "Int32".to_string(),
+            Type::Int64(_) => "Int64".to_string(),
+            Type::Float8(_) => "Float8".to_string(),
+            Type::Float16(_) => "Float16".to_string(),
+            Type::Float32(_) => "Float32".to_string(),
+            Type::Float64(_) => "Float64".to_string(),
+            Type::String(_) => "String".to_string(),
+            Type::Bool(_) => "Bool".to_string(),
+            Type::Named(name, _, _) => name.clone(),
+            Type::List(elem_ty, _) => format!("List<{}>", Self::type_to_string(elem_ty)),
+            Type::Dict(key_ty, val_ty, _) => {
                 format!("Dict<{}, {}>", Self::type_to_string(key_ty), Self::type_to_string(val_ty))
             }
-            Type::Set(elem_ty) => format!("Set<{}>", Self::type_to_string(elem_ty)),
+            Type::Set(elem_ty, _) => format!("Set<{}>", Self::type_to_string(elem_ty)),
         }
     }
 
@@ -5536,26 +5536,26 @@ impl HoverInfoBuilder {
 
     fn format_type(ty: &Type) -> String {
         match ty {
-            Type::Int8 => "Int8".to_string(),
-            Type::Int16 => "Int16".to_string(),
-            Type::Int32 => "Int32".to_string(),
-            Type::Int64 => "Int64".to_string(),
-            Type::Float8 => "Float8".to_string(),
-            Type::Float16 => "Float16".to_string(),
-            Type::Float32 => "Float32".to_string(),
-            Type::Float64 => "Float64".to_string(),
-            Type::Bool => "Bool".to_string(),
-            Type::String => "String".to_string(),
-            Type::List(elem_ty) => {
+            Type::Int8(_) => "Int8".to_string(),
+            Type::Int16(_) => "Int16".to_string(),
+            Type::Int32(_) => "Int32".to_string(),
+            Type::Int64(_) => "Int64".to_string(),
+            Type::Float8(_) => "Float8".to_string(),
+            Type::Float16(_) => "Float16".to_string(),
+            Type::Float32(_) => "Float32".to_string(),
+            Type::Float64(_) => "Float64".to_string(),
+            Type::Bool(_) => "Bool".to_string(),
+            Type::String(_) => "String".to_string(),
+            Type::List(elem_ty, _) => {
                 format!("List<{}>", Self::format_type(elem_ty))
             }
-            Type::Dict(key_ty, val_ty) => {
+            Type::Dict(key_ty, val_ty, _) => {
                 format!("Dict<{}, {}>", Self::format_type(key_ty), Self::format_type(val_ty))
             }
-            Type::Set(elem_ty) => {
+            Type::Set(elem_ty, _) => {
                 format!("Set<{}>", Self::format_type(elem_ty))
             }
-            Type::Named(name, type_args) => {
+            Type::Named(name, type_args, _) => {
                 if type_args.is_empty() {
                     name.clone()
                 } else {
@@ -5961,26 +5961,26 @@ impl SignatureHelpBuilder {
 
     fn format_type(ty: &Type) -> String {
         match ty {
-            Type::Int8 => "Int8".to_string(),
-            Type::Int16 => "Int16".to_string(),
-            Type::Int32 => "Int32".to_string(),
-            Type::Int64 => "Int64".to_string(),
-            Type::Float8 => "Float8".to_string(),
-            Type::Float16 => "Float16".to_string(),
-            Type::Float32 => "Float32".to_string(),
-            Type::Float64 => "Float64".to_string(),
-            Type::Bool => "Bool".to_string(),
-            Type::String => "String".to_string(),
-            Type::List(elem_ty) => {
+            Type::Int8(_) => "Int8".to_string(),
+            Type::Int16(_) => "Int16".to_string(),
+            Type::Int32(_) => "Int32".to_string(),
+            Type::Int64(_) => "Int64".to_string(),
+            Type::Float8(_) => "Float8".to_string(),
+            Type::Float16(_) => "Float16".to_string(),
+            Type::Float32(_) => "Float32".to_string(),
+            Type::Float64(_) => "Float64".to_string(),
+            Type::Bool(_) => "Bool".to_string(),
+            Type::String(_) => "String".to_string(),
+            Type::List(elem_ty, _) => {
                 format!("List<{}>", Self::format_type(elem_ty))
             }
-            Type::Dict(key_ty, val_ty) => {
+            Type::Dict(key_ty, val_ty, _) => {
                 format!("Dict<{}, {}>", Self::format_type(key_ty), Self::format_type(val_ty))
             }
-            Type::Set(elem_ty) => {
+            Type::Set(elem_ty, _) => {
                 format!("Set<{}>", Self::format_type(elem_ty))
             }
-            Type::Named(name, type_args) => {
+            Type::Named(name, type_args, _) => {
                 if type_args.is_empty() {
                     name.clone()
                 } else {

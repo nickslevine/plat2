@@ -83,20 +83,42 @@ pub struct Parameter {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Type {
-    Bool,
-    Int8,
-    Int16,
-    Int32,
-    Int64,
-    Float8,
-    Float16,
-    Float32,
-    Float64,
-    String,
-    List(Box<Type>),
-    Dict(Box<Type>, Box<Type>), // Key type, Value type
-    Set(Box<Type>), // Element type
-    Named(String, Vec<Type>), // e.g., Option<T>, Message
+    Bool(Span),
+    Int8(Span),
+    Int16(Span),
+    Int32(Span),
+    Int64(Span),
+    Float8(Span),
+    Float16(Span),
+    Float32(Span),
+    Float64(Span),
+    String(Span),
+    List(Box<Type>, Span),
+    Dict(Box<Type>, Box<Type>, Span), // Key type, Value type, span
+    Set(Box<Type>, Span), // Element type, span
+    Named(String, Vec<Type>, Span), // e.g., Option<T>, Message
+}
+
+impl Type {
+    /// Get the span of this type
+    pub fn span(&self) -> Span {
+        match self {
+            Type::Bool(span) => *span,
+            Type::Int8(span) => *span,
+            Type::Int16(span) => *span,
+            Type::Int32(span) => *span,
+            Type::Int64(span) => *span,
+            Type::Float8(span) => *span,
+            Type::Float16(span) => *span,
+            Type::Float32(span) => *span,
+            Type::Float64(span) => *span,
+            Type::String(span) => *span,
+            Type::List(_, span) => *span,
+            Type::Dict(_, _, span) => *span,
+            Type::Set(_, span) => *span,
+            Type::Named(_, _, span) => *span,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -146,20 +146,20 @@ impl CodeGenerator {
                         if binding_name == name {
                             // Found the binding, convert its type
                             return match binding_type {
-                                AstType::Bool => VariableType::Bool,
-                                AstType::Int8 => VariableType::Int8,
-                                AstType::Int16 => VariableType::Int16,
-                                AstType::Int32 => VariableType::Int32,
-                                AstType::Int64 => VariableType::Int64,
-                                AstType::Float8 => VariableType::Float8,
-                                AstType::Float16 => VariableType::Float16,
-                                AstType::Float32 => VariableType::Float32,
-                                AstType::Float64 => VariableType::Float64,
-                                AstType::String => VariableType::String,
-                                AstType::List(elem) => VariableType::Array(Box::new(VariableType::Int32)), // Simplified
-                                AstType::Dict(_, _) => VariableType::Dict,
-                                AstType::Set(_) => VariableType::Set,
-                                AstType::Named(type_name, _) => VariableType::Class(type_name.clone()),
+                                AstType::Bool(_) => VariableType::Bool,
+                                AstType::Int8(_) => VariableType::Int8,
+                                AstType::Int16(_) => VariableType::Int16,
+                                AstType::Int32(_) => VariableType::Int32,
+                                AstType::Int64(_) => VariableType::Int64,
+                                AstType::Float8(_) => VariableType::Float8,
+                                AstType::Float16(_) => VariableType::Float16,
+                                AstType::Float32(_) => VariableType::Float32,
+                                AstType::Float64(_) => VariableType::Float64,
+                                AstType::String(_) => VariableType::String,
+                                AstType::List(elem, _) => VariableType::Array(Box::new(VariableType::Int32)), // Simplified
+                                AstType::Dict(_, _, _) => VariableType::Dict,
+                                AstType::Set(_, _) => VariableType::Set,
+                                AstType::Named(type_name, _, _) => VariableType::Class(type_name.clone()),
                             };
                         }
                     }
@@ -250,16 +250,16 @@ impl CodeGenerator {
                             // Find the field in class metadata
                             if let Some(field) = metadata.fields.iter().find(|f| f.name == *member) {
                                 // Check if field is a List type and extract element type
-                                if let AstType::List(element_ast_type) = &field.ty {
+                                if let AstType::List(element_ast_type, _) = &field.ty {
                                     // Convert element type to VariableType
                                     match element_ast_type.as_ref() {
-                                        AstType::Int32 => return VariableType::Int32,
-                                        AstType::Int64 => return VariableType::Int64,
-                                        AstType::Float32 => return VariableType::Float32,
-                                        AstType::Float64 => return VariableType::Float64,
-                                        AstType::String => return VariableType::String,
-                                        AstType::Bool => return VariableType::Bool,
-                                        AstType::Named(class_name, _) => return VariableType::Class(class_name.clone()),
+                                        AstType::Int32(_) => return VariableType::Int32,
+                                        AstType::Int64(_) => return VariableType::Int64,
+                                        AstType::Float32(_) => return VariableType::Float32,
+                                        AstType::Float64(_) => return VariableType::Float64,
+                                        AstType::String(_) => return VariableType::String,
+                                        AstType::Bool(_) => return VariableType::Bool,
+                                        AstType::Named(class_name, _, _) => return VariableType::Class(class_name.clone()),
                                         _ => {}
                                     }
                                 }
@@ -355,20 +355,20 @@ impl CodeGenerator {
                 Statement::Let { name, ty, .. } | Statement::Var { name, ty, .. } => {
                     // Track locally declared variables - use simplified type mapping
                     let var_type = match ty {
-                        AstType::Bool => VariableType::Bool,
-                        AstType::Int8 => VariableType::Int8,
-                        AstType::Int16 => VariableType::Int16,
-                        AstType::Int32 => VariableType::Int32,
-                        AstType::Int64 => VariableType::Int64,
-                        AstType::Float8 => VariableType::Float8,
-                        AstType::Float16 => VariableType::Float16,
-                        AstType::Float32 => VariableType::Float32,
-                        AstType::Float64 => VariableType::Float64,
-                        AstType::String => VariableType::String,
-                        AstType::List(elem) => VariableType::Array(Box::new(Self::ast_to_var_type_simple(elem))),
-                        AstType::Dict(_, _) => VariableType::Dict,
-                        AstType::Set(_) => VariableType::Set,
-                        AstType::Named(name, _) => {
+                        AstType::Bool(_) => VariableType::Bool,
+                        AstType::Int8(_) => VariableType::Int8,
+                        AstType::Int16(_) => VariableType::Int16,
+                        AstType::Int32(_) => VariableType::Int32,
+                        AstType::Int64(_) => VariableType::Int64,
+                        AstType::Float8(_) => VariableType::Float8,
+                        AstType::Float16(_) => VariableType::Float16,
+                        AstType::Float32(_) => VariableType::Float32,
+                        AstType::Float64(_) => VariableType::Float64,
+                        AstType::String(_) => VariableType::String,
+                        AstType::List(elem, _) => VariableType::Array(Box::new(Self::ast_to_var_type_simple(elem))),
+                        AstType::Dict(_, _, _) => VariableType::Dict,
+                        AstType::Set(_, _) => VariableType::Set,
+                        AstType::Named(name, _, _) => {
                             if name.starts_with(char::is_uppercase) {
                                 VariableType::Class(name.clone())
                             } else {
@@ -398,20 +398,20 @@ impl CodeGenerator {
             match stmt {
                 Statement::Let { name, ty, .. } | Statement::Var { name, ty, .. } => {
                     let var_type = match ty {
-                        AstType::Bool => VariableType::Bool,
-                        AstType::Int8 => VariableType::Int8,
-                        AstType::Int16 => VariableType::Int16,
-                        AstType::Int32 => VariableType::Int32,
-                        AstType::Int64 => VariableType::Int64,
-                        AstType::Float8 => VariableType::Float8,
-                        AstType::Float16 => VariableType::Float16,
-                        AstType::Float32 => VariableType::Float32,
-                        AstType::Float64 => VariableType::Float64,
-                        AstType::String => VariableType::String,
-                        AstType::List(elem) => VariableType::Array(Box::new(Self::ast_to_var_type_simple(elem))),
-                        AstType::Dict(_, _) => VariableType::Dict,
-                        AstType::Set(_) => VariableType::Set,
-                        AstType::Named(name, _) => {
+                        AstType::Bool(_) => VariableType::Bool,
+                        AstType::Int8(_) => VariableType::Int8,
+                        AstType::Int16(_) => VariableType::Int16,
+                        AstType::Int32(_) => VariableType::Int32,
+                        AstType::Int64(_) => VariableType::Int64,
+                        AstType::Float8(_) => VariableType::Float8,
+                        AstType::Float16(_) => VariableType::Float16,
+                        AstType::Float32(_) => VariableType::Float32,
+                        AstType::Float64(_) => VariableType::Float64,
+                        AstType::String(_) => VariableType::String,
+                        AstType::List(elem, _) => VariableType::Array(Box::new(Self::ast_to_var_type_simple(elem))),
+                        AstType::Dict(_, _, _) => VariableType::Dict,
+                        AstType::Set(_, _) => VariableType::Set,
+                        AstType::Named(name, _, _) => {
                             if name.starts_with(char::is_uppercase) {
                                 VariableType::Class(name.clone())
                             } else {
@@ -482,10 +482,10 @@ impl CodeGenerator {
     /// Helper to convert AstType to VariableType (simplified version without type alias resolution)
     fn ast_to_var_type_simple(ty: &AstType) -> VariableType {
         match ty {
-            AstType::Bool => VariableType::Bool,
-            AstType::Int32 => VariableType::Int32,
-            AstType::Int64 => VariableType::Int64,
-            AstType::String => VariableType::String,
+            AstType::Bool(_) => VariableType::Bool,
+            AstType::Int32(_) => VariableType::Int32,
+            AstType::Int64(_) => VariableType::Int64,
+            AstType::String(_) => VariableType::String,
             _ => VariableType::Int32,
         }
     }
@@ -688,7 +688,7 @@ impl CodeGenerator {
         ty: &AstType
     ) -> AstType {
         match ty {
-            AstType::Named(name, type_params) if type_params.is_empty() => {
+            AstType::Named(name, type_params, _) if type_params.is_empty() => {
                 // Check if this is a newtype first (resolve to underlying type)
                 if let Some(resolved) = newtypes.get(name) {
                     // Recursively resolve in case of chained newtypes/aliases
@@ -709,7 +709,7 @@ impl CodeGenerator {
     /// Static version of resolve_type_alias for use in helper methods
     fn resolve_type_alias_static(type_aliases: &HashMap<String, AstType>, ty: &AstType) -> AstType {
         match ty {
-            AstType::Named(name, type_params) if type_params.is_empty() => {
+            AstType::Named(name, type_params, _) if type_params.is_empty() => {
                 // Check if this is a type alias
                 if let Some(resolved) = type_aliases.get(name) {
                     // Recursively resolve in case of chained aliases
@@ -726,20 +726,20 @@ impl CodeGenerator {
     fn ast_type_to_cranelift(&self, ty: &AstType) -> Type {
         let resolved_ty = self.resolve_type_alias(ty);
         match resolved_ty {
-            AstType::String => I64,
-            AstType::Int64 => I64,
-            AstType::Float64 => F64,
-            AstType::List(_) => I64,
-            AstType::Dict(_, _) => I64,
-            AstType::Set(_) => I64,
-            AstType::Named(_, _) => I64, // Custom types (classes, enums) are pointers
-            AstType::Bool => I32, // Booleans are I32
-            AstType::Int8 => I8,
-            AstType::Int16 => I16,
-            AstType::Int32 => I32,
-            AstType::Float8 => F32, // Cranelift doesn't support 8-bit floats, use F32
-            AstType::Float16 => F32, // Cranelift doesn't support 16-bit floats, use F32
-            AstType::Float32 => F32,
+            AstType::String(_) => I64,
+            AstType::Int64(_) => I64,
+            AstType::Float64(_) => F64,
+            AstType::List(_, _) => I64,
+            AstType::Dict(_, _, _) => I64,
+            AstType::Set(_, _) => I64,
+            AstType::Named(_, _, _) => I64, // Custom types (classes, enums) are pointers
+            AstType::Bool(_) => I32, // Booleans are I32
+            AstType::Int8(_) => I8,
+            AstType::Int16(_) => I16,
+            AstType::Int32(_) => I32,
+            AstType::Float8(_) => F32, // Cranelift doesn't support 8-bit floats, use F32
+            AstType::Float16(_) => F32, // Cranelift doesn't support 16-bit floats, use F32
+            AstType::Float32(_) => F32,
         }
     }
 
@@ -779,7 +779,7 @@ impl CodeGenerator {
     fn ast_type_to_variable_type_with_specialization(type_aliases: &HashMap<String, AstType>, ty: &AstType) -> VariableType {
         let resolved_ty = Self::resolve_type_alias_static(type_aliases, ty);
         match &resolved_ty {
-            AstType::Named(type_name, type_args) if !type_args.is_empty() => {
+            AstType::Named(type_name, type_args, _) if !type_args.is_empty() => {
                 // Special case: Task<T> should be VariableType::Task, not Class
                 if type_name == "Task" && type_args.len() == 1 {
                     let inner_var_type = Self::ast_type_to_variable_type_static(type_aliases, &type_args[0]);
@@ -809,23 +809,23 @@ impl CodeGenerator {
 
     fn ast_type_to_hir_type(ast_ty: &AstType) -> HirType {
         match ast_ty {
-            AstType::Bool => HirType::Bool,
-            AstType::Int8 => HirType::Int8,
-            AstType::Int16 => HirType::Int16,
-            AstType::Int32 => HirType::Int32,
-            AstType::Int64 => HirType::Int64,
-            AstType::Float8 => HirType::Float8,
-            AstType::Float16 => HirType::Float16,
-            AstType::Float32 => HirType::Float32,
-            AstType::Float64 => HirType::Float64,
-            AstType::String => HirType::String,
-            AstType::List(inner) => HirType::List(Box::new(Self::ast_type_to_hir_type(inner))),
-            AstType::Dict(k, v) => HirType::Dict(
+            AstType::Bool(_) => HirType::Bool,
+            AstType::Int8(_) => HirType::Int8,
+            AstType::Int16(_) => HirType::Int16,
+            AstType::Int32(_) => HirType::Int32,
+            AstType::Int64(_) => HirType::Int64,
+            AstType::Float8(_) => HirType::Float8,
+            AstType::Float16(_) => HirType::Float16,
+            AstType::Float32(_) => HirType::Float32,
+            AstType::Float64(_) => HirType::Float64,
+            AstType::String(_) => HirType::String,
+            AstType::List(inner, _) => HirType::List(Box::new(Self::ast_type_to_hir_type(inner))),
+            AstType::Dict(k, v, _) => HirType::Dict(
                 Box::new(Self::ast_type_to_hir_type(k)),
                 Box::new(Self::ast_type_to_hir_type(v))
             ),
-            AstType::Set(inner) => HirType::Set(Box::new(Self::ast_type_to_hir_type(inner))),
-            AstType::Named(name, args) => {
+            AstType::Set(inner, _) => HirType::Set(Box::new(Self::ast_type_to_hir_type(inner))),
+            AstType::Named(name, args, _) => {
                 let hir_args = args.iter().map(|arg| Self::ast_type_to_hir_type(arg)).collect();
                 HirType::Class(name.clone(), hir_args)
             }
@@ -835,23 +835,23 @@ impl CodeGenerator {
     fn ast_type_to_variable_type_static(type_aliases: &HashMap<String, AstType>, ast_type: &AstType) -> VariableType {
         let resolved_ty = Self::resolve_type_alias_static(type_aliases, ast_type);
         match resolved_ty {
-            AstType::Bool => VariableType::Bool,
-            AstType::Int8 => VariableType::Int8,
-            AstType::Int16 => VariableType::Int16,
-            AstType::Int32 => VariableType::Int32,
-            AstType::Int64 => VariableType::Int64,
-            AstType::Float8 => VariableType::Float8,
-            AstType::Float16 => VariableType::Float16,
-            AstType::Float32 => VariableType::Float32,
-            AstType::Float64 => VariableType::Float64,
-            AstType::String => VariableType::String,
-            AstType::List(element_type) => {
+            AstType::Bool(_) => VariableType::Bool,
+            AstType::Int8(_) => VariableType::Int8,
+            AstType::Int16(_) => VariableType::Int16,
+            AstType::Int32(_) => VariableType::Int32,
+            AstType::Int64(_) => VariableType::Int64,
+            AstType::Float8(_) => VariableType::Float8,
+            AstType::Float16(_) => VariableType::Float16,
+            AstType::Float32(_) => VariableType::Float32,
+            AstType::Float64(_) => VariableType::Float64,
+            AstType::String(_) => VariableType::String,
+            AstType::List(element_type, _) => {
                 let element_var_type = Self::ast_type_to_variable_type_static(type_aliases, &element_type);
                 VariableType::Array(Box::new(element_var_type))
             }
-            AstType::Dict(_, _) => VariableType::Dict,
-            AstType::Set(_) => VariableType::Set,
-            AstType::Named(type_name, type_params) => {
+            AstType::Dict(_, _, _) => VariableType::Dict,
+            AstType::Set(_, _) => VariableType::Set,
+            AstType::Named(type_name, type_params, _) => {
                 // Check if this is a Task<T> type
                 if type_name == "Task" && type_params.len() == 1 {
                     let inner_var_type = Self::ast_type_to_variable_type_static(type_aliases, &type_params[0]);
@@ -1172,7 +1172,7 @@ impl CodeGenerator {
 
         // Add return type if present (None means Unit/void)
         if let Some(ret_ty) = return_type {
-            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![]) {
+            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![], Span::new(0, 0)) {
                 let return_cranelift = self.ast_type_to_cranelift(ret_ty);
                 sig.returns.push(AbiParam::new(return_cranelift));
             }
@@ -1199,7 +1199,7 @@ impl CodeGenerator {
 
         // Add return type if present (None means Unit/void)
         if let Some(ret_ty) = return_type {
-            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![]) {
+            if *ret_ty != ast::Type::Named("Unit".to_string(), vec![], Span::new(0, 0)) {
                 let return_cranelift = self.ast_type_to_cranelift(ret_ty);
                 sig.returns.push(AbiParam::new(return_cranelift));
             }
@@ -1272,20 +1272,20 @@ impl CodeGenerator {
 
                     // Determine Cranelift type and size for this field
                     let (cranelift_type, size, alignment) = match &substituted_type {
-                        AstType::String => (I64, 8, 8),
-                        AstType::Int64 => (I64, 8, 8),
-                        AstType::Float64 => (F64, 8, 8),
-                        AstType::List(_) => (I64, 8, 8),
-                        AstType::Dict(_, _) => (I64, 8, 8),
-                        AstType::Set(_) => (I64, 8, 8),
-                        AstType::Named(_, _) => (I64, 8, 8), // Custom types are pointers
-                        AstType::Int8 => (I8, 1, 1),
-                        AstType::Int16 => (I16, 2, 2),
-                        AstType::Int32 => (I32, 4, 4),
-                        AstType::Float8 => (F32, 4, 4),
-                        AstType::Float16 => (F32, 4, 4),
-                        AstType::Float32 => (F32, 4, 4),
-                        AstType::Bool => (I32, 4, 4),
+                        AstType::String(_) => (I64, 8, 8),
+                        AstType::Int64(_) => (I64, 8, 8),
+                        AstType::Float64(_) => (F64, 8, 8),
+                        AstType::List(_, _) => (I64, 8, 8),
+                        AstType::Dict(_, _, _) => (I64, 8, 8),
+                        AstType::Set(_, _) => (I64, 8, 8),
+                        AstType::Named(_, _, _) => (I64, 8, 8), // Custom types are pointers
+                        AstType::Int8(_) => (I8, 1, 1),
+                        AstType::Int16(_) => (I16, 2, 2),
+                        AstType::Int32(_) => (I32, 4, 4),
+                        AstType::Float8(_) => (F32, 4, 4),
+                        AstType::Float16(_) => (F32, 4, 4),
+                        AstType::Float32(_) => (F32, 4, 4),
+                        AstType::Bool(_) => (I32, 4, 4),
                     };
 
                     // Align the offset
@@ -1391,20 +1391,20 @@ impl CodeGenerator {
         for field in &class_decl.fields {
             // Determine Cranelift type and size for this field
             let (cranelift_type, size, alignment) = match &field.ty {
-                AstType::String => (I64, 8, 8),
-                AstType::Int64 => (I64, 8, 8),
-                AstType::Float64 => (F64, 8, 8),
-                AstType::List(_) => (I64, 8, 8),
-                AstType::Dict(_, _) => (I64, 8, 8),
-                AstType::Set(_) => (I64, 8, 8),
-                AstType::Named(_, _) => (I64, 8, 8), // Custom types are pointers
-                AstType::Int8 => (I8, 1, 1),
-                AstType::Int16 => (I16, 2, 2),
-                AstType::Int32 => (I32, 4, 4),
-                AstType::Float8 => (F32, 4, 4), // Using F32 for 8-bit float
-                AstType::Float16 => (F32, 4, 4), // Using F32 for 16-bit float
-                AstType::Float32 => (F32, 4, 4),
-                AstType::Bool => (I32, 4, 4),
+                AstType::String(_) => (I64, 8, 8),
+                AstType::Int64(_) => (I64, 8, 8),
+                AstType::Float64(_) => (F64, 8, 8),
+                AstType::List(_, _) => (I64, 8, 8),
+                AstType::Dict(_, _, _) => (I64, 8, 8),
+                AstType::Set(_, _) => (I64, 8, 8),
+                AstType::Named(_, _, _) => (I64, 8, 8), // Custom types are pointers
+                AstType::Int8(_) => (I8, 1, 1),
+                AstType::Int16(_) => (I16, 2, 2),
+                AstType::Int32(_) => (I32, 4, 4),
+                AstType::Float8(_) => (F32, 4, 4), // Using F32 for 8-bit float
+                AstType::Float16(_) => (F32, 4, 4), // Using F32 for 16-bit float
+                AstType::Float32(_) => (F32, 4, 4),
+                AstType::Bool(_) => (I32, 4, 4),
             };
 
             // Align the offset
@@ -2702,65 +2702,66 @@ impl CodeGenerator {
     /// Convert HirType to AST Type
     fn hir_type_to_ast_type(hir_ty: &HirType) -> AstType {
         match hir_ty {
-            HirType::Bool => AstType::Bool,
-            HirType::Int8 => AstType::Int8,
-            HirType::Int16 => AstType::Int16,
-            HirType::Int32 => AstType::Int32,
-            HirType::Int64 => AstType::Int64,
-            HirType::Float8 => AstType::Float8,
-            HirType::Float16 => AstType::Float16,
-            HirType::Float32 => AstType::Float32,
-            HirType::Float64 => AstType::Float64,
-            HirType::String => AstType::String,
-            HirType::List(inner) => AstType::List(Box::new(Self::hir_type_to_ast_type(inner))),
+            HirType::Bool => AstType::Bool(Span::new(0, 0)),
+            HirType::Int8 => AstType::Int8(Span::new(0, 0)),
+            HirType::Int16 => AstType::Int16(Span::new(0, 0)),
+            HirType::Int32 => AstType::Int32(Span::new(0, 0)),
+            HirType::Int64 => AstType::Int64(Span::new(0, 0)),
+            HirType::Float8 => AstType::Float8(Span::new(0, 0)),
+            HirType::Float16 => AstType::Float16(Span::new(0, 0)),
+            HirType::Float32 => AstType::Float32(Span::new(0, 0)),
+            HirType::Float64 => AstType::Float64(Span::new(0, 0)),
+            HirType::String => AstType::String(Span::new(0, 0)),
+            HirType::List(inner) => AstType::List(Box::new(Self::hir_type_to_ast_type(inner)), Span::new(0, 0)),
             HirType::Dict(k, v) => AstType::Dict(
                 Box::new(Self::hir_type_to_ast_type(k)),
-                Box::new(Self::hir_type_to_ast_type(v))
+                Box::new(Self::hir_type_to_ast_type(v)),
+                Span::new(0, 0)
             ),
-            HirType::Set(inner) => AstType::Set(Box::new(Self::hir_type_to_ast_type(inner))),
+            HirType::Set(inner) => AstType::Set(Box::new(Self::hir_type_to_ast_type(inner)), Span::new(0, 0)),
             HirType::Enum(name, type_args) => {
                 let args = type_args.iter().map(|arg| Self::hir_type_to_ast_type(arg)).collect();
-                AstType::Named(name.clone(), args)
+                AstType::Named(name.clone(), args, Span::new(0, 0))
             }
             HirType::Class(name, type_args) => {
                 let args = type_args.iter().map(|arg| Self::hir_type_to_ast_type(arg)).collect();
-                AstType::Named(name.clone(), args)
+                AstType::Named(name.clone(), args, Span::new(0, 0))
             }
-            HirType::TypeParameter(name) => AstType::Named(name.clone(), vec![]),
-            HirType::Newtype(name) => AstType::Named(name.clone(), vec![]),
+            HirType::TypeParameter(name) => AstType::Named(name.clone(), vec![], Span::new(0, 0)),
+            HirType::Newtype(name) => AstType::Named(name.clone(), vec![], Span::new(0, 0)),
             HirType::Task(inner) => {
                 let args = vec![Self::hir_type_to_ast_type(inner)];
-                AstType::Named("Task".to_string(), args)
+                AstType::Named("Task".to_string(), args, Span::new(0, 0))
             }
             HirType::Channel(inner) => {
                 let args = vec![Self::hir_type_to_ast_type(inner)];
-                AstType::Named("Channel".to_string(), args)
+                AstType::Named("Channel".to_string(), args, Span::new(0, 0))
             }
-            HirType::Unit => AstType::Named("Unit".to_string(), vec![]),
-            HirType::Never => AstType::Named("Never".to_string(), vec![]),
+            HirType::Unit => AstType::Named("Unit".to_string(), vec![], Span::new(0, 0)),
+            HirType::Never => AstType::Named("Never".to_string(), vec![], Span::new(0, 0)),
         }
     }
 
     /// Convert AST Type to HIR Type (simplified version without full context)
     fn ast_type_to_hir_type_simple(ast_ty: &AstType) -> HirType {
         match ast_ty {
-            AstType::Bool => HirType::Bool,
-            AstType::Int8 => HirType::Int8,
-            AstType::Int16 => HirType::Int16,
-            AstType::Int32 => HirType::Int32,
-            AstType::Int64 => HirType::Int64,
-            AstType::Float8 => HirType::Float8,
-            AstType::Float16 => HirType::Float16,
-            AstType::Float32 => HirType::Float32,
-            AstType::Float64 => HirType::Float64,
-            AstType::String => HirType::String,
-            AstType::List(inner) => HirType::List(Box::new(Self::ast_type_to_hir_type_simple(inner))),
-            AstType::Dict(k, v) => HirType::Dict(
+            AstType::Bool(_) => HirType::Bool,
+            AstType::Int8(_) => HirType::Int8,
+            AstType::Int16(_) => HirType::Int16,
+            AstType::Int32(_) => HirType::Int32,
+            AstType::Int64(_) => HirType::Int64,
+            AstType::Float8(_) => HirType::Float8,
+            AstType::Float16(_) => HirType::Float16,
+            AstType::Float32(_) => HirType::Float32,
+            AstType::Float64(_) => HirType::Float64,
+            AstType::String(_) => HirType::String,
+            AstType::List(inner, _) => HirType::List(Box::new(Self::ast_type_to_hir_type_simple(inner))),
+            AstType::Dict(k, v, _) => HirType::Dict(
                 Box::new(Self::ast_type_to_hir_type_simple(k)),
                 Box::new(Self::ast_type_to_hir_type_simple(v))
             ),
-            AstType::Set(inner) => HirType::Set(Box::new(Self::ast_type_to_hir_type_simple(inner))),
-            AstType::Named(name, type_args) => {
+            AstType::Set(inner, _) => HirType::Set(Box::new(Self::ast_type_to_hir_type_simple(inner))),
+            AstType::Named(name, type_args, _) => {
                 // For named types, we need to determine if it's a class or enum
                 // For now, default to class with type arguments
                 let args: Vec<HirType> = type_args.iter().map(|arg| Self::ast_type_to_hir_type_simple(arg)).collect();
@@ -2790,19 +2791,20 @@ impl CodeGenerator {
     fn substitute_type_in_ast(ast_ty: &AstType, type_subst: &HashMap<String, HirType>) -> AstType {
         match ast_ty {
             // Primitive types don't need substitution
-            AstType::Bool | AstType::Int8 | AstType::Int16 | AstType::Int32 | AstType::Int64 |
-            AstType::Float8 | AstType::Float16 | AstType::Float32 | AstType::Float64 | AstType::String => ast_ty.clone(),
+            AstType::Bool(_) | AstType::Int8(_) | AstType::Int16(_) | AstType::Int32(_) | AstType::Int64(_) |
+            AstType::Float8(_) | AstType::Float16(_) | AstType::Float32(_) | AstType::Float64(_) | AstType::String(_) => ast_ty.clone(),
 
             // Recursive types
-            AstType::List(inner) => AstType::List(Box::new(Self::substitute_type_in_ast(inner, type_subst))),
-            AstType::Dict(k, v) => AstType::Dict(
+            AstType::List(inner, _) => AstType::List(Box::new(Self::substitute_type_in_ast(inner, type_subst)), Span::new(0, 0)),
+            AstType::Dict(k, v, _) => AstType::Dict(
                 Box::new(Self::substitute_type_in_ast(k, type_subst)),
-                Box::new(Self::substitute_type_in_ast(v, type_subst))
+                Box::new(Self::substitute_type_in_ast(v, type_subst)),
+                Span::new(0, 0)
             ),
-            AstType::Set(inner) => AstType::Set(Box::new(Self::substitute_type_in_ast(inner, type_subst))),
+            AstType::Set(inner, _) => AstType::Set(Box::new(Self::substitute_type_in_ast(inner, type_subst)), Span::new(0, 0)),
 
             // Named types: check if it's a type parameter that needs substitution
-            AstType::Named(name, args) => {
+            AstType::Named(name, args, _) => {
                 if args.is_empty() && type_subst.contains_key(name) {
                     // This is a type parameter - substitute it
                     Self::hir_type_to_ast_type(&type_subst[name])
@@ -2811,7 +2813,7 @@ impl CodeGenerator {
                     let new_args = args.iter()
                         .map(|arg| Self::substitute_type_in_ast(arg, type_subst))
                         .collect();
-                    AstType::Named(name.clone(), new_args)
+                    AstType::Named(name.clone(), new_args, Span::new(0, 0))
                 }
             }
         }
@@ -3110,7 +3112,7 @@ impl CodeGenerator {
                         // Extract exit code from Result/Option
                         // Enum layout: discriminant in high 32 bits, value in low 32 bits (for i32)
                         let return_type = function_return_type.as_ref().unwrap();
-                        let type_name = if let AstType::Named(name, _) = return_type {
+                        let type_name = if let AstType::Named(name, _, _) = return_type {
                             name.as_str()
                         } else {
                             return Err(CodegenError::UnsupportedFeature("Invalid return type".to_string()));
@@ -3160,20 +3162,20 @@ impl CodeGenerator {
                         let return_val = if let Some(expected_type) = function_return_type {
                             let actual_cranelift_type = builder.func.dfg.value_type(val);
                             let expected_cranelift_type = match expected_type {
-                                AstType::String => I64,
-                                AstType::Int64 => I64,
-                                AstType::Float64 => F64,
-                                AstType::List(_) => I64,
-                                AstType::Dict(_, _) => I64,
-                                AstType::Set(_) => I64,
-                                AstType::Named(_, _) => I64, // Custom types (classes, enums) are pointers
-                                AstType::Bool => I32, // Booleans are I32
-                                AstType::Int8 => I8,
-                                AstType::Int16 => I16,
-                                AstType::Int32 => I32,
-                                AstType::Float8 => F32,
-                                AstType::Float16 => F32,
-                                AstType::Float32 => F32,
+                                AstType::String(_) => I64,
+                                AstType::Int64(_) => I64,
+                                AstType::Float64(_) => F64,
+                                AstType::List(_, _) => I64,
+                                AstType::Dict(_, _, _) => I64,
+                                AstType::Set(_, _) => I64,
+                                AstType::Named(_, _, _) => I64, // Custom types (classes, enums) are pointers
+                                AstType::Bool(_) => I32, // Booleans are I32
+                                AstType::Int8(_) => I8,
+                                AstType::Int16(_) => I16,
+                                AstType::Int32(_) => I32,
+                                AstType::Float8(_) => F32,
+                                AstType::Float16(_) => F32,
+                                AstType::Float32(_) => F32,
                             };
 
                             // Only perform conversion if the actual types differ
@@ -3757,10 +3759,12 @@ impl CodeGenerator {
     ) -> Result<Value, CodegenError> {
         if pairs.is_empty() {
             // For empty dicts, determine type from annotation or default to string->i32
-            let (_key_type, _value_type) = if let Some(AstType::Dict(key_type, value_type)) = expected_type {
+            let default_key = AstType::String(Span::new(0, 0));
+            let default_val = AstType::Int32(Span::new(0, 0));
+            let (_key_type, _value_type) = if let Some(AstType::Dict(key_type, value_type, _)) = expected_type {
                 (key_type.as_ref(), value_type.as_ref())
             } else {
-                (&AstType::String, &AstType::Int32) // default
+                (&default_key, &default_val) // default
             };
 
             // Create empty dict
@@ -3887,10 +3891,11 @@ impl CodeGenerator {
     ) -> Result<Value, CodegenError> {
         if elements.is_empty() {
             // For empty sets, determine type from annotation or default to i32
-            let _element_type = if let Some(AstType::Set(element_type)) = expected_type {
+            let default_elem = AstType::Int32(Span::new(0, 0));
+            let _element_type = if let Some(AstType::Set(element_type, _)) = expected_type {
                 element_type.as_ref()
             } else {
-                &AstType::Int32 // default
+                &default_elem // default
             };
 
             // Create empty set
@@ -4008,7 +4013,7 @@ impl CodeGenerator {
     ) -> Result<Value, CodegenError> {
         // Determine the actual class name to use based on expected type
         // If expected type is a generic class with type arguments, use the specialized name
-        let actual_class_name = if let Some(AstType::Named(type_name, type_args)) = expected_type {
+        let actual_class_name = if let Some(AstType::Named(type_name, type_args, _)) = expected_type {
             if !type_args.is_empty() {
                 // Convert AST type arguments to HirType
                 let hir_type_args: Vec<HirType> = type_args.iter()
@@ -9697,16 +9702,16 @@ impl CodeGenerator {
                             if !binding_name.is_empty() {
                                 // Determine the Cranelift type and VariableType based on the AST type
                                 let (var_type, cranelift_type, is_string) = match binding_type {
-                                    AstType::String => (VariableType::String, I64, true),
-                                    AstType::Int32 => (VariableType::Int32, I32, false),
-                                    AstType::Int64 => (VariableType::Int64, I64, false),
-                                    AstType::Bool => (VariableType::Bool, I32, false),
-                                    AstType::Float32 => (VariableType::Float32, F32, false),
-                                    AstType::Float64 => (VariableType::Float64, F64, false),
-                                    AstType::List(_) => (VariableType::Array(Box::new(VariableType::Int32)), I64, false),
-                                    AstType::Dict(_, _) => (VariableType::Dict, I64, false),
-                                    AstType::Set(_) => (VariableType::Set, I64, false),
-                                    AstType::Named(name, _) => (VariableType::Class(name.clone()), I64, false),
+                                    AstType::String(_) => (VariableType::String, I64, true),
+                                    AstType::Int32(_) => (VariableType::Int32, I32, false),
+                                    AstType::Int64(_) => (VariableType::Int64, I64, false),
+                                    AstType::Bool(_) => (VariableType::Bool, I32, false),
+                                    AstType::Float32(_) => (VariableType::Float32, F32, false),
+                                    AstType::Float64(_) => (VariableType::Float64, F64, false),
+                                    AstType::List(_, _) => (VariableType::Array(Box::new(VariableType::Int32)), I64, false),
+                                    AstType::Dict(_, _, _) => (VariableType::Dict, I64, false),
+                                    AstType::Set(_, _) => (VariableType::Set, I64, false),
+                                    AstType::Named(name, _, _) => (VariableType::Class(name.clone()), I64, false),
                                     _ => (VariableType::Int32, I32, false), // Fallback for other types
                                 };
 
@@ -9717,8 +9722,8 @@ impl CodeGenerator {
                                 // so they always use heap format (i64 pointers)
                                 // Generic type parameters use runtime detection since they can be any type
                                 let is_always_heap = is_string || matches!(binding_type,
-                                    AstType::Int64 | AstType::Float64 |
-                                    AstType::List(_) | AstType::Dict(_, _) | AstType::Set(_)
+                                    AstType::Int64(_) | AstType::Float64(_) |
+                                    AstType::List(_, _) | AstType::Dict(_, _, _) | AstType::Set(_, _)
                                 );
                                 let field_val = if bindings.len() == 1 && !is_always_heap {
                                     // Single 32-bit field: detect format at runtime
@@ -9765,7 +9770,7 @@ impl CodeGenerator {
                                     builder.seal_block(heap_extract);
                                     // 8-byte types (Int64, Float64, String) start at offset 8, 4-byte types at offset 4
                                     let offset = match binding_type {
-                                        AstType::Int64 | AstType::Float64 | AstType::String => 8,
+                                        AstType::Int64(_) | AstType::Float64(_) | AstType::String(_) => 8,
                                         _ => 4,
                                     };
                                     let heap_val = builder.ins().load(cranelift_type, MemFlags::new(), value_val, offset);
@@ -9786,7 +9791,7 @@ impl CodeGenerator {
                                     } else {
                                         // Multi-field: calculate field size and offset
                                         let field_size = match binding_type {
-                                            AstType::Int64 | AstType::Float64 | AstType::String => 8,
+                                            AstType::Int64(_) | AstType::Float64(_) | AstType::String(_) => 8,
                                             _ => 4,
                                         };
 
@@ -10230,62 +10235,62 @@ impl CodeGenerator {
                 // Perform the cast based on source and target types
                 let result = match (&source_type, target_type) {
                     // Float to int conversions (truncate towards zero)
-                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int8) => {
+                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int8(_)) => {
                         builder.ins().fcvt_to_sint(I8, value_val)
                     }
-                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int16) => {
+                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int16(_)) => {
                         builder.ins().fcvt_to_sint(I16, value_val)
                     }
-                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int32) => {
+                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int32(_)) => {
                         builder.ins().fcvt_to_sint(I32, value_val)
                     }
-                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int64) => {
+                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Int64(_)) => {
                         builder.ins().fcvt_to_sint(I64, value_val)
                     }
-                    (VariableType::Float64, AstType::Int8) => {
+                    (VariableType::Float64, AstType::Int8(_)) => {
                         builder.ins().fcvt_to_sint(I8, value_val)
                     }
-                    (VariableType::Float64, AstType::Int16) => {
+                    (VariableType::Float64, AstType::Int16(_)) => {
                         builder.ins().fcvt_to_sint(I16, value_val)
                     }
-                    (VariableType::Float64, AstType::Int32) => {
+                    (VariableType::Float64, AstType::Int32(_)) => {
                         builder.ins().fcvt_to_sint(I32, value_val)
                     }
-                    (VariableType::Float64, AstType::Int64) => {
+                    (VariableType::Float64, AstType::Int64(_)) => {
                         builder.ins().fcvt_to_sint(I64, value_val)
                     }
 
                     // Int to float conversions
-                    (VariableType::Int8 | VariableType::Int16 | VariableType::Int32 | VariableType::Int64, AstType::Float8 | AstType::Float16 | AstType::Float32) => {
+                    (VariableType::Int8 | VariableType::Int16 | VariableType::Int32 | VariableType::Int64, AstType::Float8(_) | AstType::Float16(_) | AstType::Float32(_)) => {
                         builder.ins().fcvt_from_sint(F32, value_val)
                     }
-                    (VariableType::Int8 | VariableType::Int16 | VariableType::Int32 | VariableType::Int64, AstType::Float64) => {
+                    (VariableType::Int8 | VariableType::Int16 | VariableType::Int32 | VariableType::Int64, AstType::Float64(_)) => {
                         builder.ins().fcvt_from_sint(F64, value_val)
                     }
 
                     // Int to int conversions (with wrapping for overflow)
-                    (VariableType::Int8, AstType::Int8) => value_val,
-                    (VariableType::Int8, AstType::Int16) => builder.ins().sextend(I16, value_val),
-                    (VariableType::Int8, AstType::Int32) => builder.ins().sextend(I32, value_val),
-                    (VariableType::Int8, AstType::Int64) => builder.ins().sextend(I64, value_val),
-                    (VariableType::Int16, AstType::Int8) => builder.ins().ireduce(I8, value_val),
-                    (VariableType::Int16, AstType::Int16) => value_val,
-                    (VariableType::Int16, AstType::Int32) => builder.ins().sextend(I32, value_val),
-                    (VariableType::Int16, AstType::Int64) => builder.ins().sextend(I64, value_val),
-                    (VariableType::Int32, AstType::Int8) => builder.ins().ireduce(I8, value_val),
-                    (VariableType::Int32, AstType::Int16) => builder.ins().ireduce(I16, value_val),
-                    (VariableType::Int32, AstType::Int32) => value_val,
-                    (VariableType::Int32, AstType::Int64) => builder.ins().sextend(I64, value_val),
-                    (VariableType::Int64, AstType::Int8) => builder.ins().ireduce(I8, value_val),
-                    (VariableType::Int64, AstType::Int16) => builder.ins().ireduce(I16, value_val),
-                    (VariableType::Int64, AstType::Int32) => builder.ins().ireduce(I32, value_val),
-                    (VariableType::Int64, AstType::Int64) => value_val,
+                    (VariableType::Int8, AstType::Int8(_)) => value_val,
+                    (VariableType::Int8, AstType::Int16(_)) => builder.ins().sextend(I16, value_val),
+                    (VariableType::Int8, AstType::Int32(_)) => builder.ins().sextend(I32, value_val),
+                    (VariableType::Int8, AstType::Int64(_)) => builder.ins().sextend(I64, value_val),
+                    (VariableType::Int16, AstType::Int8(_)) => builder.ins().ireduce(I8, value_val),
+                    (VariableType::Int16, AstType::Int16(_)) => value_val,
+                    (VariableType::Int16, AstType::Int32(_)) => builder.ins().sextend(I32, value_val),
+                    (VariableType::Int16, AstType::Int64(_)) => builder.ins().sextend(I64, value_val),
+                    (VariableType::Int32, AstType::Int8(_)) => builder.ins().ireduce(I8, value_val),
+                    (VariableType::Int32, AstType::Int16(_)) => builder.ins().ireduce(I16, value_val),
+                    (VariableType::Int32, AstType::Int32(_)) => value_val,
+                    (VariableType::Int32, AstType::Int64(_)) => builder.ins().sextend(I64, value_val),
+                    (VariableType::Int64, AstType::Int8(_)) => builder.ins().ireduce(I8, value_val),
+                    (VariableType::Int64, AstType::Int16(_)) => builder.ins().ireduce(I16, value_val),
+                    (VariableType::Int64, AstType::Int32(_)) => builder.ins().ireduce(I32, value_val),
+                    (VariableType::Int64, AstType::Int64(_)) => value_val,
 
                     // Float to float conversions
-                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Float64) => {
+                    (VariableType::Float8 | VariableType::Float16 | VariableType::Float32, AstType::Float64(_)) => {
                         builder.ins().fpromote(F64, value_val)
                     }
-                    (VariableType::Float64, AstType::Float8 | AstType::Float16 | AstType::Float32) => {
+                    (VariableType::Float64, AstType::Float8(_) | AstType::Float16(_) | AstType::Float32(_)) => {
                         builder.ins().fdemote(F32, value_val)
                     }
 
@@ -10331,28 +10336,28 @@ impl CodeGenerator {
 
                 // Convert VariableType to AstType for statement generation
                 let return_ast_type = match &closure_return_type {
-                    VariableType::Bool => AstType::Bool,
-                    VariableType::Int32 => AstType::Int32,
-                    VariableType::Int64 => AstType::Int64,
-                    VariableType::Float32 => AstType::Float32,
-                    VariableType::Float64 => AstType::Float64,
-                    VariableType::String => AstType::String,
+                    VariableType::Bool => AstType::Bool(Span::new(0, 0)),
+                    VariableType::Int32 => AstType::Int32(Span::new(0, 0)),
+                    VariableType::Int64 => AstType::Int64(Span::new(0, 0)),
+                    VariableType::Float32 => AstType::Float32(Span::new(0, 0)),
+                    VariableType::Float64 => AstType::Float64(Span::new(0, 0)),
+                    VariableType::String => AstType::String(Span::new(0, 0)),
                     VariableType::Array(elem_type) => {
                         // Convert inner VariableType to AstType
                         let ast_elem_type = match elem_type.as_ref() {
-                            VariableType::Int32 => AstType::Int32,
-                            VariableType::Int64 => AstType::Int64,
-                            VariableType::Bool => AstType::Bool,
-                            VariableType::String => AstType::String,
-                            _ => AstType::Int64, // Default for unsupported element types
+                            VariableType::Int32 => AstType::Int32(Span::new(0, 0)),
+                            VariableType::Int64 => AstType::Int64(Span::new(0, 0)),
+                            VariableType::Bool => AstType::Bool(Span::new(0, 0)),
+                            VariableType::String => AstType::String(Span::new(0, 0)),
+                            _ => AstType::Int64(Span::new(0, 0)), // Default for unsupported element types
                         };
-                        AstType::List(Box::new(ast_elem_type))
+                        AstType::List(Box::new(ast_elem_type), Span::new(0, 0))
                     }
-                    VariableType::Dict => AstType::Dict(Box::new(AstType::String), Box::new(AstType::Int64)),
-                    VariableType::Set => AstType::Set(Box::new(AstType::Int64)),
-                    VariableType::Class(name) => AstType::Named(name.clone(), vec![]),
-                    VariableType::Enum(name) => AstType::Named(name.clone(), vec![]),
-                    _ => AstType::Int64, // Default fallback
+                    VariableType::Dict => AstType::Dict(Box::new(AstType::String(Span::new(0, 0))), Box::new(AstType::Int64(Span::new(0, 0))), Span::new(0, 0)),
+                    VariableType::Set => AstType::Set(Box::new(AstType::Int64(Span::new(0, 0))), Span::new(0, 0)),
+                    VariableType::Class(name) => AstType::Named(name.clone(), vec![], Span::new(0, 0)),
+                    VariableType::Enum(name) => AstType::Named(name.clone(), vec![], Span::new(0, 0)),
+                    _ => AstType::Int64(Span::new(0, 0)), // Default fallback
                 };
 
                 // Allocate context struct if needed
@@ -10589,24 +10594,25 @@ impl CodeGenerator {
     ) -> Result<Value, CodegenError> {
         if elements.is_empty() {
             // For empty arrays, determine type from annotation or default to i32
-            let element_type = if let Some(AstType::List(element_type)) = expected_type {
+            let default_elem = AstType::Int32(Span::new(0, 0));
+            let element_type = if let Some(AstType::List(element_type, _)) = expected_type {
                 element_type.as_ref()
             } else {
-                &AstType::Int32 // default
+                &default_elem // default
             };
 
             let function_name = match element_type {
-                AstType::Bool => "plat_array_create_bool",
-                AstType::Int8 => "plat_array_create_i8",
-                AstType::Int16 => "plat_array_create_i16",
-                AstType::Int32 => "plat_array_create_i32",
-                AstType::Int64 => "plat_array_create_i64",
-                AstType::Float8 => "plat_array_create_f32", // Using f32 for 8-bit float
-                AstType::Float16 => "plat_array_create_f32", // Using f32 for 16-bit float
-                AstType::Float32 => "plat_array_create_f32",
-                AstType::Float64 => "plat_array_create_f64",
-                AstType::String => "plat_array_create_string",
-                AstType::Named(_, _) => "plat_array_create_class", // Custom class types
+                AstType::Bool(_) => "plat_array_create_bool",
+                AstType::Int8(_) => "plat_array_create_i8",
+                AstType::Int16(_) => "plat_array_create_i16",
+                AstType::Int32(_) => "plat_array_create_i32",
+                AstType::Int64(_) => "plat_array_create_i64",
+                AstType::Float8(_) => "plat_array_create_f32", // Using f32 for 8-bit float
+                AstType::Float16(_) => "plat_array_create_f32", // Using f32 for 16-bit float
+                AstType::Float32(_) => "plat_array_create_f32",
+                AstType::Float64(_) => "plat_array_create_f64",
+                AstType::String(_) => "plat_array_create_string",
+                AstType::Named(_, _, _) => "plat_array_create_class", // Custom class types
                 _ => "plat_array_create_i32", // fallback for unknown types
             };
 
@@ -10631,37 +10637,39 @@ impl CodeGenerator {
         }
 
         // Determine element type from annotation or infer from first element
-        let element_type = if let Some(AstType::List(element_type)) = expected_type {
+        let element_type_owned;
+        let element_type = if let Some(AstType::List(element_type, _)) = expected_type {
             element_type.as_ref()
         } else {
             // Fallback to inference from first element
-            match &elements[0] {
-                Expression::Literal(Literal::Bool(_, _)) => &AstType::Bool,
-                Expression::Literal(Literal::String(_, _)) => &AstType::String,
-                Expression::Literal(Literal::InterpolatedString(_, _)) => &AstType::String,
+            element_type_owned = match &elements[0] {
+                Expression::Literal(Literal::Bool(_, _)) => AstType::Bool(Span::new(0, 0)),
+                Expression::Literal(Literal::String(_, _)) => AstType::String(Span::new(0, 0)),
+                Expression::Literal(Literal::InterpolatedString(_, _)) => AstType::String(Span::new(0, 0)),
                 Expression::Literal(Literal::Integer(value, _, _)) => {
                     if *value > i32::MAX as i64 || *value < i32::MIN as i64 {
-                        &AstType::Int64
+                        AstType::Int64(Span::new(0, 0))
                     } else {
-                        &AstType::Int32
+                        AstType::Int32(Span::new(0, 0))
                     }
                 },
-                _ => &AstType::Int32,
-            }
+                _ => AstType::Int32(Span::new(0, 0)),
+            };
+            &element_type_owned
         };
 
         let (element_size, function_name) = match element_type {
-            AstType::Bool => (std::mem::size_of::<bool>(), "plat_array_create_bool"),
-            AstType::Int8 => (1, "plat_array_create_i8"),
-            AstType::Int16 => (2, "plat_array_create_i16"),
-            AstType::Int32 => (std::mem::size_of::<i32>(), "plat_array_create_i32"),
-            AstType::Int64 => (std::mem::size_of::<i64>(), "plat_array_create_i64"),
-            AstType::Float8 => (std::mem::size_of::<f32>(), "plat_array_create_f32"), // Using f32 for 8-bit float
-            AstType::Float16 => (std::mem::size_of::<f32>(), "plat_array_create_f32"), // Using f32 for 16-bit float
-            AstType::Float32 => (std::mem::size_of::<f32>(), "plat_array_create_f32"),
-            AstType::Float64 => (std::mem::size_of::<f64>(), "plat_array_create_f64"),
-            AstType::String => (std::mem::size_of::<*const u8>(), "plat_array_create_string"),
-            AstType::Named(_, _) => (std::mem::size_of::<*const u8>(), "plat_array_create_class"), // Custom class pointers
+            AstType::Bool(_) => (std::mem::size_of::<bool>(), "plat_array_create_bool"),
+            AstType::Int8(_) => (1, "plat_array_create_i8"),
+            AstType::Int16(_) => (2, "plat_array_create_i16"),
+            AstType::Int32(_) => (std::mem::size_of::<i32>(), "plat_array_create_i32"),
+            AstType::Int64(_) => (std::mem::size_of::<i64>(), "plat_array_create_i64"),
+            AstType::Float8(_) => (std::mem::size_of::<f32>(), "plat_array_create_f32"), // Using f32 for 8-bit float
+            AstType::Float16(_) => (std::mem::size_of::<f32>(), "plat_array_create_f32"), // Using f32 for 16-bit float
+            AstType::Float32(_) => (std::mem::size_of::<f32>(), "plat_array_create_f32"),
+            AstType::Float64(_) => (std::mem::size_of::<f64>(), "plat_array_create_f64"),
+            AstType::String(_) => (std::mem::size_of::<*const u8>(), "plat_array_create_string"),
+            AstType::Named(_, _, _) => (std::mem::size_of::<*const u8>(), "plat_array_create_class"), // Custom class pointers
             _ => (std::mem::size_of::<i32>(), "plat_array_create_i32"), // fallback
         };
 
@@ -11567,13 +11575,13 @@ impl CodeGenerator {
     /// Check if a type is Result<Int*, E> or Option<Int*>
     fn is_result_or_option_with_int_return(ty: &AstType) -> bool {
         match ty {
-            AstType::Named(name, type_params) if name == "Result" && type_params.len() >= 1 => {
+            AstType::Named(name, type_params, _) if name == "Result" && type_params.len() >= 1 => {
                 // Check if first type parameter is an integer type
-                matches!(&type_params[0], AstType::Int8 | AstType::Int16 | AstType::Int32 | AstType::Int64)
+                matches!(&type_params[0], AstType::Int8(_) | AstType::Int16(_) | AstType::Int32(_) | AstType::Int64(_))
             }
-            AstType::Named(name, type_params) if name == "Option" && type_params.len() == 1 => {
+            AstType::Named(name, type_params, _) if name == "Option" && type_params.len() == 1 => {
                 // Check if type parameter is an integer type
-                matches!(&type_params[0], AstType::Int8 | AstType::Int16 | AstType::Int32 | AstType::Int64)
+                matches!(&type_params[0], AstType::Int8(_) | AstType::Int16(_) | AstType::Int32(_) | AstType::Int64(_))
             }
             _ => false
         }
@@ -11639,7 +11647,7 @@ impl CodeGenerator {
                 if let Some(class_name) = Self::get_class_name(object, variable_types) {
                     if let Some(metadata) = class_metadata.get(&class_name) {
                         if let Some(field) = metadata.fields.iter().find(|f| &f.name == member) {
-                            matches!(field.ty, AstType::Set(_))
+                            matches!(field.ty, AstType::Set(_, _))
                         } else {
                             false
                         }
@@ -11673,7 +11681,7 @@ impl CodeGenerator {
                         // We need to check the actual field declaration to know if it's a List
                         if let Some(metadata) = class_metadata.get(&class_name) {
                             if let Some(field) = metadata.fields.iter().find(|f| &f.name == member) {
-                                matches!(field.ty, AstType::List(_))
+                                matches!(field.ty, AstType::List(_, _))
                             } else {
                                 false
                             }
@@ -11768,7 +11776,7 @@ impl CodeGenerator {
 
                 // Extract class name from field type if it's a Named type (classes use Named)
                 match &field.ty {
-                    AstType::Named(class_name, _) => Some(class_name.clone()),
+                    AstType::Named(class_name, _, _) => Some(class_name.clone()),
                     _ => None
                 }
             }

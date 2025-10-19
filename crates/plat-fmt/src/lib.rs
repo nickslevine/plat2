@@ -320,34 +320,34 @@ impl Formatter {
 
     fn format_type(&mut self, ty: &Type) {
         match ty {
-            Type::Bool => self.write("Bool"),
-            Type::Int8 => self.write("Int8"),
-            Type::Int16 => self.write("Int16"),
-            Type::Int32 => self.write("Int32"),
-            Type::Int64 => self.write("Int64"),
-            Type::Float8 => self.write("Float8"),
-            Type::Float16 => self.write("Float16"),
-            Type::Float32 => self.write("Float32"),
-            Type::Float64 => self.write("Float64"),
-            Type::String => self.write("String"),
-            Type::List(element_type) => {
+            Type::Bool(_) => self.write("Bool"),
+            Type::Int8(_) => self.write("Int8"),
+            Type::Int16(_) => self.write("Int16"),
+            Type::Int32(_) => self.write("Int32"),
+            Type::Int64(_) => self.write("Int64"),
+            Type::Float8(_) => self.write("Float8"),
+            Type::Float16(_) => self.write("Float16"),
+            Type::Float32(_) => self.write("Float32"),
+            Type::Float64(_) => self.write("Float64"),
+            Type::String(_) => self.write("String"),
+            Type::List(element_type, _) => {
                 self.write("List[");
                 self.format_type(element_type);
                 self.write("]");
             }
-            Type::Dict(key_type, value_type) => {
+            Type::Dict(key_type, value_type, _) => {
                 self.write("Dict[");
                 self.format_type(key_type);
                 self.write(", ");
                 self.format_type(value_type);
                 self.write("]");
             }
-            Type::Set(element_type) => {
+            Type::Set(element_type, _) => {
                 self.write("Set[");
                 self.format_type(element_type);
                 self.write("]");
             }
-            Type::Named(name, type_params) => {
+            Type::Named(name, type_params, _) => {
                 self.write(name);
                 if !type_params.is_empty() {
                     self.write("<");

@@ -409,6 +409,8 @@ impl Parser {
     }
 
     fn parse_type(&mut self) -> Result<Type, DiagnosticError> {
+        let start = self.current_span().start;
+
         if self.match_token(&Token::List) {
             // Accept both List[T] and List<T> syntax
             let use_angle_brackets = self.match_token(&Token::Less);
@@ -421,7 +423,8 @@ impl Parser {
             } else {
                 self.consume(Token::RightBracket, "Expected ']' after element type")?;
             }
-            return Ok(Type::List(Box::new(element_type)));
+            let end = self.previous_span().end;
+            return Ok(Type::List(Box::new(element_type), Span::new(start, end)));
         }
 
         if self.match_token(&Token::Dict) {
@@ -438,7 +441,8 @@ impl Parser {
             } else {
                 self.consume(Token::RightBracket, "Expected ']' after value type")?;
             }
-            return Ok(Type::Dict(Box::new(key_type), Box::new(value_type)));
+            let end = self.previous_span().end;
+            return Ok(Type::Dict(Box::new(key_type), Box::new(value_type), Span::new(start, end)));
         }
 
         if self.match_token(&Token::Set) {
@@ -453,7 +457,8 @@ impl Parser {
             } else {
                 self.consume(Token::RightBracket, "Expected ']' after element type")?;
             }
-            return Ok(Type::Set(Box::new(element_type)));
+            let end = self.previous_span().end;
+            return Ok(Type::Set(Box::new(element_type), Span::new(start, end)));
         }
 
         // Parse type name, which may be qualified (e.g., json::JsonValue)
@@ -478,23 +483,27 @@ impl Parser {
                 }
             }
             self.consume(Token::Greater, "Expected '>' after type parameters")?;
-            return Ok(Type::Named(type_name, type_params));
+            let end = self.previous_span().end;
+            return Ok(Type::Named(type_name, type_params, Span::new(start, end)));
         }
 
+        let end = self.previous_span().end;
+        let span = Span::new(start, end);
+
         match type_name.as_str() {
-            "Bool" => Ok(Type::Bool),
-            "Int8" => Ok(Type::Int8),
-            "Int16" => Ok(Type::Int16),
-            "Int32" => Ok(Type::Int32),
-            "Int64" => Ok(Type::Int64),
-            "Int" => Ok(Type::Int64), // Alias for Int64
-            "Float8" => Ok(Type::Float8),
-            "Float16" => Ok(Type::Float16),
-            "Float32" => Ok(Type::Float32),
-            "Float64" => Ok(Type::Float64),
-            "Float" => Ok(Type::Float64), // Alias for Float64
-            "String" => Ok(Type::String),
-            _ => Ok(Type::Named(type_name, vec![])),
+            "Bool" => Ok(Type::Bool(span)),
+            "Int8" => Ok(Type::Int8(span)),
+            "Int16" => Ok(Type::Int16(span)),
+            "Int32" => Ok(Type::Int32(span)),
+            "Int64" => Ok(Type::Int64(span)),
+            "Int" => Ok(Type::Int64(span)), // Alias for Int64
+            "Float8" => Ok(Type::Float8(span)),
+            "Float16" => Ok(Type::Float16(span)),
+            "Float32" => Ok(Type::Float32(span)),
+            "Float64" => Ok(Type::Float64(span)),
+            "Float" => Ok(Type::Float64(span)), // Alias for Float64
+            "String" => Ok(Type::String(span)),
+            _ => Ok(Type::Named(type_name, vec![], span)),
         }
     }
 

@@ -7405,30 +7405,30 @@ impl TypeChecker {
 
     fn ast_type_to_hir_type(&self, ast_type: &Type) -> Result<HirType, DiagnosticError> {
         match ast_type {
-            Type::Bool => Ok(HirType::Bool),
-            Type::Int8 => Ok(HirType::Int8),
-            Type::Int16 => Ok(HirType::Int16),
-            Type::Int32 => Ok(HirType::Int32),
-            Type::Int64 => Ok(HirType::Int64),
-            Type::Float8 => Ok(HirType::Float8),
-            Type::Float16 => Ok(HirType::Float16),
-            Type::Float32 => Ok(HirType::Float32),
-            Type::Float64 => Ok(HirType::Float64),
-            Type::String => Ok(HirType::String),
-            Type::List(element_type) => {
+            Type::Bool(_) => Ok(HirType::Bool),
+            Type::Int8(_) => Ok(HirType::Int8),
+            Type::Int16(_) => Ok(HirType::Int16),
+            Type::Int32(_) => Ok(HirType::Int32),
+            Type::Int64(_) => Ok(HirType::Int64),
+            Type::Float8(_) => Ok(HirType::Float8),
+            Type::Float16(_) => Ok(HirType::Float16),
+            Type::Float32(_) => Ok(HirType::Float32),
+            Type::Float64(_) => Ok(HirType::Float64),
+            Type::String(_) => Ok(HirType::String),
+            Type::List(element_type, _) => {
                 let element_hir_type = self.ast_type_to_hir_type(element_type)?;
                 Ok(HirType::List(Box::new(element_hir_type)))
             }
-            Type::Dict(key_type, value_type) => {
+            Type::Dict(key_type, value_type, _) => {
                 let key_hir_type = self.ast_type_to_hir_type(key_type)?;
                 let value_hir_type = self.ast_type_to_hir_type(value_type)?;
                 Ok(HirType::Dict(Box::new(key_hir_type), Box::new(value_hir_type)))
             }
-            Type::Set(element_type) => {
+            Type::Set(element_type, _) => {
                 let element_hir_type = self.ast_type_to_hir_type(element_type)?;
                 Ok(HirType::Set(Box::new(element_hir_type)))
             }
-            Type::Named(name, type_params) => {
+            Type::Named(name, type_params, _) => {
                 // Check for built-in Task type first
                 if name == "Task" {
                     if type_params.len() != 1 {
@@ -8076,7 +8076,7 @@ impl TypeChecker {
     fn validate_init_method(&mut self, class_decl: &ClassDecl, init_method: &Function) -> Result<(), DiagnosticError> {
         // For now, just check that init method returns the class type or Unit
         match &init_method.return_type {
-            Some(Type::Named(name, _)) if name == &class_decl.name => Ok(()),
+            Some(Type::Named(name, _, _)) if name == &class_decl.name => Ok(()),
             None => Ok(()), // Unit return is fine
             Some(_) => Err(DiagnosticError::Type(
                 format!("Init method for class '{}' must return {} or nothing", class_decl.name, class_decl.name)
@@ -8551,12 +8551,12 @@ impl TypeChecker {
         for statement in &block.statements {
             match statement {
                 Statement::Let { name, ty, .. } | Statement::Var { name, ty, .. } => {
-                    if let Type::Named(class_name, _) = ty {
+                    if let Type::Named(class_name, _, _) = ty {
                         var_types.insert(name.clone(), class_name.clone());
                     }
                 }
                 Statement::For { variable, variable_type, body, .. } => {
-                    if let Type::Named(class_name, _) = variable_type {
+                    if let Type::Named(class_name, _, _) = variable_type {
                         var_types.insert(variable.clone(), class_name.clone());
                     }
                     self.collect_variable_types(body, var_types);
