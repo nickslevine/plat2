@@ -1,0 +1,65 @@
+// Test file for "Implement missing methods" code action
+// Tests generating override method stubs for virtual methods
+
+class Animal {
+  let name: String;
+
+  fn init(self, name: String) {
+    self.name = name;
+  }
+
+  pub virtual fn make_sound(self) -> String {
+    return "generic animal sound";
+  }
+
+  pub virtual fn get_description(self) -> String {
+    return "An animal";
+  }
+
+  pub virtual fn calculate_age_in_months(self, years: Int32) -> Int32 {
+    return years * 12;
+  }
+}
+
+// This class should offer to implement all three virtual methods
+class Dog extends Animal {
+  let breed: String;
+
+  fn init(self, name: String, breed: String) {
+    self.name = name;
+    self.breed = breed;
+  }
+
+  // Click anywhere in this class to see "Implement 'make_sound' (from parent class)"
+  // Click to see "Implement 'get_description' (from parent class)"
+  // Click to see "Implement 'calculate_age_in_months' (from parent class)"
+}
+
+// This class partially overrides - should only offer remaining methods
+class Cat extends Animal {
+  let indoor: Bool;
+
+  fn init(self, name: String, indoor: Bool) {
+    self.name = name;
+    self.indoor = indoor;
+  }
+
+  // Already overridden
+  override fn make_sound(self) -> String {
+    return "Meow";
+  }
+
+  // Should still offer to implement:
+  // - get_description
+  // - calculate_age_in_months
+}
+
+fn main() -> Int32 {
+  let dog: Dog = Dog::new();
+  dog.init(name = "Buddy", breed = "Golden Retriever");
+
+  let cat: Cat = Cat::new();
+  cat.init(name = "Whiskers", indoor = true);
+
+  return 0;
+}
