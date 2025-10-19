@@ -48,6 +48,19 @@ This dual approach ensures both performance (TextMate) and accuracy (LSP).
 
 ## Current Status
 
+### 🎉 Recent Updates: Multi-File Support Enabled!
+
+All major LSP features now support **cross-module navigation and completion**:
+
+- **✅ Go-to-Definition (Phase 6)**: Jump to definitions in imported modules (F12 across files!)
+- **✅ Autocomplete (Phase 8)**: Symbol completions include imported modules
+- **✅ Signature Help (Phase 10)**: Function signatures work for imported functions
+- **✅ Hover (Phase 7)**: Already had cross-module support
+
+**How it works**: The LSP maintains a workspace cache of all `.plat` files, indexing them on startup and keeping them updated as you edit. When you import a module with `use`, these features automatically search the imported module for symbols.
+
+---
+
 ### ✅ Phase 1: Basic Syntax Highlighting (COMPLETED)
 
 **Location**: `editors/vscode-plat/`
@@ -361,20 +374,18 @@ export function deactivate(): Thenable<void> | undefined {
 - Works with identifiers in function calls
 - Works with identifiers in constructor calls
 - Works with enum constructor calls
+- ✨ **NEW**: Cross-module navigation via imported modules
 
 #### Known Limitations
-- Single-file only (no cross-module navigation yet)
 - No local variable tracking (only top-level symbols)
 - No parameter tracking
 - Method calls don't resolve to class methods yet
 - Requires manual tracking of context (e.g., which class a method belongs to)
 
 #### Future Enhancements
-- Cross-module symbol resolution
 - Local variable and parameter tracking
 - Type-aware method resolution
-- Support for import paths
-- Workspace-wide symbol search
+- Workspace-wide symbol search (without requiring imports)
 
 ---
 
@@ -597,13 +608,14 @@ To test hover functionality:
 - Enum variant completions after `::` operator
 - Proper completion item kinds (icons in VS Code)
 - Detail text showing signatures and descriptions
+- ✨ **NEW**: Cross-module symbol completions from imported modules
 
 #### Example Behavior
 ```plat
 // Type 'f' → Shows: fn, for, false
 // Type 'let list: List<Int32> = [1, 2, 3]; list.' → Shows: push, pop, get, length, is_empty, chunk
 // Type 'Result::' → Shows: Ok, Err (enum variants)
-// Type 'cal' → Shows: calculate_sum (function from current file)
+// Type 'cal' → Shows: calculate_sum (function from current file AND imported modules)
 ```
 
 #### Testing
@@ -622,22 +634,22 @@ To test autocomplete functionality:
    - Type variable names followed by `.` to see method completions
    - Type enum names followed by `::` to see variants
    - Use Ctrl+Space to manually trigger completions
+   - ✨ **NEW**: Type partial names of imported symbols to see completions from imported modules
 
 4. **Expected behavior**:
    - Completion popup appears automatically
    - Appropriate suggestions based on context
    - Icons indicating item kind (function, class, keyword, etc.)
    - Detail text showing signatures
+   - ✨ **NEW**: Symbols from imported modules appear in completion list
 
 #### Known Limitations
-- Single-file only (no cross-module completions yet)
 - No local variable completions (only top-level symbols)
 - No type-aware method completions (shows all methods, not filtered by type)
 - No snippet expansions (e.g., `fn` → full function template)
 - No documentation strings (language doesn't have doc comments yet)
 
 #### Future Enhancements
-- Cross-module symbol completion
 - Local variable and parameter tracking
 - Type-aware method filtering
 - Snippet templates for common patterns
@@ -793,6 +805,7 @@ bench (1 benchmark(s))
 - Works with functions, methods, and constructors
 - Handles nested function calls
 - Real-time updates as you type
+- ✨ **NEW**: Cross-module function signature lookup from imported modules
 
 #### Testing
 To test signature help functionality:
@@ -810,6 +823,7 @@ To test signature help functionality:
    - Verify signature popup appears with parameter information
    - Type arguments and commas to see parameter highlighting update
    - Test with different functions and methods
+   - ✨ **NEW**: Call functions from imported modules to see their signatures
 
 4. **Expected behavior**:
    - Signature popup appears when typing `(`
@@ -817,6 +831,7 @@ To test signature help functionality:
    - Signature updates when typing `,`
    - Parameter types and return type are shown
    - Works with methods and nested calls
+   - ✨ **NEW**: Works with imported functions from other modules
 
 #### Example Signatures
 
@@ -841,13 +856,11 @@ process_list(items: List<Int32>, multiplier: Int32) -> List<Int32>
 ```
 
 #### Known Limitations
-- Single-file only (no cross-module function lookups)
 - Simple parameter extraction (doesn't handle all edge cases)
 - No documentation strings (language doesn't support doc comments yet)
 - No overload support (Plat doesn't have function overloading)
 
 #### Future Enhancements
-- Cross-module function signature lookup
 - Documentation from doc comments
 - Better handling of complex nested calls
 - Method call signature help with type-aware resolution

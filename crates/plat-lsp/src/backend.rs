@@ -248,13 +248,17 @@ impl PlatLanguageServer {
 
         let identifier = finder.found_identifier?;
 
-        // Look up symbol definition
-        let definition = symbol_table.lookup(&identifier)?;
+        // Try to find in current file first
+        if let Some(definition) = symbol_table.lookup(&identifier) {
+            return Some(Location {
+                uri: definition.uri.clone(),
+                range: definition.range.clone(),
+            });
+        }
 
-        Some(Location {
-            uri: definition.uri.clone(),
-            range: definition.range.clone(),
-        })
+        // If not found in current file, search imported modules
+        let file_path = PathBuf::from(filename);
+        self.find_definition_in_imports(&identifier, &ast.use_decls, &file_path).await
     }
 
     /// Get hover information for symbol at position
@@ -487,6 +491,174 @@ impl PlatLanguageServer {
         None
     }
 
+    /// Search for a symbol definition in imported modules
+    async fn find_definition_in_imports(
+        &self,
+        identifier: &str,
+        use_decls: &[UseDecl],
+        current_file_path: &Path,
+    ) -> Option<Location> {
+        let cache = self.workspace_cache.read().await;
+
+        // Get workspace root
+        let workspace_root = cache.workspace_root.as_ref()?;
+
+        for use_decl in use_decls {
+            // Convert use declaration to module path (e.g., ["std", "net"] -> "std::net")
+            let module_path = use_decl.path.join("::");
+
+            // Resolve module path to file path
+            let module_file_path = if module_path.starts_with("std::") {
+                // Standard library module
+                let stdlib_dir = workspace_root.join("stdlib");
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = stdlib_dir;
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            } else {
+                // User module - resolve relative to current file's directory
+                let current_dir = current_file_path.parent()?;
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = current_dir.to_path_buf();
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            };
+
+            // Check if this module is in the cache
+            let module_uri = Url::from_file_path(&module_file_path).ok()?;
+            if let Some(cached_doc) = cache.get(&module_uri.to_string()) {
+                // Build symbol table from the cached module's AST
+                let mut symbol_table = SymbolTable::new();
+                symbol_table.set_source(cached_doc.content.clone());
+                symbol_table.build_from_ast(&cached_doc.ast, module_uri.clone());
+
+                // Look up the symbol in this module
+                if let Some(definition) = symbol_table.lookup(identifier) {
+                    return Some(Location {
+                        uri: definition.uri.clone(),
+                        range: definition.range.clone(),
+                    });
+                }
+            }
+        }
+
+        None
+    }
+
+    /// Get symbol completions from imported modules
+    async fn get_imported_symbol_completions(
+        &self,
+        use_decls: &[UseDecl],
+        current_file_path: &Path,
+    ) -> Vec<CompletionItem> {
+        let mut items = Vec::new();
+        let cache = self.workspace_cache.read().await;
+
+        // Get workspace root
+        let Some(workspace_root) = cache.workspace_root.as_ref() else {
+            return items;
+        };
+
+        for use_decl in use_decls {
+            // Convert use declaration to module path (e.g., ["std", "net"] -> "std::net")
+            let module_path = use_decl.path.join("::");
+
+            // Resolve module path to file path
+            let module_file_path = if module_path.starts_with("std::") {
+                // Standard library module
+                let stdlib_dir = workspace_root.join("stdlib");
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = stdlib_dir;
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            } else {
+                // User module - resolve relative to current file's directory
+                let Some(current_dir) = current_file_path.parent() else {
+                    continue;
+                };
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = current_dir.to_path_buf();
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            };
+
+            // Check if this module is in the cache
+            let Ok(module_uri) = Url::from_file_path(&module_file_path) else {
+                continue;
+            };
+            if let Some(cached_doc) = cache.get(&module_uri.to_string()) {
+                // Get symbol completions from this module's AST
+                items.extend(Self::get_symbol_completions(&cached_doc.ast));
+            }
+        }
+
+        items
+    }
+
+    /// Find signature help from imported modules
+    async fn find_signature_in_imports(
+        &self,
+        function_name: &str,
+        use_decls: &[UseDecl],
+        current_file_path: &Path,
+    ) -> Option<SignatureInformation> {
+        let cache = self.workspace_cache.read().await;
+
+        // Get workspace root
+        let workspace_root = cache.workspace_root.as_ref()?;
+
+        for use_decl in use_decls {
+            // Convert use declaration to module path (e.g., ["std", "net"] -> "std::net")
+            let module_path = use_decl.path.join("::");
+
+            // Resolve module path to file path
+            let module_file_path = if module_path.starts_with("std::") {
+                // Standard library module
+                let stdlib_dir = workspace_root.join("stdlib");
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = stdlib_dir;
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            } else {
+                // User module - resolve relative to current file's directory
+                let current_dir = current_file_path.parent()?;
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = current_dir.to_path_buf();
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            };
+
+            // Check if this module is in the cache
+            let module_uri = Url::from_file_path(&module_file_path).ok()?;
+            if let Some(cached_doc) = cache.get(&module_uri.to_string()) {
+                // Search for the function signature in this module's AST
+                if let Some(signature) = SignatureHelpBuilder::find_function_signature(&cached_doc.ast, function_name) {
+                    return Some(signature);
+                }
+            }
+        }
+
+        None
+    }
+
     /// Get completions for position
     async fn get_completions(&self, uri: &Url, position: Position) -> Option<CompletionResponse> {
         let doc = self.documents.get(uri).await?;
@@ -521,7 +693,12 @@ impl PlatLanguageServer {
                 items.extend(Self::get_keyword_completions());
 
                 if let Some(ast) = &ast {
+                    // Add symbols from current file
                     items.extend(Self::get_symbol_completions(ast));
+
+                    // Add symbols from imported modules
+                    let file_path = PathBuf::from(filename);
+                    items.extend(self.get_imported_symbol_completions(&ast.use_decls, &file_path).await);
                 }
             }
         }
@@ -559,8 +736,14 @@ impl PlatLanguageServer {
         // Find the function call context at cursor position
         let call_context = Self::find_call_context(&doc.content, offset)?;
 
-        // Find the function signature in the AST
-        let signature_info = SignatureHelpBuilder::find_function_signature(&ast, &call_context.function_name)?;
+        // Try to find the function signature in the current file first
+        let signature_info = if let Some(sig) = SignatureHelpBuilder::find_function_signature(&ast, &call_context.function_name) {
+            sig
+        } else {
+            // If not found in current file, search imported modules
+            let file_path = PathBuf::from(filename);
+            self.find_signature_in_imports(&call_context.function_name, &ast.use_decls, &file_path).await?
+        };
 
         Some(SignatureHelp {
             signatures: vec![signature_info],
