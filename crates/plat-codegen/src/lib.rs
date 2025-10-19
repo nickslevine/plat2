@@ -306,7 +306,7 @@ impl CodeGenerator {
             Expression::Identifier { name, .. } => {
                 variable_types.get(name).cloned().unwrap_or(VariableType::Int32)
             }
-            Expression::Binary { left, op, right, .. } => {
+            Expression::Binary { left, op, op_span: _, right, .. } => {
                 // For arithmetic operations, infer from operands
                 match op {
                     BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply | BinaryOp::Divide | BinaryOp::Modulo => {
@@ -538,11 +538,11 @@ impl CodeGenerator {
                     captured.push(name.clone());
                 }
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 Self::find_captured_variables(left, local_vars, captured);
                 Self::find_captured_variables(right, local_vars, captured);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 Self::find_captured_variables(operand, local_vars, captured);
             }
             Expression::Call { args, .. } => {
@@ -2881,17 +2881,19 @@ impl CodeGenerator {
                     span: span.clone(),
                 }
             }
-            Expression::Binary { left, op, right, span } => {
+            Expression::Binary { left, op, op_span, right, span } => {
                 Expression::Binary {
                     left: Box::new(Self::substitute_types_in_expression(left, type_subst)),
                     op: op.clone(),
+                    op_span: op_span.clone(),
                     right: Box::new(Self::substitute_types_in_expression(right, type_subst)),
                     span: span.clone(),
                 }
             }
-            Expression::Unary { op, operand, span } => {
+            Expression::Unary { op, op_span, operand, span } => {
                 Expression::Unary {
                     op: op.clone(),
+                    op_span: op_span.clone(),
                     operand: Box::new(Self::substitute_types_in_expression(operand, type_subst)),
                     span: span.clone(),
                 }
@@ -4171,7 +4173,7 @@ impl CodeGenerator {
                     Err(CodegenError::UndefinedVariable(name.clone()))
                 }
             }
-            Expression::Binary { left, op, right, .. } => {
+            Expression::Binary { left, op, op_span: _, right, .. } => {
                 match op {
                     // For non-short-circuit operators, evaluate both operands first
                     BinaryOp::Add | BinaryOp::Subtract | BinaryOp::Multiply |
@@ -4400,7 +4402,7 @@ impl CodeGenerator {
                     }
                 }
             }
-            Expression::Unary { op, operand, .. } => {
+            Expression::Unary { op, op_span: _, operand, .. } => {
                 let operand_val = Self::generate_expression_helper(builder, operand, variables, variable_types, functions, module, string_counter, variable_counter, class_metadata, test_mode, symbol_table, call_site_type_args, current_specialized_context, type_aliases, function_name, function_return_type)?;
 
                 match op {

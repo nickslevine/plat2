@@ -467,14 +467,14 @@ impl Formatter {
         match expression {
             Expression::Literal(literal) => self.format_literal(literal),
             Expression::Identifier { name, .. } => self.write(name),
-            Expression::Binary { left, op, right, .. } => {
+            Expression::Binary { left, op, op_span: _, right, .. } => {
                 self.format_expression(left);
                 self.write(" ");
                 self.format_binary_op(op);
                 self.write(" ");
                 self.format_expression(right);
             }
-            Expression::Unary { op, operand, .. } => {
+            Expression::Unary { op, op_span: _, operand, .. } => {
                 self.format_unary_op(op);
                 self.format_expression(operand);
             }

@@ -1861,11 +1861,11 @@ impl IdentifierFinder {
                     self.visit_expression(&arg.value);
                 }
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression(left);
                 self.visit_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression(operand);
             }
             Expression::Assignment { target, value, .. } => {
@@ -2055,11 +2055,11 @@ impl LetVarFinder {
                     self.visit_expression(&arm.body);
                 }
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression(left);
                 self.visit_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression(operand);
             }
             Expression::Call { args, .. } => {
@@ -2248,7 +2248,7 @@ impl StringConcatFinder {
 
     fn visit_expression(&mut self, expr: &Expression) {
         // Check if this is a string concatenation
-        if let Expression::Binary { left, op, right, span } = expr {
+        if let Expression::Binary { left, op, op_span: _, right, span } = expr {
             if matches!(op, BinaryOp::Add) {
                 // Check if this looks like a string concatenation
                 // We detect this by checking if either operand is a string literal
@@ -2273,11 +2273,11 @@ impl StringConcatFinder {
 
         // Continue visiting nested expressions
         match expr {
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression(left);
                 self.visit_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression(operand);
             }
             Expression::Call { args, .. } => {
@@ -2394,7 +2394,7 @@ impl StringConcatFinder {
                 function.contains("to_string") || function == "int_to_string" || function == "float_to_string"
             }
             Expression::MethodCall { .. } => true,
-            Expression::Binary { op, .. } => matches!(op, BinaryOp::Add),
+            Expression::Binary { op, op_span: _, .. } => matches!(op, BinaryOp::Add),
             _ => false,
         }
     }
@@ -2402,7 +2402,7 @@ impl StringConcatFinder {
     /// Collect all parts of a concatenation chain (a + b + c becomes [a, b, c])
     fn collect_concat_parts(&self, expr: &Expression, parts: &mut Vec<Expression>) {
         match expr {
-            Expression::Binary { left, op, right, .. } if matches!(op, BinaryOp::Add) => {
+            Expression::Binary { left, op, op_span: _, right, .. } if matches!(op, BinaryOp::Add) => {
                 // Recursively collect left side
                 self.collect_concat_parts(left, parts);
                 // Recursively collect right side
@@ -2640,8 +2640,8 @@ impl UnreachableCodeFinder {
         match expr {
             Expression::Literal(lit) => Some(self.literal_span(lit)),
             Expression::Identifier { span, .. } => Some(span.clone()),
-            Expression::Binary { span, .. } => Some(span.clone()),
-            Expression::Unary { span, .. } => Some(span.clone()),
+            Expression::Binary { op_span: _, span, .. } => Some(span.clone()),
+            Expression::Unary { op_span: _, span, .. } => Some(span.clone()),
             Expression::Call { span, .. } => Some(span.clone()),
             Expression::MethodCall { span, .. } => Some(span.clone()),
             Expression::Assignment { span, .. } => Some(span.clone()),
@@ -2828,8 +2828,8 @@ impl MissingFieldInitFinder {
         match expr {
             Expression::Literal(lit) => Some(self.literal_span(lit)),
             Expression::Identifier { span, .. } => Some(span.clone()),
-            Expression::Binary { span, .. } => Some(span.clone()),
-            Expression::Unary { span, .. } => Some(span.clone()),
+            Expression::Binary { op_span: _, span, .. } => Some(span.clone()),
+            Expression::Unary { op_span: _, span, .. } => Some(span.clone()),
             Expression::Call { span, .. } => Some(span.clone()),
             Expression::MethodCall { span, .. } => Some(span.clone()),
             Expression::Assignment { span, .. } => Some(span.clone()),
@@ -3021,8 +3021,8 @@ impl MissingReturnFinder {
         match expr {
             Expression::Literal(lit) => Some(self.literal_span(lit)),
             Expression::Identifier { span, .. } => Some(span.clone()),
-            Expression::Binary { span, .. } => Some(span.clone()),
-            Expression::Unary { span, .. } => Some(span.clone()),
+            Expression::Binary { op_span: _, span, .. } => Some(span.clone()),
+            Expression::Unary { op_span: _, span, .. } => Some(span.clone()),
             Expression::Call { span, .. } => Some(span.clone()),
             Expression::MethodCall { span, .. } => Some(span.clone()),
             Expression::Assignment { span, .. } => Some(span.clone()),
@@ -3191,11 +3191,11 @@ impl MissingMatchArmsFinder {
                     self.visit_expression(else_expr);
                 }
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression(left);
                 self.visit_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression(operand);
             }
             Expression::Call { args, .. } => {
@@ -3504,11 +3504,11 @@ impl UnusedImportsFinder {
                     self.collect_identifiers_from_expression(&arg.value);
                 }
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.collect_identifiers_from_expression(left);
                 self.collect_identifiers_from_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.collect_identifiers_from_expression(operand);
             }
             Expression::Match { value, arms, .. } => {
@@ -3715,8 +3715,8 @@ impl TypeMismatchFinder {
         match expr {
             Expression::Literal(lit) => self.get_literal_span(lit),
             Expression::Identifier { span, .. } => span.clone(),
-            Expression::Binary { span, .. } => span.clone(),
-            Expression::Unary { span, .. } => span.clone(),
+            Expression::Binary { op_span: _, span, .. } => span.clone(),
+            Expression::Unary { op_span: _, span, .. } => span.clone(),
             Expression::Call { span, .. } => span.clone(),
             Expression::Assignment { span, .. } => span.clone(),
             Expression::Index { span, .. } => span.clone(),
@@ -3985,8 +3985,8 @@ impl ExpressionExtractor {
         match expr {
             Expression::Literal(lit) => self.get_literal_span(lit),
             Expression::Identifier { span, .. } => span.clone(),
-            Expression::Binary { span, .. } => span.clone(),
-            Expression::Unary { span, .. } => span.clone(),
+            Expression::Binary { op_span: _, span, .. } => span.clone(),
+            Expression::Unary { op_span: _, span, .. } => span.clone(),
             Expression::Call { span, .. } => span.clone(),
             Expression::Assignment { span, .. } => span.clone(),
             Expression::Index { span, .. } => span.clone(),
@@ -4022,8 +4022,8 @@ impl ExpressionExtractor {
     fn suggest_variable_name(&self, expr: &Expression) -> String {
         // Generate a sensible variable name based on the expression type
         match expr {
-            Expression::Binary { .. } => "result".to_string(),
-            Expression::Unary { .. } => "value".to_string(),
+            Expression::Binary { op_span: _, .. } => "result".to_string(),
+            Expression::Unary { op_span: _, .. } => "value".to_string(),
             Expression::Call { function, .. } => {
                 // Use function name as basis
                 if function.contains("_") {
@@ -4188,11 +4188,11 @@ impl ExpressionExtractor {
 
         // Continue traversing to find nested expressions
         match expr {
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression_for_extraction(left, statement_start);
                 self.visit_expression_for_extraction(right, statement_start);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression_for_extraction(operand, statement_start);
             }
             Expression::Call { args, .. } => {
@@ -4475,7 +4475,7 @@ impl InlineVariableFinder {
         // Recursively visit expressions to find nested let/var (which don't exist in Plat)
         // and to find assignments
         match expr {
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression_for_declarations(left);
                 self.visit_expression_for_declarations(right);
             }
@@ -4566,7 +4566,7 @@ impl InlineVariableFinder {
                 // This is a usage of a variable
                 self.variable_usages.entry(name.clone()).or_insert_with(Vec::new).push(span.clone());
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression_for_usages(left);
                 self.visit_expression_for_usages(right);
             }
@@ -4613,7 +4613,7 @@ impl InlineVariableFinder {
             Expression::Identifier { name, .. } => {
                 name.clone()
             }
-            Expression::Binary { left, op, right, .. } => {
+            Expression::Binary { left, op, op_span: _, right, .. } => {
                 format!("{} {} {}", self.expression_to_string(left), Self::binary_op_to_string(op), self.expression_to_string(right))
             }
             Expression::Call { function, args, .. } => {
@@ -4733,8 +4733,8 @@ impl InlineVariableFinder {
         match expr {
             Expression::Literal(lit) => self.get_literal_span(lit),
             Expression::Identifier { span, .. } => span.clone(),
-            Expression::Binary { span, .. } => span.clone(),
-            Expression::Unary { span, .. } => span.clone(),
+            Expression::Binary { op_span: _, span, .. } => span.clone(),
+            Expression::Unary { op_span: _, span, .. } => span.clone(),
             Expression::Call { span, .. } => span.clone(),
             Expression::Assignment { span, .. } => span.clone(),
             Expression::Index { span, .. } => span.clone(),
@@ -5168,11 +5168,11 @@ impl SemanticTokenBuilder {
             Expression::Literal(lit) => {
                 self.visit_literal(lit);
             }
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.visit_expression(left);
                 self.visit_expression(right);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.visit_expression(operand);
             }
             Expression::Call { args, .. } => {

@@ -781,6 +781,7 @@ impl Parser {
         let mut expr = self.parse_logical_and()?;
 
         while self.match_token(&Token::Or) {
+            let op_span = self.previous_span(); // Capture operator span
             let op = BinaryOp::Or;
             let right = Box::new(self.parse_logical_and()?);
             let span = Span::new(
@@ -815,6 +816,7 @@ impl Parser {
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -827,12 +829,14 @@ impl Parser {
         let mut expr = self.parse_equality()?;
 
         while self.match_token(&Token::And) {
+            let op_span = self.previous_span(); // Capture operator span
             let op = BinaryOp::And;
             let right = Box::new(self.parse_equality()?);
             let span = self.get_expression_span(&expr, self.previous_span().end);
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -844,8 +848,9 @@ impl Parser {
     fn parse_equality(&mut self) -> Result<Expression, DiagnosticError> {
         let mut expr = self.parse_comparison()?;
 
-        while let Some(op) = self.match_tokens(&[Token::Eq, Token::NotEq]) {
-            let op = match op {
+        while let Some(op_token) = self.match_tokens(&[Token::Eq, Token::NotEq]) {
+            let op_span = self.previous_span(); // Capture operator span
+            let op = match op_token {
                 Token::Eq => BinaryOp::Equal,
                 Token::NotEq => BinaryOp::NotEqual,
                 _ => unreachable!(),
@@ -855,6 +860,7 @@ impl Parser {
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -866,10 +872,11 @@ impl Parser {
     fn parse_comparison(&mut self) -> Result<Expression, DiagnosticError> {
         let mut expr = self.parse_range()?;
 
-        while let Some(op) = self.match_tokens(&[
+        while let Some(op_token) = self.match_tokens(&[
             Token::Greater, Token::GreaterEq, Token::Less, Token::LessEq
         ]) {
-            let op = match op {
+            let op_span = self.previous_span(); // Capture operator span
+            let op = match op_token {
                 Token::Greater => BinaryOp::Greater,
                 Token::GreaterEq => BinaryOp::GreaterEqual,
                 Token::Less => BinaryOp::Less,
@@ -881,6 +888,7 @@ impl Parser {
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -912,8 +920,9 @@ impl Parser {
     fn parse_term(&mut self) -> Result<Expression, DiagnosticError> {
         let mut expr = self.parse_factor()?;
 
-        while let Some(op) = self.match_tokens(&[Token::Plus, Token::Minus]) {
-            let op = match op {
+        while let Some(op_token) = self.match_tokens(&[Token::Plus, Token::Minus]) {
+            let op_span = self.previous_span(); // Capture operator span
+            let op = match op_token {
                 Token::Plus => BinaryOp::Add,
                 Token::Minus => BinaryOp::Subtract,
                 _ => unreachable!(),
@@ -923,6 +932,7 @@ impl Parser {
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -934,8 +944,9 @@ impl Parser {
     fn parse_factor(&mut self) -> Result<Expression, DiagnosticError> {
         let mut expr = self.parse_unary()?;
 
-        while let Some(op) = self.match_tokens(&[Token::Star, Token::Slash, Token::Percent]) {
-            let op = match op {
+        while let Some(op_token) = self.match_tokens(&[Token::Star, Token::Slash, Token::Percent]) {
+            let op_span = self.previous_span(); // Capture operator span
+            let op = match op_token {
                 Token::Star => BinaryOp::Multiply,
                 Token::Slash => BinaryOp::Divide,
                 Token::Percent => BinaryOp::Modulo,
@@ -946,6 +957,7 @@ impl Parser {
             expr = Expression::Binary {
                 left: Box::new(expr),
                 op,
+                op_span,
                 right,
                 span,
             };
@@ -955,9 +967,10 @@ impl Parser {
     }
 
     fn parse_unary(&mut self) -> Result<Expression, DiagnosticError> {
-        if let Some(op) = self.match_tokens(&[Token::Not, Token::Minus]) {
-            let start = self.previous_span().start;
-            let op = match op {
+        if let Some(op_token) = self.match_tokens(&[Token::Not, Token::Minus]) {
+            let op_span = self.previous_span(); // Capture operator span
+            let start = op_span.start;
+            let op = match op_token {
                 Token::Not => UnaryOp::Not,
                 Token::Minus => UnaryOp::Negate,
                 _ => unreachable!(),
@@ -966,6 +979,7 @@ impl Parser {
             let end = self.previous_span().end;
             return Ok(Expression::Unary {
                 op,
+                op_span,
                 operand,
                 span: Span::new(start, end),
             });

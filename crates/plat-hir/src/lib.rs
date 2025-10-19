@@ -2219,12 +2219,12 @@ impl TypeChecker {
                     )
                 })
             }
-            Expression::Binary { left, op, right, .. } => {
+            Expression::Binary { left, op, op_span: _, right, .. } => {
                 let left_type = self.check_expression(left, None)?;
                 let right_type = self.check_expression(right, None)?;
                 self.check_binary_op(op, &left_type, &right_type)
             }
-            Expression::Unary { op, operand, .. } => {
+            Expression::Unary { op, op_span: _, operand, .. } => {
                 let operand_type = self.check_expression(operand, None)?;
                 self.check_unary_op(op, &operand_type)
             }
@@ -7798,11 +7798,11 @@ impl TypeChecker {
     fn expression_contains_self(&self, expr: &Expression) -> Option<Span> {
         match expr {
             Expression::Self_ { span, .. } => Some(*span),
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.expression_contains_self(left)
                     .or_else(|| self.expression_contains_self(right))
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.expression_contains_self(operand)
             }
             Expression::Call { args, .. } => {
@@ -8727,11 +8727,11 @@ impl TypeChecker {
                 }
             }
             // Recursively process other expression types
-            Expression::Binary { left, right, .. } => {
+            Expression::Binary { left, op_span: _, right, .. } => {
                 self.fill_defaults_in_expression(left, var_types);
                 self.fill_defaults_in_expression(right, var_types);
             }
-            Expression::Unary { operand, .. } => {
+            Expression::Unary { op_span: _, operand, .. } => {
                 self.fill_defaults_in_expression(operand, var_types);
             }
             Expression::Assignment { target, value, .. } => {

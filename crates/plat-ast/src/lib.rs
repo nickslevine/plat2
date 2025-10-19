@@ -184,13 +184,15 @@ pub enum Expression {
     Binary {
         left: Box<Expression>,
         op: BinaryOp,
+        op_span: Span, // Span of just the operator token
         right: Box<Expression>,
-        span: Span,
+        span: Span, // Span of the entire binary expression
     },
     Unary {
         op: UnaryOp,
+        op_span: Span, // Span of just the operator token
         operand: Box<Expression>,
-        span: Span,
+        span: Span, // Span of the entire unary expression
     },
     Call {
         function: String,
