@@ -1,4 +1,5 @@
 mod backend;
+mod code_actions;
 mod completion;
 mod diagnostics;
 mod document;
