@@ -14,7 +14,12 @@ pub struct Parser {
 impl Parser {
     pub fn new(input: &str) -> Result<Self, DiagnosticError> {
         let lexer = Lexer::new(input);
-        let tokens = lexer.tokenize()?;
+        let all_tokens = lexer.tokenize()?;
+        // Filter out comment tokens - parser doesn't need them
+        let tokens: Vec<TokenWithSpan> = all_tokens
+            .into_iter()
+            .filter(|t| !matches!(t.token, Token::LineComment(_) | Token::BlockComment(_)))
+            .collect();
         Ok(Self {
             tokens,
             current: 0,
@@ -25,7 +30,12 @@ impl Parser {
     pub fn with_filename(input: &str, filename: impl Into<String>) -> Result<Self, DiagnosticError> {
         let filename = filename.into();
         let lexer = Lexer::with_filename(input, filename.clone());
-        let tokens = lexer.tokenize()?;
+        let all_tokens = lexer.tokenize()?;
+        // Filter out comment tokens - parser doesn't need them
+        let tokens: Vec<TokenWithSpan> = all_tokens
+            .into_iter()
+            .filter(|t| !matches!(t.token, Token::LineComment(_) | Token::BlockComment(_)))
+            .collect();
         Ok(Self {
             tokens,
             current: 0,

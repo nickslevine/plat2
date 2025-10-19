@@ -44,6 +44,10 @@ pub enum Token {
     StringLiteral(String),
     InterpolatedString(Vec<StringPart>),
 
+    // Comments
+    LineComment(String),  // Contents of line comment (without //)
+    BlockComment(String), // Contents of block comment (without /* */)
+
     // Operators
     Plus,
     Minus,

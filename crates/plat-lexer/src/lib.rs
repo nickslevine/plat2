@@ -54,7 +54,9 @@ impl Lexer {
                 '*' => self.add_token(Token::Star, start),
                 '/' => {
                     if self.peek() == Some('/') {
-                        self.skip_line_comment();
+                        self.scan_line_comment(start);
+                    } else if self.peek() == Some('*') {
+                        self.scan_block_comment(start)?;
                     } else {
                         self.add_token(Token::Slash, start);
                     }
@@ -187,10 +189,60 @@ impl Lexer {
         }
     }
 
-    fn skip_line_comment(&mut self) {
+    fn scan_line_comment(&mut self, start: usize) {
+        // Skip the second '/'
+        self.advance();
+
+        // Collect comment text until newline
+        let mut comment_text = String::new();
         while self.peek() != Some('\n') && !self.is_at_end() {
-            self.advance();
+            comment_text.push(self.advance());
         }
+
+        self.add_token(Token::LineComment(comment_text.trim().to_string()), start);
+    }
+
+    fn scan_block_comment(&mut self, start: usize) -> Result<(), DiagnosticError> {
+        // Skip the '*'
+        self.advance();
+
+        let mut comment_text = String::new();
+        let mut depth = 1; // Track nesting depth for nested block comments
+
+        while !self.is_at_end() && depth > 0 {
+            if self.peek() == Some('*') && self.peek_next() == Some('/') {
+                // Found closing */
+                self.advance(); // consume '*'
+                self.advance(); // consume '/'
+                depth -= 1;
+                if depth > 0 {
+                    comment_text.push_str("*/");
+                }
+            } else if self.peek() == Some('/') && self.peek_next() == Some('*') {
+                // Found nested /*
+                self.advance(); // consume '/'
+                self.advance(); // consume '*'
+                depth += 1;
+                comment_text.push_str("/*");
+            } else {
+                comment_text.push(self.advance());
+            }
+        }
+
+        if depth != 0 {
+            return Err(DiagnosticError::Rich(
+                Diagnostic::syntax_error(
+                    &self.filename,
+                    Span::new(start, self.current),
+                    "Unterminated block comment"
+                )
+                .with_label("block comment started here but never closed")
+                .with_help("Add a closing */ to complete the block comment")
+            ));
+        }
+
+        self.add_token(Token::BlockComment(comment_text.trim().to_string()), start);
+        Ok(())
     }
 
     fn scan_string(&mut self, start: usize) -> Result<(), DiagnosticError> {
