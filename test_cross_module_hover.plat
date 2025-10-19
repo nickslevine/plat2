@@ -1,0 +1,21 @@
+use test_hover_module;
+
+fn main() -> Int32 {
+  // Hover over calculate_sum should show the function signature from test_hover_module
+  let result: Int32 = test_hover_module::calculate_sum(a = 10, b = 20);
+  print(text = "Sum: ${result}");
+
+  // Hover over multiply should show the function signature
+  let product: Int32 = test_hover_module::multiply(x = 5, y = 6);
+  print(text = "Product: ${product}");
+
+  // Hover over Calculator should show the class definition
+  let calc: test_hover_module::Calculator = test_hover_module::Calculator.init(initial = 0);
+  let sum: Int32 = calc.add(value = 42);
+  print(text = "Calculator result: ${sum}");
+
+  // Hover over Operation should show the enum definition
+  let op: test_hover_module::Operation = test_hover_module::Operation::Add(10, 20);
+
+  return 0;
+}

@@ -4,16 +4,89 @@ use plat_diags::DiagnosticError;
 use plat_fmt::Formatter;
 use plat_hir::TypeChecker;
 use plat_lexer::{IntType, Lexer, Span, Token};
+use plat_modules::ModuleResolver;
 use plat_parser::Parser;
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tokio::sync::RwLock;
 use tower_lsp::jsonrpc::Result;
 use tower_lsp::lsp_types::*;
 use tower_lsp::{Client, LanguageServer};
+
+/// Represents a parsed document in the workspace cache
+#[derive(Debug, Clone)]
+struct CachedDocument {
+    /// File URI
+    uri: Url,
+    /// File path
+    path: PathBuf,
+    /// Parsed AST
+    ast: Program,
+    /// Source content
+    content: String,
+}
+
+/// Workspace-wide cache of parsed documents
+#[derive(Clone)]
+struct WorkspaceCache {
+    /// Map of file URI to parsed document
+    documents: HashMap<String, CachedDocument>,
+    /// Module resolver for finding files
+    module_resolver: Option<Arc<RwLock<ModuleResolver>>>,
+    /// Workspace root directory
+    workspace_root: Option<PathBuf>,
+}
+
+impl std::fmt::Debug for WorkspaceCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WorkspaceCache")
+            .field("documents", &self.documents.len())
+            .field("workspace_root", &self.workspace_root)
+            .finish()
+    }
+}
+
+impl WorkspaceCache {
+    fn new() -> Self {
+        Self {
+            documents: HashMap::new(),
+            module_resolver: None,
+            workspace_root: None,
+        }
+    }
+
+    /// Initialize the workspace cache with root directory
+    fn init(&mut self, workspace_root: PathBuf) {
+        self.workspace_root = Some(workspace_root.clone());
+
+        // Create module resolver with workspace root and stdlib directory
+        let stdlib_dir = workspace_root.join("stdlib");
+        let resolver = ModuleResolver::new(workspace_root, stdlib_dir);
+        self.module_resolver = Some(Arc::new(RwLock::new(resolver)));
+    }
+
+    /// Get a cached document by URI
+    fn get(&self, uri: &str) -> Option<&CachedDocument> {
+        self.documents.get(uri)
+    }
+
+    /// Add or update a document in the cache
+    fn insert(&mut self, uri: String, doc: CachedDocument) {
+        self.documents.insert(uri, doc);
+    }
+
+    /// Remove a document from the cache
+    fn remove(&mut self, uri: &str) {
+        self.documents.remove(uri);
+    }
+}
 
 #[derive(Debug)]
 pub struct PlatLanguageServer {
     client: Client,
     documents: DocumentStore,
+    workspace_cache: Arc<RwLock<WorkspaceCache>>,
 }
 
 impl PlatLanguageServer {
@@ -21,6 +94,7 @@ impl PlatLanguageServer {
         Self {
             client,
             documents: DocumentStore::new(),
+            workspace_cache: Arc::new(RwLock::new(WorkspaceCache::new())),
         }
     }
 
@@ -217,16 +291,200 @@ impl PlatLanguageServer {
 
         let identifier = finder.found_identifier?;
 
-        // Find the symbol's information in the AST
-        let hover_info = HoverInfoBuilder::find_symbol_info(&ast, &identifier)?;
+        // Try to find in current file first
+        if let Some(hover_info) = HoverInfoBuilder::find_symbol_info(&ast, &identifier) {
+            return Some(Hover {
+                contents: HoverContents::Markup(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: hover_info,
+                }),
+                range: None,
+            });
+        }
 
-        Some(Hover {
-            contents: HoverContents::Markup(MarkupContent {
-                kind: MarkupKind::Markdown,
-                value: hover_info,
-            }),
-            range: None,
-        })
+        // If not found in current file, search imported modules
+        let file_path = PathBuf::from(filename);
+        if let Some(hover_info) = self.find_symbol_in_imports(&identifier, &ast.use_decls, &file_path).await {
+            return Some(Hover {
+                contents: HoverContents::Markup(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: hover_info,
+                }),
+                range: None,
+            });
+        }
+
+        None
+    }
+
+    /// Index all .plat files in the workspace
+    async fn index_workspace(
+        cache: Arc<RwLock<WorkspaceCache>>,
+        workspace_root: PathBuf,
+    ) -> anyhow::Result<()> {
+        use std::fs;
+
+        // Find all .plat files recursively
+        let plat_files = Self::find_plat_files(&workspace_root)?;
+
+        for file_path in plat_files {
+            // Skip if we can't read the file
+            let content = match fs::read_to_string(&file_path) {
+                Ok(c) => c,
+                Err(_) => continue,
+            };
+
+            // Parse the file
+            let filename = file_path.to_str().unwrap_or("");
+            let parser = match Parser::with_filename(&content, filename) {
+                Ok(p) => p,
+                Err(_) => continue,
+            };
+
+            let ast = match parser.parse() {
+                Ok(a) => a,
+                Err(_) => continue,
+            };
+
+            // Create URI from file path
+            let uri = match Url::from_file_path(&file_path) {
+                Ok(u) => u,
+                Err(_) => continue,
+            };
+
+            // Store in cache
+            let cached_doc = CachedDocument {
+                uri: uri.clone(),
+                path: file_path.clone(),
+                ast,
+                content,
+            };
+
+            let mut cache_guard = cache.write().await;
+            cache_guard.insert(uri.to_string(), cached_doc);
+
+            // Register module with resolver if this file has a module declaration
+            // This will be used for cross-module resolution
+            // We'll handle this later in the module resolution step
+        }
+
+        Ok(())
+    }
+
+    /// Recursively find all .plat files in a directory
+    fn find_plat_files(dir: &Path) -> anyhow::Result<Vec<PathBuf>> {
+        use std::fs;
+
+        let mut plat_files = Vec::new();
+
+        if !dir.is_dir() {
+            return Ok(plat_files);
+        }
+
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+
+            if path.is_dir() {
+                // Skip hidden directories and target/build directories
+                if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                    if name.starts_with('.') || name == "target" || name == "build" {
+                        continue;
+                    }
+                }
+                // Recursively search subdirectories
+                plat_files.extend(Self::find_plat_files(&path)?);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("plat") {
+                plat_files.push(path);
+            }
+        }
+
+        Ok(plat_files)
+    }
+
+    /// Update a single file in the workspace cache
+    async fn update_workspace_cache(&self, uri: &Url, content: &str) {
+        let filename = uri.path();
+
+        // Try to parse the file
+        let parser = match Parser::with_filename(content, filename) {
+            Ok(p) => p,
+            Err(_) => return, // Can't parse, skip cache update
+        };
+
+        let ast = match parser.parse() {
+            Ok(a) => a,
+            Err(_) => return, // Parse error, skip cache update
+        };
+
+        // Get file path
+        let file_path = match uri.to_file_path() {
+            Ok(p) => p,
+            Err(_) => return,
+        };
+
+        // Update cache
+        let cached_doc = CachedDocument {
+            uri: uri.clone(),
+            path: file_path,
+            ast,
+            content: content.to_string(),
+        };
+
+        let mut cache = self.workspace_cache.write().await;
+        cache.insert(uri.to_string(), cached_doc);
+    }
+
+    /// Search for a symbol in imported modules
+    async fn find_symbol_in_imports(
+        &self,
+        identifier: &str,
+        use_decls: &[UseDecl],
+        current_file_path: &Path,
+    ) -> Option<String> {
+        let cache = self.workspace_cache.read().await;
+
+        // Get workspace root
+        let workspace_root = cache.workspace_root.as_ref()?;
+
+        for use_decl in use_decls {
+            // Convert use declaration to module path (e.g., ["std", "net"] -> "std::net")
+            let module_path = use_decl.path.join("::");
+
+            // Resolve module path to file path
+            let module_file_path = if module_path.starts_with("std::") {
+                // Standard library module
+                let stdlib_dir = workspace_root.join("stdlib");
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = stdlib_dir;
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            } else {
+                // User module - resolve relative to current file's directory
+                let current_dir = current_file_path.parent()?;
+                let parts: Vec<&str> = module_path.split("::").collect();
+                let mut file_path = current_dir.to_path_buf();
+                for part in &parts {
+                    file_path.push(part);
+                }
+                file_path.set_extension("plat");
+                file_path
+            };
+
+            // Check if this module is in the cache
+            let module_uri = Url::from_file_path(&module_file_path).ok()?;
+            if let Some(cached_doc) = cache.get(&module_uri.to_string()) {
+                // Search for the symbol in this module's AST
+                if let Some(hover_info) = HoverInfoBuilder::find_symbol_info(&cached_doc.ast, identifier) {
+                    return Some(hover_info);
+                }
+            }
+        }
+
+        None
     }
 
     /// Get completions for position
@@ -6399,7 +6657,35 @@ impl SignatureHelpBuilder {
 
 #[tower_lsp::async_trait]
 impl LanguageServer for PlatLanguageServer {
-    async fn initialize(&self, _: InitializeParams) -> Result<InitializeResult> {
+    async fn initialize(&self, params: InitializeParams) -> Result<InitializeResult> {
+        // Initialize workspace cache if we have a workspace root
+        if let Some(root_uri) = params.root_uri {
+            if let Ok(root_path) = root_uri.to_file_path() {
+                let mut cache = self.workspace_cache.write().await;
+                cache.init(root_path.clone());
+                drop(cache); // Release lock before indexing
+
+                // Index workspace in the background
+                self.client
+                    .log_message(MessageType::INFO, format!("Indexing workspace: {}", root_path.display()))
+                    .await;
+
+                let cache_clone = self.workspace_cache.clone();
+                let client_clone = self.client.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = Self::index_workspace(cache_clone.clone(), root_path).await {
+                        client_clone
+                            .log_message(MessageType::ERROR, format!("Failed to index workspace: {}", e))
+                            .await;
+                    } else {
+                        client_clone
+                            .log_message(MessageType::INFO, "Workspace indexing complete")
+                            .await;
+                    }
+                });
+            }
+        }
+
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 text_document_sync: Some(TextDocumentSyncCapability::Kind(
@@ -6478,7 +6764,9 @@ impl LanguageServer for PlatLanguageServer {
         let content = params.text_document.text;
         let version = params.text_document.version;
 
-        self.documents.insert(uri.clone(), content, version).await;
+        self.documents.insert(uri.clone(), content.clone(), version).await;
+        // Update workspace cache with opened file
+        self.update_workspace_cache(&uri, &content).await;
         self.publish_diagnostics(uri).await;
     }
 
@@ -6487,7 +6775,9 @@ impl LanguageServer for PlatLanguageServer {
         let version = params.text_document.version;
 
         if let Some(change) = params.content_changes.into_iter().next() {
-            self.documents.update(&uri, change.text, version).await;
+            self.documents.update(&uri, change.text.clone(), version).await;
+            // Update workspace cache with new content
+            self.update_workspace_cache(&uri, &change.text).await;
             self.publish_diagnostics(uri).await;
         }
     }
@@ -6495,11 +6785,19 @@ impl LanguageServer for PlatLanguageServer {
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         let uri = params.text_document.uri;
         self.documents.remove(&uri).await;
+        // Remove from workspace cache
+        let mut cache = self.workspace_cache.write().await;
+        cache.remove(&uri.to_string());
     }
 
     async fn did_save(&self, params: DidSaveTextDocumentParams) {
+        let uri = params.text_document.uri;
+        // Update workspace cache on save
+        if let Some(doc) = self.documents.get(&uri).await {
+            self.update_workspace_cache(&uri, &doc.content).await;
+        }
         // Republish diagnostics on save
-        self.publish_diagnostics(params.text_document.uri).await;
+        self.publish_diagnostics(uri).await;
     }
 
     async fn semantic_tokens_full(

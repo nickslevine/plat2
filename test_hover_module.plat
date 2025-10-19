@@ -1,0 +1,28 @@
+mod test_hover_module;
+
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+  return a + b;
+}
+
+pub fn multiply(x: Int32, y: Int32) -> Int32 {
+  return x * y;
+}
+
+pub class Calculator {
+  pub let result: Int32;
+
+  pub fn init(initial: Int32) {
+    self.result = initial;
+  }
+
+  pub fn add(self, value: Int32) -> Int32 {
+    self.result = self.result + value;
+    return self.result;
+  }
+}
+
+pub enum Operation {
+  Add(Int32, Int32),
+  Subtract(Int32, Int32),
+  Multiply(Int32, Int32),
+}

@@ -480,9 +480,10 @@ pub enum Result
 - Proper visibility modifiers (pub, virtual, override)
 
 #### Implementation Details
-The hover system now uses a two-phase approach:
+The hover system now uses a three-phase approach:
 1. **Phase 1 - Local symbols**: `LocalSymbolFinder` searches for local variables and parameters within the current function scope
-2. **Phase 2 - Top-level symbols**: If no local symbol is found, falls back to searching for functions, classes, enums, and other top-level declarations
+2. **Phase 2 - Current file symbols**: Searches for functions, classes, enums, and other top-level declarations in the current file
+3. **Phase 3 - Imported module symbols**: ✨ **NEW** ✨ Searches for symbols in imported modules via `use` statements
 
 **LocalSymbolFinder**:
 - Tracks cursor position and finds the enclosing function
@@ -491,11 +492,18 @@ The hover system now uses a two-phase approach:
 - Checks if the cursor is on a variable/parameter declaration or usage
 - Returns symbol information including type and mutability
 
+**Cross-Module Resolution**:
+- Workspace is indexed on initialization, parsing all `.plat` files
+- When a symbol is not found locally, searches imported modules via `use` declarations
+- Resolves module paths to file paths (supports both user modules and `std::*` stdlib modules)
+- Returns hover information from the cached AST of the imported module
+- Updates workspace cache automatically when files change
+
 #### Known Limitations
 - ✅ ~~No local variable type inference~~ → **FIXED** in latest update
 - ✅ ~~No parameter type information on hover~~ → **FIXED** in latest update
+- ✅ ~~Single-file only (no cross-module hover)~~ → **FIXED** in latest update
 - No documentation comments yet (language feature needed)
-- Single-file only (no cross-module hover)
 
 #### Testing
 To test hover functionality:
@@ -510,20 +518,23 @@ To test hover functionality:
 3. **Open test files**:
    - Open `test_hover.plat` in the extension host window for top-level symbols
    - Open `test_hover_locals.plat` for local variable and parameter hover testing
+   - ✨ **NEW**: Open `test_cross_module_hover.plat` for cross-module hover testing
    - Hover over function names (e.g., `calculate_sum`)
    - Hover over class names (e.g., `Animal`, `Dog`)
    - Hover over method names (e.g., `make_sound`)
    - Hover over enum names and variants (e.g., `Result::Ok`)
-   - **NEW**: Hover over local variables (e.g., `local_var`, `counter`)
-   - **NEW**: Hover over parameters (e.g., `x`, `name`, `param`)
+   - Hover over local variables (e.g., `local_var`, `counter`)
+   - Hover over parameters (e.g., `x`, `name`, `param`)
+   - ✨ **NEW**: Hover over imported symbols (e.g., `test_hover_module::calculate_sum`)
 
 4. **Expected behavior**:
    - Hover popup appears with formatted signature
    - Syntax highlighting in code blocks
    - Clear type information
    - Visibility modifiers displayed
-   - **NEW**: Local variables show `let` or `var` with type
-   - **NEW**: Parameters show name and type
+   - Local variables show `let` or `var` with type
+   - Parameters show name and type
+   - ✨ **NEW**: Imported symbols show their definition from the imported module
 
 ---
 
@@ -2057,7 +2068,118 @@ This section provides concrete examples of each code action category, showing be
 
 ---
 
-### 🚧 Phase 13: Multi-Editor Support (TODO)
+### ✅ Phase 13: Workspace Infrastructure & Cross-Module Support (COMPLETED)
+
+**Location**: `crates/plat-lsp/src/backend.rs`
+
+**Goal**: Enable workspace-wide indexing and cross-module symbol resolution
+
+#### Implementation
+
+**Workspace Cache**:
+- `WorkspaceCache` struct stores parsed ASTs for all `.plat` files in the workspace
+- Thread-safe access via `Arc<RwLock<WorkspaceCache>>`
+- Maps file URIs to `CachedDocument` (contains URI, path, AST, and content)
+- Automatically initialized on LSP server startup with workspace root
+
+**Workspace Indexing**:
+- Background indexing on server initialization
+- Recursively finds all `.plat` files in workspace (skips hidden dirs, `target/`, `build/`)
+- Parses and caches each file's AST
+- Updates cache on file open, change, save, and close events
+
+**Cross-Module Resolution**:
+- `find_symbol_in_imports()` - Searches imported modules for symbols
+- Resolves module paths to file paths (supports both user modules and `std::*`)
+- Looks up cached AST for the imported module
+- Returns hover information from imported module
+
+**Module Path Resolution**:
+- Standard library modules: `std::net` → `<workspace>/stdlib/std/net.plat`
+- User modules: `user` → `<current_dir>/user.plat`
+- Handles nested module paths: `database::connection` → `database/connection.plat`
+
+#### What Works
+
+**Workspace Features**:
+- ✅ Automatic workspace indexing on startup
+- ✅ Real-time cache updates when files change
+- ✅ Support for any workspace size (efficient incremental updates)
+- ✅ Background indexing doesn't block editor
+
+**Cross-Module Hover**:
+- ✅ Hover over imported functions shows signature from imported module
+- ✅ Hover over imported classes shows class definition
+- ✅ Hover over imported enums shows variants
+- ✅ Works with both user modules and stdlib modules
+- ✅ Respects `use` declarations in current file
+
+#### Testing
+
+To test cross-module features:
+
+1. **Build the LSP server**:
+   ```bash
+   cargo build -p plat-lsp
+   ```
+
+2. **Launch VS Code Extension Development Host** (F5)
+
+3. **Test cross-module hover**:
+   - Open `test_cross_module_hover.plat`
+   - Verify it has `use test_hover_module;` at the top
+   - Hover over `calculate_sum` in `test_hover_module::calculate_sum(...)`
+   - Should see the function signature from `test_hover_module.plat`
+   - Hover over `Calculator` in `test_hover_module::Calculator`
+   - Should see the class definition with fields and methods
+
+4. **Expected behavior**:
+   - Workspace indexed message in LSP output
+   - Hover shows definitions from imported files
+   - Works immediately after opening a file with imports
+
+#### Example
+
+**test_hover_module.plat**:
+```plat
+mod test_hover_module;
+
+pub fn calculate_sum(a: Int32, b: Int32) -> Int32 {
+  return a + b;
+}
+
+pub class Calculator {
+  pub let result: Int32;
+  pub fn init(initial: Int32) { ... }
+}
+```
+
+**test_cross_module_hover.plat**:
+```plat
+use test_hover_module;
+
+fn main() -> Int32 {
+  // Hover over 'calculate_sum' shows the signature from test_hover_module.plat
+  let result: Int32 = test_hover_module::calculate_sum(a = 10, b = 20);
+  return 0;
+}
+```
+
+#### Known Limitations
+- No cross-module go-to-definition yet (only hover implemented)
+- No cross-module autocomplete yet
+- Workspace indexing doesn't persist between sessions (re-indexes on startup)
+
+#### Future Enhancements
+- Cross-module go-to-definition
+- Cross-module autocomplete
+- Workspace symbol search (Ctrl+T in VS Code)
+- Persistent index caching
+- Incremental re-indexing (only changed files)
+
+---
+
+### 🚧 Phase 14: Multi-Editor Support (TODO)
 
 **Goal**: Make LSP server work with Vim, Emacs, Sublime, etc.
 
@@ -2099,7 +2221,7 @@ require'lspconfig'.plat.setup{
 
 ---
 
-### 🚧 Phase 13: Advanced Features (FUTURE)
+### 🚧 Phase 15: Advanced Features (FUTURE)
 
 **Refactoring**:
 - Rename symbol (across files)

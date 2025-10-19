@@ -1,22 +1,37 @@
 ## Next
 ## stdlib
+  - No documentation comments (requires
+  language-level feature)
+  - Single-file only (no cross-module hover)
+doc comments
 add type inference
 remove required argument. 
 
+show parameter names and inferred types via lsp
 
-// Types don't have spans
-           + in the current AST, so we can't
-           + highlight them directly
-       473 +          // This would require
-           + parser changes to track type spans
-       474 +      }
-       475 +  }
+
+
+autocomplete:
+
+#### Known Limitations
+- Single-file only (no cross-module completions yet)
+- No local variable completions (only top-level symbols)
+- No type-aware method completions (shows all methods, not filtered by type)
+- No snippet expansions (e.g., `fn` → full function template)
+- No documentation strings (language doesn't have doc comments yet)
+
+#### Future Enhancements
+- Cross-module symbol completion
+- Local variable and parameter tracking
+- Type-aware method filtering
+- Snippet templates for common patterns
+- Documentation from doc comments
+- Import statement completions
+
+
 
 ## Tooling
-Syntax Highlighting
 LSP
-  show argument names
-  show inferred types
   show where inherited methods come from
   fuzzy method search / autocomplete? 
 Debugger. 
@@ -25,7 +40,6 @@ Linting
 ---
 
 * ffi 
-- Async/non-blocking file I/O - possibly implemented in stdlib? 
 * class to_string default implementation
 * automatic cli
 * overflow / underflow handling
@@ -36,7 +50,6 @@ Linting
 * plat cli niceties
   * spinner
   * ai docs
-* LSP
 * vs code plugin 
 * docs generation 
 * docs convetions / parsing. 
@@ -141,8 +154,6 @@ please add a comprehensive random module to stdlib. It should have a clean objec
 design. feel free to add any primitives you need in rust. feel free to piggy-back off of rust
 libraries.
 
-
-extend parallel loops to non-list types. 
 sqlite
 
 * caching
