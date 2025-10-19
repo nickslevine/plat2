@@ -3,7 +3,7 @@ use plat_ast::*;
 use plat_diags::DiagnosticError;
 use plat_fmt::Formatter;
 use plat_hir::TypeChecker;
-use plat_lexer::{IntType, Span};
+use plat_lexer::{IntType, Lexer, Span, Token};
 use plat_parser::Parser;
 use std::collections::{HashMap, HashSet};
 use tower_lsp::jsonrpc::Result;
@@ -128,6 +128,21 @@ impl PlatLanguageServer {
         let ast = parser.parse().ok()?;
 
         let mut builder = SemanticTokenBuilder::new(&doc.content);
+
+        // First, add comment tokens by tokenizing the source
+        let lexer = Lexer::with_filename(&doc.content, filename);
+        if let Ok(tokens) = lexer.tokenize() {
+            for token_with_span in tokens {
+                match &token_with_span.token {
+                    Token::LineComment(_) | Token::BlockComment(_) => {
+                        builder.add_token(&token_with_span.span, SemanticTokenBuilder::COMMENT, 0);
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        // Then visit the AST for all other tokens
         builder.visit_program(&ast);
 
         Some(SemanticTokensResult::Tokens(SemanticTokens {
@@ -5168,11 +5183,15 @@ impl SemanticTokenBuilder {
             Expression::Literal(lit) => {
                 self.visit_literal(lit);
             }
-            Expression::Binary { left, op_span: _, right, .. } => {
+            Expression::Binary { left, op_span, right, .. } => {
                 self.visit_expression(left);
+                // Highlight the operator
+                self.add_token(op_span, Self::OPERATOR, 0);
                 self.visit_expression(right);
             }
-            Expression::Unary { op_span: _, operand, .. } => {
+            Expression::Unary { op_span, operand, .. } => {
+                // Highlight the operator
+                self.add_token(op_span, Self::OPERATOR, 0);
                 self.visit_expression(operand);
             }
             Expression::Call { args, .. } => {
@@ -5285,9 +5304,27 @@ impl SemanticTokenBuilder {
         }
     }
 
-    fn visit_type(&mut self, _ty: &Type) {
-        // Types don't have spans in the current AST, so we can't highlight them directly
-        // This would require parser changes to track type spans
+    fn visit_type(&mut self, ty: &Type) {
+        // Now that Type variants have spans, we can highlight them
+        let span = ty.span();
+        self.add_token(&span, Self::TYPE, 0);
+
+        // For collection types, recursively visit inner types
+        match ty {
+            Type::List(inner, _) => self.visit_type(inner),
+            Type::Dict(key, value, _) => {
+                self.visit_type(key);
+                self.visit_type(value);
+            }
+            Type::Set(inner, _) => self.visit_type(inner),
+            Type::Named(_, type_args, _) => {
+                // Visit generic type parameters
+                for type_arg in type_args {
+                    self.visit_type(type_arg);
+                }
+            }
+            _ => {}
+        }
     }
 }
 
