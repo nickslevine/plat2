@@ -1,0 +1,45 @@
+// Test file for "Generate test from function" code action
+// Click on any public function to see "Generate test for 'function_name'"
+
+pub fn add_numbers(a: Int32, b: Int32) -> Int32 {
+  return a + b;
+}
+
+pub fn multiply(x: Int32, y: Int32) -> Int32 {
+  return x * y;
+}
+
+pub fn format_greeting(name: String, age: Int32) -> String {
+  return "Hello, ${name}! You are ${age} years old.";
+}
+
+pub fn process_list(items: List<Int32>) -> Int32 {
+  let sum: Int32 = 0;
+  for i in 0..items.length() {
+    sum = sum + items.get(index = i);
+  }
+  return sum;
+}
+
+pub fn fibonacci(n: Int32) -> Int32 {
+  if n <= 1 {
+    return n;
+  }
+  return fibonacci(n = n - 1) + fibonacci(n = n - 2);
+}
+
+// This function should NOT show the generate test action (private)
+fn private_helper() -> Int32 {
+  return 42;
+}
+
+// This function should NOT show the generate test action (already named as test)
+pub fn test_something() -> Int32 {
+  return 0;
+}
+
+fn main() -> Int32 {
+  let result: Int32 = add_numbers(a = 5, b = 3);
+  print(text = "Result: ${result}");
+  return 0;
+}

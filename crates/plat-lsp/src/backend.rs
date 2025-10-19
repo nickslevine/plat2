@@ -400,6 +400,10 @@ impl PlatLanguageServer {
         let mut virtual_methods_finder = MissingVirtualMethodsFinder::new(start_offset, end_offset);
         virtual_methods_finder.visit_program(&ast);
 
+        // Search for public functions that could have tests generated
+        let mut test_generator_finder = TestGeneratorFinder::new(start_offset, end_offset);
+        test_generator_finder.visit_program(&ast);
+
         // Convert let to var
         for (name, span, _) in &finder.let_statements {
             let _range = span_to_range(&doc.content, span);
@@ -1114,6 +1118,37 @@ impl PlatLanguageServer {
             actions.push(CodeActionOrCommand::CodeAction(action));
         }
 
+        // Generate test from function
+        for testable in &test_generator_finder.testable_functions {
+            let test_block = Self::generate_test_block(&testable.function);
+
+            let action = CodeAction {
+                title: format!("Generate test for '{}'", testable.function_name),
+                kind: Some(CodeActionKind::REFACTOR),
+                diagnostics: None,
+                edit: Some(WorkspaceEdit {
+                    changes: Some({
+                        let mut changes = HashMap::new();
+                        changes.insert(uri.clone(), vec![TextEdit {
+                            range: Range {
+                                start: offset_to_position(&doc.content, testable.insert_position),
+                                end: offset_to_position(&doc.content, testable.insert_position),
+                            },
+                            new_text: format!("\n\n{}", test_block),
+                        }]);
+                        changes
+                    }),
+                    document_changes: None,
+                    change_annotations: None,
+                }),
+                command: None,
+                is_preferred: Some(false),
+                disabled: None,
+                data: None,
+            };
+            actions.push(CodeActionOrCommand::CodeAction(action));
+        }
+
         if actions.is_empty() {
             None
         } else {
@@ -1214,6 +1249,60 @@ impl PlatLanguageServer {
         stub.push_str("  }");
 
         stub
+    }
+
+    /// Generate a test block for a function
+    fn generate_test_block(function: &Function) -> String {
+        let mut test_code = String::new();
+
+        // Start test block
+        test_code.push_str("test {\n");
+
+        // Generate test function name
+        let test_name = format!("test_{}", function.name);
+        test_code.push_str(&format!("  fn {}() -> Int32 {{\n", test_name));
+
+        // Build function call with dummy arguments
+        test_code.push_str("    // Arrange\n");
+
+        // Generate dummy arguments
+        for param in &function.params {
+            let default_value = Self::get_default_value_for_type(&param.ty);
+            test_code.push_str(&format!("    let {}: {} = {};\n",
+                param.name,
+                Self::format_type(&param.ty),
+                default_value));
+        }
+
+        // Generate the function call
+        test_code.push_str("\n    // Act\n");
+        test_code.push_str(&format!("    let result"));
+
+        if let Some(ref return_type) = function.return_type {
+            test_code.push_str(&format!(": {}", Self::format_type(return_type)));
+        }
+
+        test_code.push_str(&format!(" = {}(", function.name));
+
+        for (i, param) in function.params.iter().enumerate() {
+            if i > 0 {
+                test_code.push_str(", ");
+            }
+            test_code.push_str(&format!("{} = {}", param.name, param.name));
+        }
+
+        test_code.push_str(");\n");
+
+        // Add assertion placeholder
+        test_code.push_str("\n    // Assert\n");
+        test_code.push_str("    // TODO: Add assertions\n");
+
+        // Return 0 for test success
+        test_code.push_str("    return 0;\n");
+        test_code.push_str("  }\n");
+        test_code.push('}');
+
+        test_code
     }
 
     /// Format a type as a string
@@ -4780,6 +4869,68 @@ impl MissingVirtualMethodsFinder {
                     insert_position,
                 });
             }
+        }
+    }
+}
+
+/// Information about a function that can have a test generated
+#[derive(Debug, Clone)]
+struct TestableFunction {
+    function_name: String,
+    function: Function,
+    insert_position: usize,  // Where to insert the test block (after the function)
+}
+
+/// Finds public functions that could have tests generated
+struct TestGeneratorFinder {
+    start_offset: usize,
+    end_offset: usize,
+    testable_functions: Vec<TestableFunction>,
+}
+
+impl TestGeneratorFinder {
+    fn new(start_offset: usize, end_offset: usize) -> Self {
+        Self {
+            start_offset,
+            end_offset,
+            testable_functions: Vec::new(),
+        }
+    }
+
+    fn check_range(&self, span: &Span) -> bool {
+        // Check if the span overlaps with the requested range
+        span.start <= self.end_offset && span.end >= self.start_offset
+    }
+
+    fn visit_program(&mut self, program: &Program) {
+        // Find all public functions (not in test blocks) that could have tests
+        for func in &program.functions {
+            // Skip if not in range
+            if !self.check_range(&func.span) {
+                continue;
+            }
+
+            // Skip if function name starts with test_ (already a test)
+            if func.name.starts_with("test_") {
+                continue;
+            }
+
+            // Skip main function
+            if func.name == "main" {
+                continue;
+            }
+
+            // Only generate tests for public functions
+            if !func.is_public {
+                continue;
+            }
+
+            // Add to testable functions
+            self.testable_functions.push(TestableFunction {
+                function_name: func.name.clone(),
+                function: func.clone(),
+                insert_position: func.span.end,
+            });
         }
     }
 }
