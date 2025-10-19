@@ -290,16 +290,34 @@ export function deactivate(): Thenable<void> | undefined {
 - Readonly vs mutable fields are distinguished
 - Complements TextMate grammar for enhanced accuracy
 
-#### Improvements (Latest)
+#### Improvements (Latest - Enhanced Semantic Tokens)
 - ✅ **Parameter highlighting**: Function parameters are now highlighted separately with the PARAMETER token type, making them visually distinct from variables
-- Parameters appear with distinct coloring in function signatures
-- Helps identify parameter usage vs local variables in function bodies
+- ✅ **Type highlighting**: All type annotations are now highlighted with precise spans
+  - Primitive types (Int32, String, Bool, etc.)
+  - Collection types (List, Dict, Set) with recursive highlighting of element types
+  - Generic types (Option<T>, Result<T, E>) with type parameter highlighting
+  - Custom types and named types with module qualification
+- ✅ **Operator highlighting**: All operators have dedicated highlighting
+  - Arithmetic operators: +, -, *, /, %
+  - Comparison operators: ==, !=, <, <=, >, >=
+  - Logical operators: and, or, not (unary)
+  - Assignment operator: =
+- ✅ **Comment highlighting**: Both line and block comments are highlighted
+  - Line comments: // comment text
+  - Block comments: /* comment text */ (with support for nesting)
 
-#### Known Limitations
-- **Types don't have spans in current AST**: Type names aren't highlighted separately (would require extensive parser changes to add spans to all Type variants)
-- **Comments aren't exposed in AST**: Comments rely on TextMate grammar (would require lexer changes to preserve comments in token stream)
-- **Operators aren't highlighted separately**: Binary/Unary operators use expression spans (would require adding op_span fields to Binary/Unary expressions)
-- Future: Enhance AST to track spans for all syntax elements (types, operators, comments)
+#### Implementation Details
+- **Type spans**: Added Span field to all Type enum variants (Bool, Int32, List, Dict, Set, Named, etc.)
+- **Operator spans**: Added op_span field to Binary and Unary expressions to capture exact operator token location
+- **Comment tokens**: Lexer now emits LineComment and BlockComment tokens (filtered out during parsing)
+- **Recursive visiting**: Type highlighting recursively visits nested types in collections and generics
+
+#### What Works
+- Real-time semantic highlighting as you type
+- Types in function signatures, return types, variables, parameters
+- Operators in all binary and unary expressions
+- Comments anywhere in the code (line and block)
+- Complements TextMate grammar for maximum accuracy
 
 ---
 
