@@ -82,11 +82,11 @@ plat-hir/src/
 - [x] Update lib.rs imports
 - [x] Commit: "refactor(hir): Extract module_table module"
 
-### Phase 4: Type Substitution
-- [ ] Create `substitution.rs` with TypeSubstitutable trait
-- [ ] Move all trait implementations
-- [ ] Update lib.rs imports
-- [ ] Commit: "refactor(hir): Extract substitution module"
+### Phase 4: Type Substitution ✅
+- [x] Create `substitution.rs` with TypeSubstitutable trait
+- [x] Move all trait implementations
+- [x] Update lib.rs imports
+- [x] Commit: "refactor(hir): Extract substitution module"
 
 ### Phase 5: Monomorphizer
 - [ ] Create `monomorphizer.rs` with Monomorphizer struct + impl
