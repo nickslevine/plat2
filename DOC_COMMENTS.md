@@ -1,0 +1,403 @@
+# Documentation Comments Implementation Plan
+
+## Overview
+
+Adding Rust-style documentation comments as a first-class language feature to the Plat programming language compiler.
+
+**Syntax**:
+- `///` for item documentation (functions, classes, enums, fields, variants, type aliases, modules)
+- `//!` for module-level documentation
+
+**Content Format**: Plain text
+
+**Goals**:
+1. Parse and store documentation in AST and HIR
+2. Generate documentation (HTML/Markdown)
+3. Validate documentation completeness and correctness
+4. Provide documentation to LSP server
+5. Lint: Warn when public APIs lack documentation (allow docs on private items)
+
+**Estimated Total Effort**: 20-30 hours
+
+---
+
+## Phase 1: Lexer Modifications ✅ COMPLETE
+
+**Goal**: Tokenize doc comments as distinct token types
+
+**Complexity**: Low (1-2 hours)
+
+### Tasks:
+- [x] Add new token types to `crates/plat-lexer/src/token.rs`
+  - [x] `DocComment(String)` for `///` comments
+  - [x] `ModuleDocComment(String)` for `//!` comments
+- [x] Modify `scan_line_comment()` in `crates/plat-lexer/src/lib.rs`
+  - [x] Detect `///` and `//!` patterns
+  - [x] Create appropriate token types
+  - [x] Preserve comment content without prefix
+- [x] Add tests to `crates/plat-lexer/src/tests.rs`
+  - [x] Basic doc comment tokenization
+  - [x] Module doc comment tokenization
+  - [x] Differentiation between regular and doc comments
+  - [x] Multi-line doc comments
+  - [x] Empty doc comments
+  - [x] Special characters in doc comments
+
+**Status**: ✅ All 22 lexer tests passing. Committed.
+
+**Files Modified**:
+- `crates/plat-lexer/src/token.rs` (lines 50-51)
+- `crates/plat-lexer/src/lib.rs` (lines 192-221)
+- `crates/plat-lexer/src/tests.rs` (added 6 new tests)
+
+---
+
+## Phase 2: AST Extensions ✅ COMPLETE
+
+**Goal**: Add documentation fields to all AST node types
+
+**Complexity**: Low (1 hour)
+
+### Tasks:
+- [x] Add `doc: Option<String>` field to AST types in `crates/plat-ast/src/lib.rs`:
+  - [x] `Function` (line 75)
+  - [x] `TypeAlias` (line 36)
+  - [x] `NewtypeDecl` (line 45)
+  - [x] `EnumDecl` (line 337)
+  - [x] `EnumVariant` (line 345)
+  - [x] `ClassDecl` (line 380)
+  - [x] `FieldDecl` (line 390)
+- [x] Add `module_doc: Option<String>` to `ModuleDecl` (line 21)
+- [x] Verify compilation
+
+**Status**: ✅ All AST structs updated. Compilation successful. Committed.
+
+**Files Modified**:
+- `crates/plat-ast/src/lib.rs` (8 structs modified)
+
+---
+
+## Phase 3: Parser Modifications 🔄 IN PROGRESS
+
+**Goal**: Collect and associate doc comments with their items
+
+**Complexity**: Medium-High (4-6 hours)
+
+### Tasks:
+- [x] Remove comment filtering from `Parser::new()` and `Parser::with_filename()`
+  - Updated filter comments to preserve doc comment tokens
+- [x] Create helper methods in `crates/plat-parser/src/lib.rs`:
+  - [x] `collect_doc_comments() -> Option<String>` (lines 2079-2093)
+  - [x] `collect_module_doc() -> Option<String>` (lines 2095-2109)
+- [ ] Modify parsing methods to collect doc comments BEFORE other tokens:
+  - [x] `parse_module_decl()` - collects module_doc (lines 126-149)
+  - [x] `parse_type_alias()` - collects doc (lines 173-197)
+  - [x] `parse_newtype()` - collects doc (lines 199-223)
+  - [x] `parse_function()` - collects doc (lines 303-400)
+  - [ ] `parse_enum()` - collect doc for enum AND each variant
+  - [ ] `parse_class()` - collect doc for class AND each field
+  - [ ] Main `parse()` loop - collect docs BEFORE checking for `pub` keyword
+- [ ] Write parser tests for doc comment association
+  - [ ] Function with doc comment
+  - [ ] Class with doc comment
+  - [ ] Class field with doc comment
+  - [ ] Enum with doc comment
+  - [ ] Enum variant with doc comment
+  - [ ] Module declaration with doc comment
+  - [ ] Multiple consecutive doc comments (should concatenate)
+  - [ ] Doc comment with no following item (should error or warn)
+  - [ ] Public item without doc comment (should parse fine, lint later)
+
+**Status**: 🔄 4 parsing methods updated (module_decl, type_alias, newtype, function). Still need enum/class/fields/variants, main loop update, and tests.
+
+**Files Modified**:
+- `crates/plat-parser/src/lib.rs` (helper methods added, 4 parsing methods updated)
+
+**Known Issues**:
+- Doc comments must be collected BEFORE checking for `pub` keyword in main parse loop
+- Enum variants need special handling to collect their individual doc comments
+- Class fields need special handling to collect their individual doc comments
+
+---
+
+## Phase 4: HIR Integration ⏳ NOT STARTED
+
+**Goal**: Preserve documentation through semantic analysis
+
+**Complexity**: Medium (3-4 hours)
+
+### Tasks:
+- [ ] Add `doc: Option<String>` fields to HIR types in `crates/plat-hir/src/types.rs`:
+  - [ ] `HirFunction`
+  - [ ] `HirClass`
+  - [ ] `HirEnum`
+  - [ ] `HirEnumVariant`
+  - [ ] `HirField`
+  - [ ] Module representation (if applicable)
+- [ ] Update HIR construction in `crates/plat-hir/src/hir_builder.rs`:
+  - [ ] `build_function()` - copy `doc` from AST
+  - [ ] `build_class()` - copy `doc` from AST
+  - [ ] `build_enum()` - copy `doc` from AST
+  - [ ] Field construction - copy `doc` from AST
+  - [ ] Variant construction - copy `doc` from AST
+- [ ] Update type checking to preserve docs through monomorphization
+- [ ] Add tests to verify docs are preserved in HIR
+
+**Files to Modify**:
+- `crates/plat-hir/src/types.rs`
+- `crates/plat-hir/src/hir_builder.rs`
+- Test files in `crates/plat-hir/tests/`
+
+---
+
+## Phase 5: Documentation Validation ⏳ NOT STARTED
+
+**Goal**: Validate documentation content and structure
+
+**Complexity**: Medium (2-3 hours)
+
+### Tasks:
+- [ ] Create validation pass in `crates/plat-hir/src/doc_validator.rs`:
+  - [ ] Check for malformed doc comments
+  - [ ] Validate code examples in documentation (if any)
+  - [ ] Check for broken cross-references
+  - [ ] Validate parameter documentation matches function signature
+- [ ] Add diagnostic messages in `crates/plat-diags/src/lib.rs`:
+  - [ ] Warning for malformed docs
+  - [ ] Error for invalid cross-references
+  - [ ] Info suggestions for better documentation
+- [ ] Integrate into HIR pipeline
+- [ ] Add tests for validation
+
+**Files to Create**:
+- `crates/plat-hir/src/doc_validator.rs`
+
+**Files to Modify**:
+- `crates/plat-diags/src/lib.rs`
+
+---
+
+## Phase 6: Missing Documentation Linting ⏳ NOT STARTED
+
+**Goal**: Warn when public APIs lack documentation
+
+**Complexity**: Medium (2-3 hours)
+
+### Tasks:
+- [ ] Create lint pass in `crates/plat-hir/src/lints/missing_docs.rs`:
+  - [ ] Check all public functions for documentation
+  - [ ] Check all public classes for documentation
+  - [ ] Check all public enums for documentation
+  - [ ] Check all public type aliases for documentation
+  - [ ] Check all public newtypes for documentation
+  - [ ] Allow private items to have documentation (no warning if missing)
+- [ ] Add diagnostic messages:
+  - [ ] Warning: "Public function `foo` is missing documentation"
+  - [ ] Help: "Add documentation with `/// ...` above the function"
+- [ ] Add configuration option to make warnings errors (strict mode)
+- [ ] Integrate into HIR pipeline
+- [ ] Add tests for missing docs warnings
+
+**Files to Create**:
+- `crates/plat-hir/src/lints/missing_docs.rs`
+
+**Files to Modify**:
+- `crates/plat-hir/src/lib.rs` (integrate lint pass)
+
+---
+
+## Phase 7: Documentation Generation ⏳ NOT STARTED
+
+**Goal**: Generate HTML and Markdown documentation from code
+
+**Complexity**: High (8-12 hours)
+
+### Tasks:
+- [ ] Create new crate `crates/plat-docs/`
+  - [ ] Set up crate structure with Cargo.toml
+  - [ ] Add dependencies (e.g., `pulldown-cmark` for Markdown rendering)
+- [ ] Implement doc extraction:
+  - [ ] Extract all public items with documentation from HIR
+  - [ ] Build documentation tree (modules → items → members)
+  - [ ] Handle cross-references between items
+- [ ] Implement Markdown generation:
+  - [ ] Module overview pages
+  - [ ] Item detail pages (functions, classes, enums)
+  - [ ] Cross-reference links
+  - [ ] Source code links
+- [ ] Implement HTML generation:
+  - [ ] Create HTML templates
+  - [ ] Render Markdown to HTML
+  - [ ] Generate navigation sidebar
+  - [ ] Add search functionality (optional, stretch goal)
+  - [ ] Syntax highlighting for code examples
+- [ ] Add CLI command in `crates/plat-cli/src/main.rs`:
+  - [ ] `plat doc` - generate docs for current project
+  - [ ] `plat doc --format html` - specify output format
+  - [ ] `plat doc --output <dir>` - specify output directory
+  - [ ] `plat doc --open` - open generated docs in browser
+- [ ] Add tests for doc generation:
+  - [ ] Test Markdown output
+  - [ ] Test HTML output
+  - [ ] Test cross-references
+  - [ ] Test edge cases (empty docs, special characters)
+
+**Files to Create**:
+- `crates/plat-docs/Cargo.toml`
+- `crates/plat-docs/src/lib.rs`
+- `crates/plat-docs/src/extractor.rs`
+- `crates/plat-docs/src/markdown.rs`
+- `crates/plat-docs/src/html.rs`
+- `crates/plat-docs/src/templates/` (HTML templates)
+- `crates/plat-docs/tests/` (integration tests)
+
+**Files to Modify**:
+- `Cargo.toml` (workspace members)
+- `crates/plat-cli/src/main.rs` (add `doc` subcommand)
+- `crates/plat-cli/Cargo.toml` (add plat-docs dependency)
+
+---
+
+## Phase 8: Documentation Updates ⏳ NOT STARTED
+
+**Goal**: Document the doc comments feature itself
+
+**Complexity**: Low (1-2 hours)
+
+### Tasks:
+- [ ] Update `PLAT.md` with doc comment documentation:
+  - [ ] Add "Documentation Comments" section
+  - [ ] Explain `///` and `//!` syntax
+  - [ ] Show examples of documenting functions, classes, enums, etc.
+  - [ ] Explain how to generate documentation with `plat doc`
+  - [ ] Document linting behavior for missing docs
+- [ ] Update `CLAUDE.md`:
+  - [ ] Add doc comments to "Production Ready" features
+  - [ ] Document the architecture (lexer → parser → AST → HIR → doc gen)
+  - [ ] Note any caveats or limitations
+
+**Files to Modify**:
+- `PLAT.md`
+- `CLAUDE.md`
+
+---
+
+## Success Criteria
+
+### Phase 1 ✅
+- [x] Lexer correctly tokenizes `///` and `//!` comments
+- [x] All existing lexer tests pass
+- [x] New doc comment tests pass
+
+### Phase 2 ✅
+- [x] All AST types have doc fields
+- [x] Code compiles without errors
+
+### Phase 3 🔄
+- [ ] Parser collects doc comments and associates them with items
+- [ ] Doc comments are preserved in AST
+- [ ] Parser tests verify correct association
+- [ ] Edge cases handled (orphaned doc comments, multiple doc comments)
+
+### Phase 4 ⏳
+- [ ] HIR types have doc fields
+- [ ] Documentation flows from AST to HIR
+- [ ] Monomorphization preserves docs for generic instantiations
+
+### Phase 5 ⏳
+- [ ] Invalid documentation is detected and reported
+- [ ] Validation errors have clear, helpful messages
+
+### Phase 6 ⏳
+- [ ] Missing documentation on public APIs generates warnings
+- [ ] Warnings are clear and actionable
+- [ ] Private items can have docs without warnings
+
+### Phase 7 ⏳
+- [ ] `plat doc` command generates readable documentation
+- [ ] HTML output is well-formatted and navigable
+- [ ] Markdown output is clean and usable
+- [ ] Cross-references work correctly
+
+### Phase 8 ⏳
+- [ ] Feature is fully documented in PLAT.md
+- [ ] Development notes are in CLAUDE.md
+- [ ] Examples are clear and comprehensive
+
+---
+
+## Testing Strategy
+
+### Unit Tests
+- Lexer: Token generation for doc comments
+- Parser: Doc comment collection and association
+- HIR: Doc preservation through type checking
+- Validator: Doc validation logic
+- Linter: Missing docs detection
+- Doc generator: Output formatting
+
+### Integration Tests
+- End-to-end: Source code → parsed AST with docs
+- End-to-end: Source code → HIR with docs
+- End-to-end: Source code → generated documentation
+
+### Manual Testing
+- Create sample Plat projects with comprehensive documentation
+- Generate docs and review output quality
+- Test edge cases (nested modules, generic types, inheritance)
+
+---
+
+## Known Challenges
+
+1. **Doc Comment Placement**: Must collect doc comments BEFORE other modifiers (pub, virtual, etc.)
+2. **Enum Variants**: Each variant needs its own doc comment
+3. **Class Fields**: Each field needs its own doc comment
+4. **Orphaned Doc Comments**: Need to handle doc comments not followed by an item
+5. **Multi-line Docs**: Consecutive doc comments should concatenate with newlines
+6. **Generic Monomorphization**: Doc comments should be preserved through specialization
+7. **Cross-references**: Need to implement a system for linking between documented items
+
+---
+
+## Future Enhancements (Post-MVP)
+
+- [ ] Markdown formatting in doc comments (bold, italic, code blocks)
+- [ ] `@param`, `@return`, `@throws` style annotations
+- [ ] Doc tests (executable code examples in documentation)
+- [ ] Documentation coverage metrics
+- [ ] Integration with LSP for hover documentation
+- [ ] Search functionality in generated HTML docs
+- [ ] Version comparison (diff docs between versions)
+- [ ] Export to other formats (PDF, man pages, etc.)
+
+---
+
+## Progress Log
+
+### 2025-01-XX - Phase 1 Complete ✅
+- Added `DocComment` and `ModuleDocComment` token types
+- Modified lexer to detect `///` and `//!` patterns
+- Added 6 comprehensive tests, all passing
+- Fixed test failures (keyword collision with "test")
+- Committed changes
+
+### 2025-01-XX - Phase 2 Complete ✅
+- Added `doc` fields to all AST declaration types
+- Added `module_doc` to ModuleDecl
+- Verified compilation successful
+- Committed changes
+
+### 2025-01-XX - Phase 3 In Progress 🔄
+- Created `collect_doc_comments()` and `collect_module_doc()` helper methods
+- Updated 4 parsing methods: `parse_module_decl`, `parse_type_alias`, `parse_newtype`, `parse_function`
+- Still TODO: `parse_enum`, `parse_class`, main parse loop, and parser tests
+- Need to handle individual doc comments for enum variants and class fields
+
+---
+
+## References
+
+- Rust RFC 1574 (API Documentation Conventions): https://rust-lang.github.io/rfcs/1574-more-api-documentation-conventions.html
+- rustdoc documentation: https://doc.rust-lang.org/rustdoc/
+- Python docstrings (PEP 257): https://peps.python.org/pep-0257/
