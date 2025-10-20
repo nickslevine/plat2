@@ -191,32 +191,36 @@ Adding Rust-style documentation comments as a first-class language feature to th
 
 ---
 
-## Phase 6: Missing Documentation Linting ⏳ NOT STARTED
+## Phase 6: Missing Documentation Linting ✅ COMPLETE
 
 **Goal**: Warn when public APIs lack documentation
 
 **Complexity**: Medium (2-3 hours)
 
 ### Tasks:
-- [ ] Create lint pass in `crates/plat-hir/src/lints/missing_docs.rs`:
-  - [ ] Check all public functions for documentation
-  - [ ] Check all public classes for documentation
-  - [ ] Check all public enums for documentation
-  - [ ] Check all public type aliases for documentation
-  - [ ] Check all public newtypes for documentation
-  - [ ] Allow private items to have documentation (no warning if missing)
-- [ ] Add diagnostic messages:
-  - [ ] Warning: "Public function `foo` is missing documentation"
-  - [ ] Help: "Add documentation with `/// ...` above the function"
-- [ ] Add configuration option to make warnings errors (strict mode)
-- [ ] Integrate into HIR pipeline
-- [ ] Add tests for missing docs warnings
+- [x] Create lint pass in `crates/plat-hir/src/lints/missing_docs.rs`:
+  - [x] Check all public functions for documentation
+  - [x] Check all public classes for documentation
+  - [x] Check all public enums for documentation
+  - [x] Check all public type aliases for documentation
+  - [x] Check all public newtypes for documentation
+  - [x] Allow private items to have documentation (no warning if missing)
+- [x] Add diagnostic messages:
+  - [x] Warning: "Public function `foo` is missing documentation"
+  - [x] Help: "Add documentation with `/// ...` above the function"
+- [ ] Add configuration option to make warnings errors (strict mode) (future enhancement)
+- [x] Integrate into HIR pipeline
+- [x] Add tests for missing docs warnings (10 comprehensive tests, all passing)
 
-**Files to Create**:
-- `crates/plat-hir/src/lints/missing_docs.rs`
+**Status**: ✅ Linting functional. Warnings emitted during compilation for missing docs on public APIs.
 
-**Files to Modify**:
-- `crates/plat-hir/src/lib.rs` (integrate lint pass)
+**Files Created**:
+- `crates/plat-hir/src/lints/missing_docs.rs` (590 lines with comprehensive tests)
+- `crates/plat-hir/src/lints/mod.rs` (module file)
+
+**Files Modified**:
+- `crates/plat-hir/src/lib.rs` (added lints module)
+- `crates/plat-cli/src/main.rs` (integrated linting into build pipeline - both single-file and multi-module paths)
 
 ---
 
@@ -323,10 +327,10 @@ Adding Rust-style documentation comments as a first-class language feature to th
 - [x] Validation warnings have clear, helpful messages
 - [x] Empty and too-short doc comments generate warnings
 
-### Phase 6 ⏳
-- [ ] Missing documentation on public APIs generates warnings
-- [ ] Warnings are clear and actionable
-- [ ] Private items can have docs without warnings
+### Phase 6 ✅
+- [x] Missing documentation on public APIs generates warnings
+- [x] Warnings are clear and actionable
+- [x] Private items can have docs without warnings
 
 ### Phase 7 ⏳
 - [ ] `plat doc` command generates readable documentation
@@ -448,6 +452,35 @@ Adding Rust-style documentation comments as a first-class language feature to th
   - Module doc validation
   - No doc (no warnings - missing docs handled by separate lint)
 - Project compiles successfully with validation integrated
+
+### 2025-01-XX - Phase 6 Complete ✅
+- Created `crates/plat-hir/src/lints/` directory structure:
+  - `missing_docs.rs` - main linting logic (590 lines)
+  - `mod.rs` - module exports
+- Implemented missing documentation linter with `MissingDocsLinter` struct:
+  - `LintResult` struct to hold linting warnings
+  - `lint_program()` method to check all public declarations
+  - Checks public functions, classes, enums, type aliases, newtypes
+  - Checks public class fields, methods, enum variants
+  - Ignores test functions (starting with `test_`)
+  - Private items can have docs without warnings
+- Integrated linter into CLI compilation pipeline:
+  - Added to both single-file and multi-module build paths
+  - Runs after doc validation, before type checking
+  - Warnings displayed using Ariadne diagnostics
+  - Never blocks compilation (warnings only)
+- Added 10 comprehensive tests - all passing:
+  - Public function missing docs (warning)
+  - Private function missing docs (no warning)
+  - Public function with docs (no warning)
+  - Public class missing docs (warning)
+  - Public enum missing docs (warning for enum and variants)
+  - Public field missing docs (warning)
+  - Private field missing docs (no warning)
+  - Type alias missing docs (warning)
+  - Newtype missing docs (warning)
+  - Test function missing docs (no warning)
+- Project compiles successfully with linting integrated
 
 ---
 

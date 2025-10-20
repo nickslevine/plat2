@@ -21,3 +21,6 @@ pub use type_checker::*;
 
 mod doc_validator;
 pub use doc_validator::*;
+
+mod lints;
+pub use lints::*;
