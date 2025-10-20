@@ -65,6 +65,7 @@ impl TypeSubstitutable for FieldInfo {
             ty: self.ty.substitute_types(substitution),
             is_mutable: self.is_mutable,
             is_public: self.is_public,
+            doc: self.doc.clone(), // Preserve documentation
         }
     }
 }
@@ -78,6 +79,7 @@ impl TypeSubstitutable for FunctionSignature {
             return_type: self.return_type.substitute_types(substitution),
             is_mutable: self.is_mutable,
             is_public: self.is_public,
+            doc: self.doc.clone(), // Preserve documentation
         }
     }
 }

@@ -34,6 +34,7 @@ pub struct FunctionSignature {
     pub return_type: HirType,
     pub is_mutable: bool,
     pub is_public: bool, // true if function/method is public
+    pub doc: Option<String>, // Documentation comment
 }
 
 #[derive(Debug, Clone)]
@@ -41,8 +42,10 @@ pub struct EnumInfo {
     pub name: String,
     pub type_params: Vec<String>,
     pub variants: HashMap<String, Vec<HirType>>, // variant name -> field types
+    pub variant_docs: HashMap<String, Option<String>>, // variant name -> documentation
     pub methods: HashMap<String, FunctionSignature>,
     pub is_public: bool, // true if enum is public
+    pub doc: Option<String>, // Documentation comment
 }
 
 #[derive(Debug, Clone)]
@@ -63,6 +66,7 @@ pub struct ClassInfo {
     pub virtual_methods: HashMap<String, FunctionSignature>, // methods that can be overridden
     pub static_methods: HashMap<String, FunctionSignature>, // static methods (no self parameter)
     pub is_public: bool, // true if class is public
+    pub doc: Option<String>, // Documentation comment
 }
 
 #[derive(Debug, Clone)]
@@ -70,4 +74,5 @@ pub struct FieldInfo {
     pub ty: HirType,
     pub is_mutable: bool,
     pub is_public: bool, // true if field is public
+    pub doc: Option<String>, // Documentation comment
 }

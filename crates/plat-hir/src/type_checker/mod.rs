@@ -333,8 +333,10 @@ impl TypeChecker {
                 name: qualified_enum_name.clone(),  // Use fully qualified name
                 type_params: enum_decl.type_params.clone(),
                 variants: HashMap::new(), // Empty for now
+                variant_docs: HashMap::new(), // Will be filled in phase 2
                 methods: HashMap::new(),
                 is_public: enum_decl.is_public,
+                doc: enum_decl.doc.clone(),
             };
             // Register in global_symbols with unqualified name (will be qualified by register())
             global_symbols.register(&enum_decl.name, Symbol::Enum(enum_info.clone()));
@@ -352,24 +354,28 @@ impl TypeChecker {
             };
 
             let mut variants = HashMap::new();
+            let mut variant_docs = HashMap::new();
             for variant in &enum_decl.variants {
                 let field_types: Result<Vec<HirType>, _> = variant.fields.iter()
                     .map(|f| self.ast_type_to_hir_type(f))
                     .collect();
                 let field_types = field_types?;
                 variants.insert(variant.name.clone(), field_types);
+                variant_docs.insert(variant.name.clone(), variant.doc.clone());
             }
 
             // Update the enum with resolved variants in BOTH local and global tables
             // Use fully qualified name for local lookup
             if let Some(enum_info) = self.enums.get_mut(&qualified_enum_name) {
                 enum_info.variants = variants.clone();
+                enum_info.variant_docs = variant_docs.clone();
             }
 
             // Update in global symbols
             if let Some(Symbol::Enum(enum_info)) = global_symbols.global_symbols.get(&qualified_enum_name) {
                 let mut updated_enum = enum_info.clone();
                 updated_enum.variants = variants;
+                updated_enum.variant_docs = variant_docs;
                 global_symbols.register(&enum_decl.name, Symbol::Enum(updated_enum));
             }
         }
@@ -408,6 +414,7 @@ impl TypeChecker {
                 return_type,
                 is_mutable: func.is_mutable,
                 is_public: func.is_public,
+                doc: func.doc.clone(),
             };
 
             eprintln!("DEBUG collect_symbols_from_program: About to register function '{}'", func.name);
@@ -441,6 +448,7 @@ impl TypeChecker {
                         return_type,
                         is_mutable: func.is_mutable,
                         is_public: func.is_public,
+                        doc: func.doc.clone(),
                     };
 
                     global_symbols.register(&func.name, Symbol::Function(sig));
@@ -475,6 +483,7 @@ impl TypeChecker {
                         return_type,
                         is_mutable: func.is_mutable,
                         is_public: func.is_public,
+                        doc: func.doc.clone(),
                     };
 
                     global_symbols.register(&func.name, Symbol::Function(sig));
@@ -510,6 +519,7 @@ impl TypeChecker {
                 virtual_methods: HashMap::new(),
                 static_methods: HashMap::new(),
                 is_public: class_decl.is_public,
+                doc: class_decl.doc.clone(),
             };
 
             // Store in local classes with FULLY qualified name for type resolution
@@ -561,6 +571,7 @@ impl TypeChecker {
                     ty: self.ast_type_to_hir_type(&field.ty)?,
                     is_mutable: field.is_mutable,
                     is_public: field.is_public,
+                    doc: field.doc.clone(),
                 };
 
                 // Insert field into class info (overwrites inherited fields with same name)
@@ -593,6 +604,7 @@ impl TypeChecker {
                     return_type,
                     is_mutable: method.is_mutable,
                     is_public: method.is_public,
+                    doc: method.doc.clone(),
                 };
 
                 // Add method to the class info in self.classes
@@ -629,6 +641,7 @@ impl TypeChecker {
                     return_type: class_type,
                     is_mutable: false,
                     is_public: true,
+                    doc: None, // Auto-generated init has no doc
                 };
 
                 // Add to class methods
@@ -692,8 +705,10 @@ impl TypeChecker {
             name: "Option".to_string(),
             type_params: vec!["T".to_string()],
             variants,
+            variant_docs: HashMap::new(), // Built-in types have no docs
             methods: HashMap::new(),
             is_public: true, // Built-in types are always public
+            doc: None, // Built-in types have no docs
         };
 
         self.enums.insert("Option".to_string(), option_info);
@@ -710,8 +725,10 @@ impl TypeChecker {
             name: "Result".to_string(),
             type_params: vec!["T".to_string(), "E".to_string()],
             variants,
+            variant_docs: HashMap::new(), // Built-in types have no docs
             methods: HashMap::new(),
             is_public: true, // Built-in types are always public
+            doc: None, // Built-in types have no docs
         };
 
         self.enums.insert("Result".to_string(), result_info);
@@ -1002,8 +1019,10 @@ impl TypeChecker {
             name: enum_decl.name.clone(),
             type_params: enum_decl.type_params.clone(),
             variants: HashMap::new(), // Empty for now
+            variant_docs: HashMap::new(), // Will be filled in phase 2
             methods: HashMap::new(),
             is_public: enum_decl.is_public,
+            doc: enum_decl.doc.clone(),
         };
         self.enums.insert(enum_decl.name.clone(), enum_info);
 
@@ -1013,6 +1032,7 @@ impl TypeChecker {
     /// Phase 2: Resolve and populate enum variants (enum names are now available)
     fn collect_enum_variants(&mut self, enum_decl: &EnumDecl) -> Result<(), DiagnosticError> {
         let mut variants = HashMap::new();
+        let mut variant_docs = HashMap::new();
         let mut methods = HashMap::new();
 
         // Collect variant information (can now reference the enum itself)
@@ -1024,6 +1044,7 @@ impl TypeChecker {
 
             let field_types = field_types?;
             variants.insert(variant.name.clone(), field_types);
+            variant_docs.insert(variant.name.clone(), variant.doc.clone());
         }
 
         // Collect method signatures
@@ -1049,6 +1070,7 @@ impl TypeChecker {
                 return_type,
                 is_mutable: method.is_mutable,
                 is_public: method.is_public,
+                doc: method.doc.clone(),
             };
 
             methods.insert(method.name.clone(), signature);
@@ -1057,6 +1079,7 @@ impl TypeChecker {
         // Update the enum with resolved variants and methods
         if let Some(enum_info) = self.enums.get_mut(&enum_decl.name) {
             enum_info.variants = variants;
+            enum_info.variant_docs = variant_docs;
             enum_info.methods = methods;
         }
 
@@ -1106,6 +1129,7 @@ impl TypeChecker {
                 virtual_methods: HashMap::new(),
                 static_methods: HashMap::new(),
                 is_public: class_decl.is_public,
+                doc: class_decl.doc.clone(),
             };
             self.classes.insert(qualified_class_name, class_info);
         }
@@ -1151,6 +1175,7 @@ impl TypeChecker {
                 ty: field_type,
                 is_mutable: field.is_mutable,
                 is_public: field.is_public,
+                doc: field.doc.clone(),
             };
 
             if fields.insert(field.name.clone(), field_info).is_some() {
@@ -1184,6 +1209,7 @@ impl TypeChecker {
                 return_type,
                 is_mutable: method.is_mutable,
                 is_public: method.is_public,
+                doc: method.doc.clone(),
             };
 
             // Store in appropriate HashMap based on whether it's static
@@ -1226,6 +1252,7 @@ impl TypeChecker {
                 return_type: class_type,
                 is_mutable: false,
                 is_public: true, // Auto-generated init methods are always public
+                doc: None, // Auto-generated init has no doc
             };
 
             // Store in class methods
@@ -1315,6 +1342,7 @@ impl TypeChecker {
             virtual_methods,
             static_methods,
             is_public: class_decl.is_public,
+            doc: class_decl.doc.clone(),
         };
 
         // Store with fully qualified name as key
@@ -1643,6 +1671,7 @@ impl TypeChecker {
             return_type,
             is_mutable: function.is_mutable,
             is_public: function.is_public,
+            doc: function.doc.clone(),
         };
 
         self.functions.insert(name.to_string(), signature);

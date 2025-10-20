@@ -150,6 +150,7 @@ impl Monomorphizer {
             virtual_methods: specialized_virtual_methods, // Now properly specialized
             static_methods: specialized_static_methods,
             is_public: class_info.is_public, // Preserve visibility from original
+            doc: class_info.doc.clone(), // Preserve documentation
         };
 
         // Store the specialized class
@@ -207,8 +208,10 @@ impl Monomorphizer {
             name: specialized_name.clone(),
             type_params: vec![], // Specialized enums are not generic
             variants: specialized_variants,
+            variant_docs: enum_info.variant_docs.clone(), // Preserve variant documentation
             methods: specialized_methods,
             is_public: enum_info.is_public, // Preserve visibility from original
+            doc: enum_info.doc.clone(), // Preserve documentation
         };
 
         // Store the specialized enum
@@ -266,6 +269,7 @@ impl Monomorphizer {
             return_type: specialized_return,
             is_mutable: func_sig.is_mutable,
             is_public: func_sig.is_public,
+            doc: func_sig.doc.clone(), // Preserve documentation
         };
 
         // Store the specialized function
