@@ -16,3 +16,4 @@ pulldown-cmark = "0.9"
 [dev-dependencies]
 insta.workspace = true
 tempfile.workspace = true
+plat-parser = { path = "../plat-parser" }
