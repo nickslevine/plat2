@@ -373,6 +373,104 @@ fn main() -> Int32 {
 
 ---
 
+## Documentation Comments
+
+Plat supports Rust-style documentation comments for all declarations.
+
+### Syntax
+
+```plat
+/// Documentation for the item below
+/// Multiple lines are concatenated
+pub fn greet(name: String) -> String {
+  return "Hello, ${name}!";
+}
+
+//! Module-level documentation
+//! Describes the entire module/file
+mod mymodule;
+```
+
+### What Can Be Documented
+
+- Functions and methods
+- Classes and fields
+- Enums and variants
+- Type aliases and newtypes
+- Modules
+
+### Example
+
+```plat
+//! This module provides string utilities
+
+/// Reverses a string
+/// Returns the reversed string
+pub fn reverse(text: String) -> String {
+  // Implementation...
+}
+
+/// A person with a name and age
+pub class Person {
+  /// The person's full name
+  pub let name: String;
+
+  /// The person's age in years
+  pub var age: Int32;
+
+  /// Creates a new person
+  pub fn init(name: String, age: Int32) {
+    self.name = name;
+    self.age = age;
+  }
+}
+
+/// Result status codes
+pub enum Status {
+  /// Operation succeeded
+  Success,
+  /// Operation failed
+  Failure(String),
+}
+```
+
+### Generating Documentation
+
+```bash
+plat doc                    # Generate docs for all .plat files (HTML)
+plat doc main.plat          # Generate docs for specific file
+plat doc --format markdown  # Generate Markdown instead of HTML
+plat doc --output docs/     # Specify output directory
+plat doc --open             # Generate and open in browser
+```
+
+Generated documentation includes:
+- Formatted code signatures
+- Documentation text for all items
+- Navigation sidebar (HTML)
+- Organized sections by item type
+
+### Documentation Linting
+
+The compiler automatically warns about:
+- Missing documentation on public APIs
+- Empty or very short documentation comments
+
+```plat
+pub fn foo() -> Int32 {  // Warning: missing documentation
+  return 42;
+}
+```
+
+Private items can omit documentation without warnings:
+```plat
+fn helper() -> Int32 {  // No warning - private function
+  return 42;
+}
+```
+
+---
+
 ## Concurrency
 
 ### Structured Concurrency
@@ -505,4 +603,9 @@ plat test -f <pattern>    # Filter tests (glob patterns)
 plat bench <file.plat>    # Run benchmarks in file
 plat bench                # Run all benchmarks
 plat fmt <file.plat>      # Format code (2-space indent)
+plat doc <file.plat>      # Generate documentation for file
+plat doc                  # Generate docs for all .plat files
+plat doc --format md      # Generate Markdown instead of HTML
+plat doc --output docs/   # Specify output directory
+plat doc --open           # Generate HTML and open in browser
 ```

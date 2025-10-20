@@ -15,6 +15,7 @@ plat test                    # Run all tests
 plat test -f pattern         # Filter tests
 plat bench                   # Run benchmarks
 plat fmt file.plat           # Format code
+plat doc                     # Generate documentation
 ```
 
 ---
@@ -31,6 +32,7 @@ plat2/
 ├── plat-codegen/     # Cranelift IR generation
 ├── plat-runtime/     # GC bindings, built-in functions
 ├── plat-fmt/         # Code formatter
+├── plat-docs/        # Documentation generation (HTML/Markdown)
 ├── plat-diags/       # Error reporting (Ariadne)
 └── plat-modules/     # Module resolution & dependency graphs
 ```
@@ -61,6 +63,7 @@ plat2/
 - Parallel iteration: `List.chunk()` for data parallelism
 - Synchronization primitives: Mutex, Semaphore, Barrier, Atomic types, CondVar (std::sync) ✨
 - Resource management: GC finalizers for automatic cleanup
+- Documentation comments: `///` and `//!` with HTML/Markdown generation, automatic linting ✨
 - Beautiful error messages: Ariadne diagnostics with suggestions
 
 ### 🚧 Known Issues
