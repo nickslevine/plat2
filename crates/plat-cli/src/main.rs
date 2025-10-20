@@ -146,6 +146,12 @@ fn build_single_file(file: PathBuf) -> Result<()> {
     let program = parser.parse()
         .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
 
+    // Validate documentation comments (warnings only)
+    let validation_result = plat_hir::DocValidator::validate_program(filename.to_string(), &program);
+    for warning in validation_result.warnings {
+        warning.report(&source);
+    }
+
     // Check if the file has imports - if so, use multi-module build
     if !program.use_decls.is_empty() {
         let current_dir = file.parent().unwrap_or_else(|| Path::new("."));
@@ -321,6 +327,12 @@ fn build_multi_module(ordered_files: &[PathBuf]) -> Result<()> {
             .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
         let program = parser.parse()
             .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
+
+        // Validate documentation comments (warnings only)
+        let validation_result = plat_hir::DocValidator::validate_program(filename.to_string(), &program);
+        for warning in validation_result.warnings {
+            warning.report(&source);
+        }
 
         modules.push((file.clone(), program));
     }

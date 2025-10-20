@@ -18,3 +18,6 @@ pub use monomorphizer::*;
 
 mod type_checker;
 pub use type_checker::*;
+
+mod doc_validator;
+pub use doc_validator::*;
