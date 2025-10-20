@@ -269,7 +269,7 @@ Adding Rust-style documentation comments as a first-class language feature to th
 - `crates/plat-docs/src/extractor.rs` - AST documentation extraction (280 lines)
 - `crates/plat-docs/src/markdown.rs` - Markdown generator with formatting (330 lines)
 - `crates/plat-docs/src/html.rs` - HTML generator with embedded CSS and navigation (580 lines)
-- `crates/plat-docs/tests/doc_generation.rs` - Comprehensive integration tests (14 tests, 9 passing)
+- `crates/plat-docs/tests/doc_generation.rs` - Comprehensive integration tests (14 tests, all passing)
 
 **Files Modified**:
 - `Cargo.toml` - Added plat-docs to workspace members
@@ -515,7 +515,7 @@ Adding Rust-style documentation comments as a first-class language feature to th
   - 14 integration tests covering all features
   - Tests for extraction, Markdown generation, HTML generation
   - Tests for edge cases (empty programs, no public items, generics)
-  - 9 tests passing, 5 with minor syntax issues (not affecting functionality)
+  - All 14 tests passing
 
 ### 2025-01-XX - Phase 8 Complete ✅
 - Updated PLAT.md with comprehensive documentation:

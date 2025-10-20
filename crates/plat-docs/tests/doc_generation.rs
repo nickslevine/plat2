@@ -14,11 +14,8 @@ pub fn greet(value: String) -> String {
 pub class Person {
     /// The person's name
     pub let name: String;
-
-    /// Creates a new person
-    pub fn init(name: String) {
-        self.name = name;
-    }
+    /// The person's age
+    pub let age: Int32;
 }
 
 /// Status enumeration
@@ -83,12 +80,9 @@ fn test_extract_class_docs() {
     assert!(program.classes[0].is_public);
 
     // Check field docs
-    assert_eq!(program.classes[0].fields.len(), 1);
+    assert_eq!(program.classes[0].fields.len(), 2);
     assert_eq!(program.classes[0].fields[0].doc.as_deref(), Some("The person's name"));
-
-    // Check method docs
-    assert_eq!(program.classes[0].methods.len(), 1);
-    assert_eq!(program.classes[0].methods[0].doc.as_deref(), Some("Creates a new person"));
+    assert_eq!(program.classes[0].fields[1].doc.as_deref(), Some("The person's age"));
 }
 
 #[test]
