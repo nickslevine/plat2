@@ -88,11 +88,11 @@ plat-hir/src/
 - [x] Update lib.rs imports
 - [x] Commit: "refactor(hir): Extract substitution module"
 
-### Phase 5: Monomorphizer
-- [ ] Create `monomorphizer.rs` with Monomorphizer struct + impl
-- [ ] Move specialization logic, name mangling
-- [ ] Update lib.rs imports
-- [ ] Commit: "refactor(hir): Extract monomorphizer module"
+### Phase 5: Monomorphizer ✅
+- [x] Create `monomorphizer.rs` with Monomorphizer struct + impl
+- [x] Move specialization logic, name mangling
+- [x] Update lib.rs imports
+- [x] Commit: "refactor(hir): Extract monomorphizer module"
 
 ### Phase 6: TypeChecker Split (Complex)
 - [ ] Create `type_checker/mod.rs` directory structure
