@@ -71,10 +71,10 @@ plat-hir/src/
 - [x] Update lib.rs to use `mod types; pub use types::*;`
 - [x] Commit: "refactor(hir): Extract types module"
 
-### Phase 2: Utilities
-- [ ] Create `naming.rs` with is_snake_case, is_title_case, to_snake_case
-- [ ] Update lib.rs imports
-- [ ] Commit: "refactor(hir): Extract naming utilities module"
+### Phase 2: Utilities ✅
+- [x] Create `naming.rs` with is_snake_case, is_title_case, to_snake_case
+- [x] Update lib.rs imports
+- [x] Commit: "refactor(hir): Extract naming utilities module"
 
 ### Phase 3: Module System
 - [ ] Create `module_table.rs` with ModuleSymbolTable, Symbol
