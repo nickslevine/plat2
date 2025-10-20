@@ -1,5 +1,21 @@
+//! # std::hello
+//!
+//! Simple greeting module demonstrating basic module structure.
+
 mod std::hello;
 
+/// Returns a friendly greeting message.
+///
+/// # Returns
+///
+/// A String containing "Hello from std::hello!"
+///
+/// # Examples
+///
+/// ```plat
+/// let greeting: String = greet();
+/// print(value = greeting);  // Prints: Hello from std::hello!
+/// ```
 pub fn greet() -> String {
   return "Hello from std::hello!";
 }

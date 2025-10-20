@@ -1,13 +1,37 @@
-// std::math - Mathematical functions
-//
-// Provides common mathematical operations including:
-// - Basic: sqrt, pow, abs
-// - Trigonometry: sin, cos, tan, asin, acos, atan, atan2
-// - Hyperbolic: sinh, cosh, tanh
-// - Logarithms: ln, log10, log2, exp
-// - Rounding: floor, ceil, round, trunc
-// - Comparisons: min, max, clamp
-// - Constants: PI, E, TAU
+//! # std::math
+//!
+//! Mathematical functions and constants for scientific computing.
+//!
+//! This module provides a comprehensive set of mathematical operations including
+//! basic arithmetic, trigonometry, logarithms, rounding, and comparison functions.
+//! All functions operate on `Float64` values unless otherwise specified.
+//!
+//! ## Features
+//!
+//! - **Constants**: `pi()`, `e()`, `tau()`
+//! - **Basic Math**: `sqrt()`, `pow()`, `abs()`
+//! - **Trigonometry**: `sin()`, `cos()`, `tan()`, `asin()`, `acos()`, `atan()`, `atan2()`
+//! - **Hyperbolic**: `sinh()`, `cosh()`, `tanh()`
+//! - **Logarithms**: `ln()`, `log10()`, `log2()`, `exp()`
+//! - **Rounding**: `floor()`, `ceil()`, `round()`, `trunc()`
+//! - **Comparisons**: `min()`, `max()`, `clamp()`
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::math;
+//!
+//! // Calculate circle area
+//! let radius: Float64 = 5.0;
+//! let area: Float64 = math::pi() * math::pow(base = radius, exponent = 2.0);
+//!
+//! // Trigonometry
+//! let angle: Float64 = math::pi() / 4.0;
+//! let sine: Float64 = math::sin(x = angle);
+//!
+//! // Rounding
+//! let rounded: Float64 = math::round(x = 3.7); // 4.0
+//! ```
 
 mod std::math;
 
@@ -15,14 +39,29 @@ mod std::math;
 // Constants
 // ============================================================================
 
+/// Returns the mathematical constant π (pi).
+///
+/// # Returns
+///
+/// Approximately 3.14159265358979323846
 pub fn pi() -> Float64 {
   return math_pi();
 }
 
+/// Returns the mathematical constant e (Euler's number).
+///
+/// # Returns
+///
+/// Approximately 2.71828182845904523536
 pub fn e() -> Float64 {
   return math_e();
 }
 
+/// Returns the mathematical constant τ (tau), equal to 2π.
+///
+/// # Returns
+///
+/// Approximately 6.28318530717958647692
 pub fn tau() -> Float64 {
   return math_tau();
 }
@@ -31,26 +70,95 @@ pub fn tau() -> Float64 {
 // Basic Mathematical Functions
 // ============================================================================
 
+/// Calculates the square root of a number.
+///
+/// # Parameters
+///
+/// - `x`: The number to take the square root of (must be non-negative)
+///
+/// # Returns
+///
+/// The square root of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = sqrt(x = 16.0); // 4.0
+/// ```
 pub fn sqrt(x: Float64) -> Float64 {
   return math_sqrt(x = x);
 }
 
+/// Raises a base to an exponent (base^exponent).
+///
+/// # Parameters
+///
+/// - `base`: The base number
+/// - `exponent`: The exponent to raise to
+///
+/// # Returns
+///
+/// The result of `base` raised to the power of `exponent`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = pow(base = 2.0, exponent = 3.0); // 8.0
+/// ```
 pub fn pow(base: Float64, exponent: Float64) -> Float64 {
   return math_pow(base = base, exponent = exponent);
 }
 
+/// Returns the absolute value of an Int32.
+///
+/// # Parameters
+///
+/// - `x`: The number to get the absolute value of
+///
+/// # Returns
+///
+/// The absolute value of `x`
 pub fn abs_i32(x: Int32) -> Int32 {
   return math_abs_i32(x = x);
 }
 
+/// Returns the absolute value of an Int64.
+///
+/// # Parameters
+///
+/// - `x`: The number to get the absolute value of
+///
+/// # Returns
+///
+/// The absolute value of `x`
 pub fn abs_i64(x: Int64) -> Int64 {
   return math_abs_i64(x = x);
 }
 
+/// Returns the absolute value of a Float64.
+///
+/// # Parameters
+///
+/// - `x`: The number to get the absolute value of
+///
+/// # Returns
+///
+/// The absolute value of `x`
 pub fn abs_f64(x: Float64) -> Float64 {
   return math_abs_f64(x = x);
 }
 
+/// Returns the absolute value of a Float64.
+///
+/// Convenience wrapper for `abs_f64()`.
+///
+/// # Parameters
+///
+/// - `x`: The number to get the absolute value of
+///
+/// # Returns
+///
+/// The absolute value of `x`
 pub fn abs(x: Float64) -> Float64 {
   return math_abs_f64(x = x);
 }
@@ -59,30 +167,94 @@ pub fn abs(x: Float64) -> Float64 {
 // Trigonometric Functions
 // ============================================================================
 
+/// Calculates the sine of an angle in radians.
+///
+/// # Parameters
+///
+/// - `x`: Angle in radians
+///
+/// # Returns
+///
+/// The sine of `x`, in the range [-1, 1]
 pub fn sin(x: Float64) -> Float64 {
   return math_sin(x = x);
 }
 
+/// Calculates the cosine of an angle in radians.
+///
+/// # Parameters
+///
+/// - `x`: Angle in radians
+///
+/// # Returns
+///
+/// The cosine of `x`, in the range [-1, 1]
 pub fn cos(x: Float64) -> Float64 {
   return math_cos(x = x);
 }
 
+/// Calculates the tangent of an angle in radians.
+///
+/// # Parameters
+///
+/// - `x`: Angle in radians
+///
+/// # Returns
+///
+/// The tangent of `x`
 pub fn tan(x: Float64) -> Float64 {
   return math_tan(x = x);
 }
 
+/// Calculates the arcsine (inverse sine) of a value.
+///
+/// # Parameters
+///
+/// - `x`: Value in the range [-1, 1]
+///
+/// # Returns
+///
+/// The arcsine of `x` in radians, in the range [-π/2, π/2]
 pub fn asin(x: Float64) -> Float64 {
   return math_asin(x = x);
 }
 
+/// Calculates the arccosine (inverse cosine) of a value.
+///
+/// # Parameters
+///
+/// - `x`: Value in the range [-1, 1]
+///
+/// # Returns
+///
+/// The arccosine of `x` in radians, in the range [0, π]
 pub fn acos(x: Float64) -> Float64 {
   return math_acos(x = x);
 }
 
+/// Calculates the arctangent (inverse tangent) of a value.
+///
+/// # Parameters
+///
+/// - `x`: Any value
+///
+/// # Returns
+///
+/// The arctangent of `x` in radians, in the range [-π/2, π/2]
 pub fn atan(x: Float64) -> Float64 {
   return math_atan(x = x);
 }
 
+/// Calculates the arctangent of y/x using the signs to determine the quadrant.
+///
+/// # Parameters
+///
+/// - `y`: Y coordinate
+/// - `x`: X coordinate
+///
+/// # Returns
+///
+/// The arctangent of `y/x` in radians, in the range [-π, π]
 pub fn atan2(y: Float64, x: Float64) -> Float64 {
   return math_atan2(y = y, x = x);
 }
@@ -91,14 +263,41 @@ pub fn atan2(y: Float64, x: Float64) -> Float64 {
 // Hyperbolic Functions
 // ============================================================================
 
+/// Calculates the hyperbolic sine of a value.
+///
+/// # Parameters
+///
+/// - `x`: Any value
+///
+/// # Returns
+///
+/// The hyperbolic sine of `x`
 pub fn sinh(x: Float64) -> Float64 {
   return math_sinh(x = x);
 }
 
+/// Calculates the hyperbolic cosine of a value.
+///
+/// # Parameters
+///
+/// - `x`: Any value
+///
+/// # Returns
+///
+/// The hyperbolic cosine of `x`
 pub fn cosh(x: Float64) -> Float64 {
   return math_cosh(x = x);
 }
 
+/// Calculates the hyperbolic tangent of a value.
+///
+/// # Parameters
+///
+/// - `x`: Any value
+///
+/// # Returns
+///
+/// The hyperbolic tangent of `x`, in the range [-1, 1]
 pub fn tanh(x: Float64) -> Float64 {
   return math_tanh(x = x);
 }
@@ -107,18 +306,78 @@ pub fn tanh(x: Float64) -> Float64 {
 // Logarithmic and Exponential Functions
 // ============================================================================
 
+/// Calculates e raised to the power of x (e^x).
+///
+/// # Parameters
+///
+/// - `x`: The exponent
+///
+/// # Returns
+///
+/// The exponential of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = exp(x = 1.0); // Approximately 2.718 (e)
+/// ```
 pub fn exp(x: Float64) -> Float64 {
   return math_exp(x = x);
 }
 
+/// Calculates the natural logarithm (base e) of a value.
+///
+/// # Parameters
+///
+/// - `x`: Value (must be positive)
+///
+/// # Returns
+///
+/// The natural logarithm of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = ln(x = e()); // 1.0
+/// ```
 pub fn ln(x: Float64) -> Float64 {
   return math_ln(x = x);
 }
 
+/// Calculates the base-10 logarithm of a value.
+///
+/// # Parameters
+///
+/// - `x`: Value (must be positive)
+///
+/// # Returns
+///
+/// The base-10 logarithm of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = log10(x = 100.0); // 2.0
+/// ```
 pub fn log10(x: Float64) -> Float64 {
   return math_log10(x = x);
 }
 
+/// Calculates the base-2 logarithm of a value.
+///
+/// # Parameters
+///
+/// - `x`: Value (must be positive)
+///
+/// # Returns
+///
+/// The base-2 logarithm of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = log2(x = 8.0); // 3.0
+/// ```
 pub fn log2(x: Float64) -> Float64 {
   return math_log2(x = x);
 }
@@ -127,18 +386,82 @@ pub fn log2(x: Float64) -> Float64 {
 // Rounding Functions
 // ============================================================================
 
+/// Rounds a value down to the nearest integer.
+///
+/// # Parameters
+///
+/// - `x`: The value to round down
+///
+/// # Returns
+///
+/// The largest integer less than or equal to `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = floor(x = 3.7); // 3.0
+/// let neg: Float64 = floor(x = -3.2); // -4.0
+/// ```
 pub fn floor(x: Float64) -> Float64 {
   return math_floor(x = x);
 }
 
+/// Rounds a value up to the nearest integer.
+///
+/// # Parameters
+///
+/// - `x`: The value to round up
+///
+/// # Returns
+///
+/// The smallest integer greater than or equal to `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = ceil(x = 3.2); // 4.0
+/// let neg: Float64 = ceil(x = -3.7); // -3.0
+/// ```
 pub fn ceil(x: Float64) -> Float64 {
   return math_ceil(x = x);
 }
 
+/// Rounds a value to the nearest integer.
+///
+/// # Parameters
+///
+/// - `x`: The value to round
+///
+/// # Returns
+///
+/// The nearest integer to `x` (rounds half away from zero)
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = round(x = 3.5); // 4.0
+/// let down: Float64 = round(x = 3.4); // 3.0
+/// ```
 pub fn round(x: Float64) -> Float64 {
   return math_round(x = x);
 }
 
+/// Truncates the decimal part of a value, rounding toward zero.
+///
+/// # Parameters
+///
+/// - `x`: The value to truncate
+///
+/// # Returns
+///
+/// The integer part of `x`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = trunc(x = 3.7); // 3.0
+/// let neg: Float64 = trunc(x = -3.7); // -3.0
+/// ```
 pub fn trunc(x: Float64) -> Float64 {
   return math_trunc(x = x);
 }
@@ -147,50 +470,192 @@ pub fn trunc(x: Float64) -> Float64 {
 // Comparison Functions
 // ============================================================================
 
+/// Returns the smaller of two Int32 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The smaller of `a` and `b`
 pub fn min_i32(a: Int32, b: Int32) -> Int32 {
   return math_min_i32(a = a, b = b);
 }
 
+/// Returns the smaller of two Int64 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The smaller of `a` and `b`
 pub fn min_i64(a: Int64, b: Int64) -> Int64 {
   return math_min_i64(a = a, b = b);
 }
 
+/// Returns the smaller of two Float64 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The smaller of `a` and `b`
 pub fn min_f64(a: Float64, b: Float64) -> Float64 {
   return math_min_f64(a = a, b = b);
 }
 
+/// Returns the smaller of two Float64 values.
+///
+/// Convenience wrapper for `min_f64()`.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The smaller of `a` and `b`
 pub fn min(a: Float64, b: Float64) -> Float64 {
   return math_min_f64(a = a, b = b);
 }
 
+/// Returns the larger of two Int32 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The larger of `a` and `b`
 pub fn max_i32(a: Int32, b: Int32) -> Int32 {
   return math_max_i32(a = a, b = b);
 }
 
+/// Returns the larger of two Int64 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The larger of `a` and `b`
 pub fn max_i64(a: Int64, b: Int64) -> Int64 {
   return math_max_i64(a = a, b = b);
 }
 
+/// Returns the larger of two Float64 values.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The larger of `a` and `b`
 pub fn max_f64(a: Float64, b: Float64) -> Float64 {
   return math_max_f64(a = a, b = b);
 }
 
+/// Returns the larger of two Float64 values.
+///
+/// Convenience wrapper for `max_f64()`.
+///
+/// # Parameters
+///
+/// - `a`: First value
+/// - `b`: Second value
+///
+/// # Returns
+///
+/// The larger of `a` and `b`
 pub fn max(a: Float64, b: Float64) -> Float64 {
   return math_max_f64(a = a, b = b);
 }
 
+/// Constrains an Int32 value to a range.
+///
+/// # Parameters
+///
+/// - `value`: The value to clamp
+/// - `min`: Minimum allowed value
+/// - `max`: Maximum allowed value
+///
+/// # Returns
+///
+/// `min` if `value < min`, `max` if `value > max`, otherwise `value`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Int32 = clamp_i32(value = 15, min = 0, max = 10); // 10
+/// ```
 pub fn clamp_i32(value: Int32, min: Int32, max: Int32) -> Int32 {
   return math_clamp_i32(value = value, min = min, max = max);
 }
 
+/// Constrains an Int64 value to a range.
+///
+/// # Parameters
+///
+/// - `value`: The value to clamp
+/// - `min`: Minimum allowed value
+/// - `max`: Maximum allowed value
+///
+/// # Returns
+///
+/// `min` if `value < min`, `max` if `value > max`, otherwise `value`
 pub fn clamp_i64(value: Int64, min: Int64, max: Int64) -> Int64 {
   return math_clamp_i64(value = value, min = min, max = max);
 }
 
+/// Constrains a Float64 value to a range.
+///
+/// # Parameters
+///
+/// - `value`: The value to clamp
+/// - `min`: Minimum allowed value
+/// - `max`: Maximum allowed value
+///
+/// # Returns
+///
+/// `min` if `value < min`, `max` if `value > max`, otherwise `value`
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Float64 = clamp_f64(value = 15.0, min = 0.0, max = 10.0); // 10.0
+/// ```
 pub fn clamp_f64(value: Float64, min: Float64, max: Float64) -> Float64 {
   return math_clamp_f64(value = value, min = min, max = max);
 }
 
+/// Constrains a Float64 value to a range.
+///
+/// Convenience wrapper for `clamp_f64()`.
+///
+/// # Parameters
+///
+/// - `value`: The value to clamp
+/// - `min`: Minimum allowed value
+/// - `max`: Maximum allowed value
+///
+/// # Returns
+///
+/// `min` if `value < min`, `max` if `value > max`, otherwise `value`
 pub fn clamp(value: Float64, min: Float64, max: Float64) -> Float64 {
   return math_clamp_f64(value = value, min = min, max = max);
 }

@@ -1,11 +1,59 @@
+//! # std::file
+//!
+//! High-level file system utilities with a Python pathlib-style Path class.
+//!
+//! This module provides ergonomic path manipulation and file system operations.
+//! The `Path` class offers object-oriented methods for working with files and
+//! directories, while standalone functions provide convenience wrappers.
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::file;
+//!
+//! // Create a path
+//! let path: Path = Path.init(path = "/tmp/test.txt");
+//!
+//! // Write to a file
+//! let result: Result<Bool, String> = path.write(content = "Hello!");
+//!
+//! // Read it back
+//! let content: Result<String, String> = path.read();
+//!
+//! // Check if file exists
+//! if (path.exists()) {
+//!   print(value = "File exists!");
+//! }
+//! ```
+
 mod std::file;
 
-// High-level file system utilities with pathlib-style Path class
-
+/// Represents a file system path with methods for file operations.
+///
+/// The `Path` class provides a convenient interface for working with files
+/// and directories, inspired by Python's pathlib.
 pub class Path {
   pub let path: String;
 
-  // Join this path with another segment
+  /// Joins this path with another segment.
+  ///
+  /// Automatically handles path separators, adding a "/" if needed.
+  ///
+  /// # Parameters
+  ///
+  /// - `segment`: The path segment to append
+  ///
+  /// # Returns
+  ///
+  /// A new `Path` with the segment appended
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let base: Path = Path.init(path = "/home/user");
+  /// let full: Path = base.join(segment = "documents");
+  /// // full.path == "/home/user/documents"
+  /// ```
   pub fn join(segment: String) -> Path {
     let separator: String = "/";
     let needs_separator: Bool = self.path.ends_with(suffix = separator) == false;
@@ -17,7 +65,20 @@ pub class Path {
     }
   }
 
-  // Get the parent directory as an Option<Path>
+  /// Gets the parent directory of this path.
+  ///
+  /// # Returns
+  ///
+  /// - `Option::Some(parent)` if the path has a parent directory
+  /// - `Option::None` if the path has no parent (e.g., root or relative path)
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "/home/user/file.txt");
+  /// let parent: Option<Path> = path.parent();
+  /// // parent == Option::Some(Path.init(path = "/home/user"))
+  /// ```
   pub fn parent() -> Option<Path> {
     let last_slash: Int32 = self.path.last_index_of(substring = "/");
 
@@ -34,7 +95,20 @@ pub class Path {
     }
   }
 
-  // Get the file name (last component) as an Option<String>
+  /// Gets the file name (last path component).
+  ///
+  /// # Returns
+  ///
+  /// - `Option::Some(name)` if the path has a file name
+  /// - `Option::None` if the path is empty or ends with a separator
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "/home/user/file.txt");
+  /// let name: Option<String> = path.file_name();
+  /// // name == Option::Some("file.txt")
+  /// ```
   pub fn file_name() -> Option<String> {
     let last_slash: Int32 = self.path.last_index_of(substring = "/");
 
@@ -55,7 +129,20 @@ pub class Path {
     }
   }
 
-  // Get the file extension as an Option<String>
+  /// Gets the file extension (without the dot).
+  ///
+  /// # Returns
+  ///
+  /// - `Option::Some(ext)` if the file name has an extension
+  /// - `Option::None` if there is no extension or the file name starts with a dot
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "/home/user/file.txt");
+  /// let ext: Option<String> = path.extension();
+  /// // ext == Option::Some("txt")
+  /// ```
   pub fn extension() -> Option<String> {
     let maybe_name: Option<String> = self.file_name();
 
@@ -88,12 +175,20 @@ pub class Path {
     }
   }
 
-  // Check if the path exists
+  /// Checks if the path exists on the file system.
+  ///
+  /// # Returns
+  ///
+  /// `true` if the path exists (file or directory), `false` otherwise
   pub fn exists() -> Bool {
     return file_exists(path = self.path);
   }
 
-  // Check if the path is a file
+  /// Checks if the path points to a file (not a directory).
+  ///
+  /// # Returns
+  ///
+  /// `true` if the path exists and is a file, `false` otherwise
   pub fn is_file() -> Bool {
     if (self.exists() == false) {
       return false;
@@ -102,17 +197,44 @@ pub class Path {
     }
   }
 
-  // Check if the path is a directory
+  /// Checks if the path points to a directory.
+  ///
+  /// # Returns
+  ///
+  /// `true` if the path exists and is a directory, `false` otherwise
   pub fn is_dir() -> Bool {
     return file_is_dir(path = self.path);
   }
 
-  // Get the file size in bytes
+  /// Gets the file size in bytes.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(size)` with the file size in bytes
+  /// - `Result::Err(message)` if the file doesn't exist or cannot be accessed
   pub fn size() -> Result<Int64, String> {
     return file_size(path = self.path);
   }
 
-  // Read the entire file as a string
+  /// Reads the entire file contents as a string.
+  ///
+  /// Opens the file, reads its contents, and automatically closes it.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(content)` with the file contents
+  /// - `Result::Err(message)` if the file cannot be opened or read
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "config.txt");
+  /// let result: Result<String, String> = path.read();
+  /// match result {
+  ///   Result::Ok(content: String) -> print(value = content),
+  ///   Result::Err(err: String) -> print(value = "Error: ${err}")
+  /// };
+  /// ```
   pub fn read() -> Result<String, String> {
     let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "r");
 
@@ -181,7 +303,25 @@ pub class Path {
     return Result::Ok(field0 = content);
   }
 
-  // Write content to the file (overwrites if exists)
+  /// Writes content to the file, overwriting if it exists.
+  ///
+  /// Creates the file if it doesn't exist, truncates it if it does.
+  ///
+  /// # Parameters
+  ///
+  /// - `content`: The string content to write
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the write succeeds
+  /// - `Result::Err(message)` if the file cannot be opened or written
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "output.txt");
+  /// let result: Result<Bool, String> = path.write(content = "Hello, World!");
+  /// ```
   pub fn write(content: String) -> Result<Bool, String> {
     let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "w");
 
@@ -228,7 +368,25 @@ pub class Path {
     return Result::Ok(field0 = true);
   }
 
-  // Append content to the file
+  /// Appends content to the end of the file.
+  ///
+  /// Creates the file if it doesn't exist, appends to the end if it does.
+  ///
+  /// # Parameters
+  ///
+  /// - `content`: The string content to append
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the append succeeds
+  /// - `Result::Err(message)` if the file cannot be opened or written
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let path: Path = Path.init(path = "log.txt");
+  /// let result: Result<Bool, String> = path.append(content = "New log entry\n");
+  /// ```
   pub fn append(content: String) -> Result<Bool, String> {
     let fd_result: Result<Int32, String> = file_open(path = self.path, mode = "a");
 
@@ -275,32 +433,90 @@ pub class Path {
     return Result::Ok(field0 = true);
   }
 
-  // Delete the file
+  /// Deletes the file.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the file is successfully deleted
+  /// - `Result::Err(message)` if the file doesn't exist or cannot be deleted
   pub fn delete() -> Result<Bool, String> {
     return file_delete(path = self.path);
   }
 
-  // Rename/move this file to a new path
+  /// Renames or moves the file to a new path.
+  ///
+  /// # Parameters
+  ///
+  /// - `new_path`: The destination path
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the rename/move succeeds
+  /// - `Result::Err(message)` if the operation fails
   pub fn rename(new_path: String) -> Result<Bool, String> {
     return file_rename(old_path = self.path, new_path = new_path);
   }
 
-  // Create a directory at this path
+  /// Creates a directory at this path.
+  ///
+  /// Fails if parent directories don't exist. Use `create_dir_all()` to create
+  /// parent directories automatically.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the directory is created
+  /// - `Result::Err(message)` if the directory already exists or cannot be created
   pub fn create_dir() -> Result<Bool, String> {
     return dir_create(path = self.path);
   }
 
-  // Create a directory and all parent directories
+  /// Creates a directory and all missing parent directories.
+  ///
+  /// Similar to `mkdir -p` in Unix. Creates the entire directory tree if needed.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the directory and parents are created
+  /// - `Result::Err(message)` if the operation fails
   pub fn create_dir_all() -> Result<Bool, String> {
     return dir_create_all(path = self.path);
   }
 
-  // Remove an empty directory
+  /// Removes an empty directory.
+  ///
+  /// Fails if the directory is not empty or doesn't exist.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the directory is removed
+  /// - `Result::Err(message)` if the directory is not empty or cannot be removed
   pub fn remove_dir() -> Result<Bool, String> {
     return dir_remove(path = self.path);
   }
 
-  // List all entries in a directory
+  /// Lists all entries in a directory.
+  ///
+  /// Returns a list of `Path` objects for each entry in the directory.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(paths)` with a list of `Path` objects
+  /// - `Result::Err(message)` if the directory doesn't exist or cannot be read
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let dir: Path = Path.init(path = "/tmp");
+  /// let result: Result<List[Path], String> = dir.list();
+  /// match result {
+  ///   Result::Ok(paths: List[Path]) -> {
+  ///     for (p: Path in paths) {
+  ///       print(value = p.path);
+  ///     }
+  ///   },
+  ///   Result::Err(err: String) -> print(value = "Error: ${err}")
+  /// };
+  /// ```
   pub fn list() -> Result<List[Path], String> {
     let list_result: Result<String, String> = dir_list(path = self.path);
 
@@ -341,33 +557,79 @@ pub class Path {
     }
   }
 
-  // Get file permissions (Unix mode bits)
+  /// Gets file permissions as Unix mode bits.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(mode)` with the file permissions (e.g., 0644)
+  /// - `Result::Err(message)` if the file doesn't exist or permissions cannot be read
   pub fn get_permissions() -> Result<Int32, String> {
     return file_get_permissions(path = self.path);
   }
 
-  // Set file permissions (Unix mode bits)
+  /// Sets file permissions using Unix mode bits.
+  ///
+  /// # Parameters
+  ///
+  /// - `mode`: Unix mode bits (e.g., 0644 for rw-r--r--)
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if permissions are set successfully
+  /// - `Result::Err(message)` if the operation fails
   pub fn set_permissions(mode: Int32) -> Result<Bool, String> {
     return file_chmod(path = self.path, mode = mode);
   }
 
-  // Get last modified time (Unix epoch milliseconds)
+  /// Gets the last modified time as Unix epoch milliseconds.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(timestamp)` with milliseconds since Unix epoch
+  /// - `Result::Err(message)` if the file doesn't exist or time cannot be read
   pub fn modified_time() -> Result<Int64, String> {
     return file_modified_time(path = self.path);
   }
 
-  // Get creation time (Unix epoch milliseconds)
+  /// Gets the creation time as Unix epoch milliseconds.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(timestamp)` with milliseconds since Unix epoch
+  /// - `Result::Err(message)` if the file doesn't exist or time cannot be read
   pub fn created_time() -> Result<Int64, String> {
     return file_created_time(path = self.path);
   }
 }
 
-// Helper functions for common operations
+// ============================================================================
+// Helper Functions
+// ============================================================================
 
+/// Checks if a path exists on the file system.
+///
+/// Convenience wrapper around `Path.exists()`.
+///
+/// # Parameters
+///
+/// - `path`: Path to check
+///
+/// # Returns
+///
+/// `true` if the path exists, `false` otherwise
 pub fn exists(path: String) -> Bool {
   return file_exists(path = path);
 }
 
+/// Checks if a path points to a file.
+///
+/// # Parameters
+///
+/// - `path`: Path to check
+///
+/// # Returns
+///
+/// `true` if the path exists and is a file, `false` otherwise
 pub fn is_file(path: String) -> Bool {
   if (file_exists(path = path) == false) {
     return false;
@@ -376,41 +638,183 @@ pub fn is_file(path: String) -> Bool {
   }
 }
 
+/// Checks if a path points to a directory.
+///
+/// # Parameters
+///
+/// - `path`: Path to check
+///
+/// # Returns
+///
+/// `true` if the path exists and is a directory, `false` otherwise
 pub fn is_dir(path: String) -> Bool {
   return file_is_dir(path = path);
 }
 
+/// Reads an entire file as a string.
+///
+/// Convenience wrapper around `Path.read()`.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to read
+///
+/// # Returns
+///
+/// - `Result::Ok(content)` with the file contents
+/// - `Result::Err(message)` if the file cannot be read
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<String, String> = read_file(path = "config.txt");
+/// ```
 pub fn read_file(path: String) -> Result<String, String> {
   let p: Path = Path.init(path = path);
   return p.read();
 }
 
+/// Writes content to a file, overwriting if it exists.
+///
+/// Convenience wrapper around `Path.write()`.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to write
+/// - `content`: String content to write
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the write succeeds
+/// - `Result::Err(message)` if the file cannot be written
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<Bool, String> = write_file(
+///   path = "output.txt",
+///   content = "Hello!"
+/// );
+/// ```
 pub fn write_file(path: String, content: String) -> Result<Bool, String> {
   let p: Path = Path.init(path = path);
   return p.write(content = content);
 }
 
+/// Appends content to the end of a file.
+///
+/// Convenience wrapper around `Path.append()`.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to append to
+/// - `content`: String content to append
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the append succeeds
+/// - `Result::Err(message)` if the file cannot be written
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<Bool, String> = append_file(
+///   path = "log.txt",
+///   content = "New entry\n"
+/// );
+/// ```
 pub fn append_file(path: String, content: String) -> Result<Bool, String> {
   let p: Path = Path.init(path = path);
   return p.append(content = content);
 }
 
+/// Deletes a file.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to delete
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the file is deleted
+/// - `Result::Err(message)` if the file cannot be deleted
 pub fn delete_file(path: String) -> Result<Bool, String> {
   return file_delete(path = path);
 }
 
+/// Creates a directory.
+///
+/// Fails if parent directories don't exist. Use `create_dir_all()` to create
+/// parent directories automatically.
+///
+/// # Parameters
+///
+/// - `path`: Path to the directory to create
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the directory is created
+/// - `Result::Err(message)` if the directory cannot be created
 pub fn create_dir(path: String) -> Result<Bool, String> {
   return dir_create(path = path);
 }
 
+/// Creates a directory and all missing parent directories.
+///
+/// Similar to `mkdir -p` in Unix.
+///
+/// # Parameters
+///
+/// - `path`: Path to the directory to create
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the directory and parents are created
+/// - `Result::Err(message)` if the operation fails
 pub fn create_dir_all(path: String) -> Result<Bool, String> {
   return dir_create_all(path = path);
 }
 
+/// Removes an empty directory.
+///
+/// # Parameters
+///
+/// - `path`: Path to the directory to remove
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the directory is removed
+/// - `Result::Err(message)` if the directory is not empty or cannot be removed
 pub fn remove_dir(path: String) -> Result<Bool, String> {
   return dir_remove(path = path);
 }
 
+/// Lists all entries in a directory.
+///
+/// Returns entry names (not full paths). Use `Path.list()` to get `Path` objects.
+///
+/// # Parameters
+///
+/// - `path`: Path to the directory to list
+///
+/// # Returns
+///
+/// - `Result::Ok(entries)` with a list of entry names
+/// - `Result::Err(message)` if the directory doesn't exist or cannot be read
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<List[String], String> = list_dir(path = "/tmp");
+/// match result {
+///   Result::Ok(entries: List[String]) -> {
+///     for (entry: String in entries) {
+///       print(value = entry);
+///     }
+///   },
+///   Result::Err(err: String) -> print(value = "Error: ${err}")
+/// };
+/// ```
 pub fn list_dir(path: String) -> Result<List[String], String> {
   let list_result: Result<String, String> = dir_list(path = path);
 
@@ -440,4 +844,6 @@ pub fn list_dir(path: String) -> Result<List[String], String> {
   }
 }
 
-// Test suite
+// ============================================================================
+// Tests
+// ============================================================================

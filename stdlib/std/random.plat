@@ -1,49 +1,140 @@
+//! # std::random
+//!
+//! Random number generation with seeded and unseeded RNGs.
+//!
+//! This module provides both a seeded `Random` class for reproducible random number
+//! generation and module-level convenience functions that use a thread-local RNG.
+//!
+//! ## Features
+//!
+//! - Seeded random number generation for reproducibility
+//! - Generate random Int32, Int64, Float32, and Float64 values
+//! - Range-based generation with min/max bounds
+//! - Boolean generation
+//! - Thread-local RNG for convenience functions
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::random;
+//!
+//! // Using seeded RNG for reproducibility
+//! let rng: Random = Random.init(seed = 42i64);
+//! let value: Int32 = rng.int32(min = 1, max = 100);
+//! let chance: Bool = rng.bool();
+//!
+//! // Using convenience functions (thread-local RNG)
+//! let rand_int: Int32 = random::int32(min = 1, max = 6);  // Dice roll
+//! let rand_float: Float64 = random::float64();  // Random [0.0, 1.0)
+//! ```
+
 mod std::random;
 
-// Random number generator with seeded state
-// Provides reproducible random number generation
+/// Random number generator with seeded state.
+///
+/// Provides reproducible random number generation using a seed value.
+/// Each instance maintains its own independent RNG state, allowing for
+/// deterministic random sequences when needed.
 pub class Random {
   pub let seed: Int64;
   let rng_id: Int64;
 
-  // Create a new Random instance with the given seed
+  /// Creates a new Random instance with the given seed.
+  ///
+  /// # Parameters
+  ///
+  /// - `seed`: The seed value for the RNG
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let rng: Random = Random.init(seed = 42i64);
+  /// ```
   pub init(seed: Int64) -> Random {
     self.seed = seed;
     self.rng_id = random_seed_create(seed = seed);
     return self;
   }
 
-  // Generate a random Int32 in the range [min, max] (inclusive)
+  /// Generates a random Int32 in the range [min, max] (inclusive).
+  ///
+  /// # Parameters
+  ///
+  /// - `min`: Minimum value (inclusive)
+  /// - `max`: Maximum value (inclusive)
+  ///
+  /// # Returns
+  ///
+  /// A random Int32 between min and max (inclusive)
   pub fn int32(min: Int32, max: Int32) -> Int32 {
     return random_int32_seeded(rng_id = self.rng_id, min = min, max = max);
   }
 
-  // Generate a random Int64 in the range [min, max] (inclusive)
+  /// Generates a random Int64 in the range [min, max] (inclusive).
+  ///
+  /// # Parameters
+  ///
+  /// - `min`: Minimum value (inclusive)
+  /// - `max`: Maximum value (inclusive)
+  ///
+  /// # Returns
+  ///
+  /// A random Int64 between min and max (inclusive)
   pub fn int64(min: Int64, max: Int64) -> Int64 {
     return random_int64_seeded(rng_id = self.rng_id, min = min, max = max);
   }
 
-  // Generate a random Float64 in the range [0.0, 1.0)
+  /// Generates a random Float64 in the range [0.0, 1.0).
+  ///
+  /// # Returns
+  ///
+  /// A random Float64 between 0.0 (inclusive) and 1.0 (exclusive)
   pub fn float64() -> Float64 {
     return random_float64_seeded(rng_id = self.rng_id);
   }
 
-  // Generate a random Float32 in the range [0.0, 1.0)
+  /// Generates a random Float32 in the range [0.0, 1.0).
+  ///
+  /// # Returns
+  ///
+  /// A random Float32 between 0.0 (inclusive) and 1.0 (exclusive)
   pub fn float32() -> Float32 {
     return random_float32_seeded(rng_id = self.rng_id);
   }
 
-  // Generate a random Float64 in the range [min, max)
+  /// Generates a random Float64 in the range [min, max).
+  ///
+  /// # Parameters
+  ///
+  /// - `min`: Minimum value (inclusive)
+  /// - `max`: Maximum value (exclusive)
+  ///
+  /// # Returns
+  ///
+  /// A random Float64 between min and max
   pub fn float64_range(min: Float64, max: Float64) -> Float64 {
     return random_float64_range_seeded(rng_id = self.rng_id, min = min, max = max);
   }
 
-  // Generate a random Float32 in the range [min, max)
+  /// Generates a random Float32 in the range [min, max).
+  ///
+  /// # Parameters
+  ///
+  /// - `min`: Minimum value (inclusive)
+  /// - `max`: Maximum value (exclusive)
+  ///
+  /// # Returns
+  ///
+  /// A random Float32 between min and max
   pub fn float32_range(min: Float32, max: Float32) -> Float32 {
     return random_float32_range_seeded(rng_id = self.rng_id, min = min, max = max);
   }
 
-  // Generate a random boolean
+  /// Generates a random boolean value.
+  ///
+  /// # Returns
+  ///
+  /// Either `true` or `false` with equal probability
   pub fn bool() -> Bool {
     return random_bool_seeded(rng_id = self.rng_id);
   }
@@ -51,12 +142,28 @@ pub class Random {
   // NOTE: Generic methods (choice, shuffle, sample) are not currently supported on classes
   // TODO: Add these methods when generic class methods are implemented
 
-  // Generate a random Int32 in [0, upper) - convenience for array indexing
+  /// Generates a random Int32 in [0, upper) - convenient for array indexing.
+  ///
+  /// # Parameters
+  ///
+  /// - `upper`: The exclusive upper bound
+  ///
+  /// # Returns
+  ///
+  /// A random Int32 between 0 (inclusive) and upper (exclusive)
   pub fn range_int32(upper: Int32) -> Int32 {
     return self.int32(min = 0, max = upper - 1);
   }
 
-  // Generate a random Int64 in [0, upper) - convenience for large ranges
+  /// Generates a random Int64 in [0, upper) - convenient for large ranges.
+  ///
+  /// # Parameters
+  ///
+  /// - `upper`: The exclusive upper bound
+  ///
+  /// # Returns
+  ///
+  /// A random Int64 between 0 (inclusive) and upper (exclusive)
   pub fn range_int64(upper: Int64) -> Int64 {
     return self.int64(min = 0i64, max = upper - 1i64);
   }
@@ -66,47 +173,115 @@ pub class Random {
 // Module-level convenience functions using thread-local RNG
 // ============================================================================
 
-// Generate a random Int32 in the range [min, max] (inclusive)
+/// Generates a random Int32 using the thread-local RNG.
+///
+/// # Parameters
+///
+/// - `min`: Minimum value (inclusive)
+/// - `max`: Maximum value (inclusive)
+///
+/// # Returns
+///
+/// A random Int32 between min and max (inclusive)
 pub fn int32(min: Int32, max: Int32) -> Int32 {
   return random_int32(min = min, max = max);
 }
 
-// Generate a random Int64 in the range [min, max] (inclusive)
+/// Generates a random Int64 using the thread-local RNG.
+///
+/// # Parameters
+///
+/// - `min`: Minimum value (inclusive)
+/// - `max`: Maximum value (inclusive)
+///
+/// # Returns
+///
+/// A random Int64 between min and max (inclusive)
 pub fn int64(min: Int64, max: Int64) -> Int64 {
   return random_int64(min = min, max = max);
 }
 
-// Generate a random Float64 in the range [0.0, 1.0)
+/// Generates a random Float64 in [0.0, 1.0) using the thread-local RNG.
+///
+/// # Returns
+///
+/// A random Float64 between 0.0 (inclusive) and 1.0 (exclusive)
 pub fn float64() -> Float64 {
   return random_float64();
 }
 
-// Generate a random Float32 in the range [0.0, 1.0)
+/// Generates a random Float32 in [0.0, 1.0) using the thread-local RNG.
+///
+/// # Returns
+///
+/// A random Float32 between 0.0 (inclusive) and 1.0 (exclusive)
 pub fn float32() -> Float32 {
   return random_float32();
 }
 
-// Generate a random Float64 in the range [min, max)
+/// Generates a random Float64 in [min, max) using the thread-local RNG.
+///
+/// # Parameters
+///
+/// - `min`: Minimum value (inclusive)
+/// - `max`: Maximum value (exclusive)
+///
+/// # Returns
+///
+/// A random Float64 between min and max
 pub fn float64_range(min: Float64, max: Float64) -> Float64 {
   return random_float64_range(min = min, max = max);
 }
 
-// Generate a random Float32 in the range [min, max)
+/// Generates a random Float32 in [min, max) using the thread-local RNG.
+///
+/// # Parameters
+///
+/// - `min`: Minimum value (inclusive)
+/// - `max`: Maximum value (exclusive)
+///
+/// # Returns
+///
+/// A random Float32 between min and max
 pub fn float32_range(min: Float32, max: Float32) -> Float32 {
   return random_float32_range(min = min, max = max);
 }
 
-// Generate a random boolean
+/// Generates a random boolean using the thread-local RNG.
+///
+/// # Returns
+///
+/// Either `true` or `false` with equal probability
 pub fn bool() -> Bool {
   return random_bool();
 }
 
-// Generate a random Int32 in [0, upper) - convenience for array indexing
+/// Generates a random Int32 in [0, upper) using the thread-local RNG.
+///
+/// Convenient for array indexing and similar use cases.
+///
+/// # Parameters
+///
+/// - `upper`: The exclusive upper bound
+///
+/// # Returns
+///
+/// A random Int32 between 0 (inclusive) and upper (exclusive)
 pub fn range_int32(upper: Int32) -> Int32 {
   return int32(min = 0, max = upper - 1);
 }
 
-// Generate a random Int64 in [0, upper) - convenience for large ranges
+/// Generates a random Int64 in [0, upper) using the thread-local RNG.
+///
+/// Convenient for large ranges.
+///
+/// # Parameters
+///
+/// - `upper`: The exclusive upper bound
+///
+/// # Returns
+///
+/// A random Int64 between 0 (inclusive) and upper (exclusive)
 pub fn range_int64(upper: Int64) -> Int64 {
   return int64(min = 0i64, max = upper - 1i64);
 }

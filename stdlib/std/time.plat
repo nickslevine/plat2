@@ -1,96 +1,189 @@
+//! # std::time
+//!
+//! Time and duration utilities for the Plat standard library.
+//!
+//! This module provides functionality for working with time durations,
+//! timestamps, and sleep operations. The `Duration` class allows for
+//! ergonomic time calculations and conversions.
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::time;
+//!
+//! // Get current timestamp
+//! let now: Int64 = time::now();
+//!
+//! // Create durations
+//! let d1: Duration = Duration.from_seconds(s = 5);
+//! let d2: Duration = Duration.from_minutes(m = 2);
+//!
+//! // Sleep for a duration
+//! d1.sleep();
+//! ```
+
 mod std::time;
 
-// Duration represents a span of time in milliseconds
+/// Represents a span of time in milliseconds.
+///
+/// The Duration class provides methods for creating, converting, and
+/// manipulating time durations. All operations are based on milliseconds
+/// internally.
 pub class Duration {
+  /// The duration in milliseconds.
   pub let millis: Int64;
 
-  // Create a Duration from milliseconds
+  /// Creates a Duration from milliseconds.
+  ///
+  /// # Parameters
+  ///
+  /// - `ms`: Number of milliseconds
   pub fn from_millis(ms: Int64) -> Duration {
     return Duration.init(millis = ms);
   }
 
-  // Create a Duration from seconds
+  /// Creates a Duration from seconds.
+  ///
+  /// # Parameters
+  ///
+  /// - `s`: Number of seconds
   pub fn from_seconds(s: Int64) -> Duration {
     return Duration.init(millis = s * 1000i64);
   }
 
-  // Create a Duration from minutes
+  /// Creates a Duration from minutes.
+  ///
+  /// # Parameters
+  ///
+  /// - `m`: Number of minutes
   pub fn from_minutes(m: Int64) -> Duration {
     return Duration.init(millis = m * 60i64 * 1000i64);
   }
 
-  // Create a Duration from hours
+  /// Creates a Duration from hours.
+  ///
+  /// # Parameters
+  ///
+  /// - `h`: Number of hours
   pub fn from_hours(h: Int64) -> Duration {
     return Duration.init(millis = h * 60i64 * 60i64 * 1000i64);
   }
 
-  // Get duration as milliseconds
+  /// Returns the duration in milliseconds.
   pub fn as_millis() -> Int64 {
     return self.millis;
   }
 
-  // Get duration as seconds (truncates)
+  /// Returns the duration in seconds (truncates fractional seconds).
   pub fn as_seconds() -> Int64 {
     return self.millis / 1000i64;
   }
 
-  // Get duration as minutes (truncates)
+  /// Returns the duration in minutes (truncates fractional minutes).
   pub fn as_minutes() -> Int64 {
     return self.millis / (60i64 * 1000i64);
   }
 
-  // Get duration as hours (truncates)
+  /// Returns the duration in hours (truncates fractional hours).
   pub fn as_hours() -> Int64 {
     return self.millis / (60i64 * 60i64 * 1000i64);
   }
 
-  // Add two durations
+  /// Adds two durations together.
+  ///
+  /// # Parameters
+  ///
+  /// - `other`: The duration to add
   pub fn add(other: Duration) -> Duration {
     return Duration.init(millis = self.millis + other.millis);
   }
 
-  // Subtract two durations
+  /// Subtracts another duration from this one.
+  ///
+  /// # Parameters
+  ///
+  /// - `other`: The duration to subtract
   pub fn sub(other: Duration) -> Duration {
     return Duration.init(millis = self.millis - other.millis);
   }
 
-  // Check if this duration is zero
+  /// Checks if this duration is zero.
   pub fn is_zero() -> Bool {
     return self.millis == 0i64;
   }
 
-  // Check if this duration is greater than another
+  /// Checks if this duration is greater than another.
+  ///
+  /// # Parameters
+  ///
+  /// - `other`: The duration to compare against
   pub fn is_greater_than(other: Duration) -> Bool {
     return self.millis > other.millis;
   }
 
-  // Check if this duration is less than another
+  /// Checks if this duration is less than another.
+  ///
+  /// # Parameters
+  ///
+  /// - `other`: The duration to compare against
   pub fn is_less_than(other: Duration) -> Bool {
     return self.millis < other.millis;
   }
 
-  // Sleep for this duration
+  /// Sleeps the current thread for this duration.
+  ///
+  /// # Returns
+  ///
+  /// true if the sleep was successful
   pub fn sleep() -> Bool {
     return time_sleep(millis = self.millis);
   }
 }
 
-// Get the current Unix timestamp in milliseconds since epoch
+/// Returns the current Unix timestamp in milliseconds since epoch.
+///
+/// # Returns
+///
+/// The current time as milliseconds since January 1, 1970 00:00:00 UTC
 pub fn now() -> Int64 {
   return time_now();
 }
 
-// Sleep for the specified number of milliseconds
+/// Sleeps the current thread for the specified number of milliseconds.
+///
+/// # Parameters
+///
+/// - `ms`: Number of milliseconds to sleep
+///
+/// # Returns
+///
+/// true if the sleep was successful
 pub fn sleep_millis(ms: Int64) -> Bool {
   return time_sleep(millis = ms);
 }
 
-// Sleep for the specified number of seconds
+/// Sleeps the current thread for the specified number of seconds.
+///
+/// # Parameters
+///
+/// - `s`: Number of seconds to sleep
+///
+/// # Returns
+///
+/// true if the sleep was successful
 pub fn sleep_seconds(s: Int64) -> Bool {
   return time_sleep(millis = s * 1000i64);
 }
 
-// Get the duration elapsed since the given timestamp (returns milliseconds)
+/// Returns the elapsed time in milliseconds since the given timestamp.
+///
+/// # Parameters
+///
+/// - `timestamp`: A timestamp in milliseconds since epoch (from `now()`)
+///
+/// # Returns
+///
+/// The number of milliseconds elapsed since the timestamp
 pub fn elapsed_since(timestamp: Int64) -> Int64 {
   let current: Int64 = time_now();
   return current - timestamp;

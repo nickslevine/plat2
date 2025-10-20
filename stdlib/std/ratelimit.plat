@@ -1,41 +1,56 @@
+//! # std::ratelimit - Rate Limiting and Backoff Utilities
+//!
+//! This module provides high-level utilities for common networking patterns including
+//! rate limiting and retry logic. All implementations are thread-safe and work correctly
+//! with Plat's green thread concurrency model.
+//!
+//! ## Features
+//!
+//! - RateLimiter: Token bucket algorithm for rate limiting (thread-safe)
+//! - Backoff: Exponential backoff with jitter for retry logic
+//! - Configurable capacity and refill rates
+//! - Timeout support for blocking acquisition
+//! - Jitter to prevent thundering herd problems
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::ratelimit;
+//! use std::time;
+//!
+//! // Rate limiting
+//! let limiter: ratelimit::RateLimiter = ratelimit::RateLimiter.new(capacity = 10i64, refill_rate = 2i64);
+//! if (limiter.try_acquire(tokens = 1i64)) {
+//!   // Make request
+//!   println(text = "Request allowed");
+//! } else {
+//!   // Rate limited
+//!   println(text = "Rate limited");
+//! }
+//!
+//! // Exponential backoff for retries
+//! let backoff: ratelimit::Backoff = ratelimit::Backoff.new(
+//!   initial_millis = 100i64,
+//!   max_millis = 30000i64,
+//!   multiplier = 2.0,
+//!   max_attempts = 5i64
+//! );
+//! while (not backoff.is_exhausted()) {
+//!   let result: Bool = try_operation();
+//!   if (result) {
+//!     break;
+//!   } else {
+//!     let delay: Int64 = backoff.next_delay();
+//!     time::sleep_millis(ms = delay);
+//!   }
+//! }
+//! ```
+
 mod std::ratelimit;
 
 use std::sync;
 use std::time;
 use std::random;
-
-// std::ratelimit - Rate Limiting and Backoff Utilities
-//
-// This module provides high-level networking utilities for common patterns:
-// - RateLimiter: Token bucket algorithm for rate limiting (thread-safe)
-// - Backoff: Exponential backoff with jitter for retry logic
-//
-// Example usage:
-//
-// Rate limiting:
-//   let limiter: RateLimiter = RateLimiter.new(capacity = 10i64, refill_rate = 2i64);
-//   if (limiter.try_acquire(tokens = 1i64)) {
-//     // Make request
-//   } else {
-//     // Rate limited
-//   }
-//
-// Backoff:
-//   let backoff: Backoff = Backoff.new(
-//     initial_millis = 100i64,
-//     max_millis = 30000i64,
-//     multiplier = 2.0,
-//     max_attempts = 5i64
-//   );
-//   while (not backoff.is_exhausted()) {
-//     let result: Bool = try_operation();
-//     if (result) {
-//       break;
-//     } else {
-//       let delay: Int64 = backoff.next_delay();
-//       time::sleep_millis(ms = delay);
-//     }
-//   }
 
 // ============================================================================
 // RateLimiter - Token Bucket Algorithm (Thread-Safe)

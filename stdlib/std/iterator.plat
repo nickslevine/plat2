@@ -1,52 +1,99 @@
-// std::iterator - Iterator base class for custom iteration
-//
-// Provides an Iterator<T> base class that users can inherit from to make
-// their custom types iterable in for loops and support parallel iteration
-// via the chunk() method.
-//
-// Usage:
-//   class MyIterator : Iterator<Int32> {
-//     override fn has_next() -> Bool { ... }
-//     override fn next() -> Option<Int32> { ... }
-//   }
-//
-//   let iter: MyIterator = MyIterator.init(...);
-//   for (value: Int32 in iter) {
-//     print(value = "${value}");
-//   }
+//! # std::iterator - Iterator Base Class for Custom Iteration
+//!
+//! Provides an Iterator<T> base class that enables custom types to be iterable
+//! in for loops and support parallel iteration via the chunk() method. This module
+//! includes virtual methods for subclass customization and utility methods for
+//! common iteration patterns.
+//!
+//! ## Features
+//!
+//! - Virtual methods for custom iteration (has_next, next, reset)
+//! - Default chunk() implementation for parallel processing
+//! - Utility methods: count, collect, is_empty, any_remaining
+//! - Example implementations: ListIterator<T> and RangeIterator
+//! - Support for single inheritance with composition pattern
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::iterator;
+//!
+//! // Custom iterator implementation
+//! class MyIterator : iterator::Iterator<Int32> {
+//!   var current: Int32;
+//!   var max: Int32;
+//!
+//!   pub override fn has_next() -> Bool {
+//!     return self.current < self.max;
+//!   }
+//!
+//!   pub override fn next() -> Option<Int32> {
+//!     if (self.has_next()) {
+//!       let value: Int32 = self.current;
+//!       self.current = self.current + 1;
+//!       return Option::Some(field0 = value);
+//!     } else {
+//!       return Option::None;
+//!     }
+//!   }
+//! }
+//!
+//! // Using the iterator in a for loop
+//! let iter: MyIterator = MyIterator.init(current = 0, max = 5);
+//! for (value: Int32 in iter) {
+//!   println(text = "${value}");
+//! }
+//!
+//! // Parallel processing with chunk()
+//! let range_iter: iterator::RangeIterator = iterator::RangeIterator.init(start = 0, end = 100, inclusive = false);
+//! let chunks: List[List[Int32]] = range_iter.chunk(num_chunks = 4);
+//! ```
 
 mod std::iterator;
 
-// ============================================================================
-// Iterator<T> - Base class for custom iteration
-// ============================================================================
-
+/// Generic iterator base class for custom iteration
+///
+/// Provides virtual methods for implementing custom iterators that can be used
+/// in for loops and support parallel processing. Subclasses must override
+/// has_next() and next() methods.
 pub class Iterator<T> {
-  // Virtual methods that subclasses MUST override
-
   /// Check if there are more elements to iterate over
+  ///
+  /// Subclasses must override this method to provide iteration logic.
+  ///
+  /// # Returns
+  /// `true` if there are more elements, `false` otherwise
   pub virtual fn has_next() -> Bool {
     // Default implementation returns false (empty iterator)
     return false;
   }
 
   /// Get the next element in the iteration
-  /// Returns Option::Some(value) if element exists, Option::None if exhausted
+  ///
+  /// Subclasses must override this method to provide the next element.
+  ///
+  /// # Returns
+  /// `Option<T>` containing the next element, or `None` if iteration is exhausted
   pub virtual fn next() -> Option<T> {
     // Default implementation returns None (empty iterator)
     return Option::None;
   }
 
-  /// Reset the iterator to the beginning (optional to override)
+  /// Reset the iterator to the beginning
+  ///
+  /// Subclasses can optionally override this method if they support resetting.
+  /// Default implementation does nothing.
   pub virtual fn reset() {
     // Default implementation does nothing
     // Subclasses can override if they support resetting
   }
 
-  // Default implementations provided for convenience
-
   /// Count the number of remaining elements
+  ///
   /// WARNING: This consumes the iterator!
+  ///
+  /// # Returns
+  /// The number of elements remaining in the iterator
   pub fn count() -> Int32 {
     var total: Int32 = 0;
     while (self.has_next()) {
@@ -56,9 +103,27 @@ pub class Iterator<T> {
     return total;
   }
 
-  /// Chunk the iterator into num_chunks sublists for parallel processing
-  /// Returns a List of Lists containing the iterator elements
-  /// Note: This consumes the entire iterator
+  /// Chunk the iterator into sublists for parallel processing
+  ///
+  /// Consumes the entire iterator and divides elements into the specified number
+  /// of chunks. Useful for parallel processing with concurrent blocks.
+  ///
+  /// # Parameters
+  /// - `num_chunks`: Number of sublists to create
+  ///
+  /// # Returns
+  /// List of Lists containing the iterator elements divided into chunks
+  ///
+  /// # Examples
+  /// ```plat
+  /// let iter: RangeIterator = RangeIterator.init(start = 0, end = 100, inclusive = false);
+  /// let chunks: List[List[Int32]] = iter.chunk(num_chunks = 4);
+  /// concurrent {
+  ///   for (chunk: List[Int32] in chunks) {
+  ///     // Process chunk in parallel
+  ///   }
+  /// }
+  /// ```
   pub fn chunk(num_chunks: Int32) -> List[List[T]] {
     if (num_chunks <= 0) {
       return [];
@@ -86,7 +151,19 @@ pub class Iterator<T> {
   }
 
   /// Collect all remaining elements into a List
+  ///
+  /// Consumes the iterator and returns all remaining elements as a List.
   /// WARNING: This consumes the iterator!
+  ///
+  /// # Returns
+  /// List containing all remaining elements from the iterator
+  ///
+  /// # Examples
+  /// ```plat
+  /// let iter: RangeIterator = RangeIterator.init(start = 0, end = 10, inclusive = false);
+  /// let all_items: List[Int32] = iter.collect();
+  /// // all_items contains [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  /// ```
   pub fn collect() -> List[T] {
     let result: List[T] = [];
     while (self.has_next()) {
@@ -101,14 +178,20 @@ pub class Iterator<T> {
     return result;
   }
 
-  /// Check if any element satisfies a condition (early termination)
-  /// Note: This is a simplified version without closures
-  /// Use with caution as it consumes the iterator
+  /// Check if there are any remaining elements
+  ///
+  /// Quick check without consuming the iterator.
+  ///
+  /// # Returns
+  /// `true` if there are more elements, `false` otherwise
   pub fn any_remaining() -> Bool {
     return self.has_next();
   }
 
   /// Check if iterator is empty (no more elements)
+  ///
+  /// # Returns
+  /// `true` if the iterator has no more elements, `false` otherwise
   pub fn is_empty() -> Bool {
     if (self.has_next()) {
       return false;
@@ -118,26 +201,52 @@ pub class Iterator<T> {
   }
 }
 
-// ============================================================================
-// ListIterator<T> - Example iterator wrapper for List[T]
-// ============================================================================
-
-/// Example implementation showing how to create an iterator from a List
+/// Iterator wrapper for List<T>
+///
+/// Provides an iterator implementation for List types, enabling custom
+/// iteration patterns and compatibility with iterator-based APIs.
+///
+/// # Examples
+/// ```plat
+/// let items: List[Int32] = [1, 2, 3, 4, 5];
+/// let iter: ListIterator<Int32> = ListIterator.init(items = items);
+/// while (iter.has_next()) {
+///   let value: Option<Int32> = iter.next();
+///   match value {
+///     Option::Some(v: Int32) -> println(text = "${v}"),
+///     Option::None -> {}
+///   };
+/// }
+/// ```
 pub class ListIterator<T> : Iterator<T> {
   var items: List[T];
   var current_index: Int32;
 
   /// Create a new iterator from a list
+  ///
+  /// # Parameters
+  /// - `items`: The list to iterate over
+  ///
+  /// # Returns
+  /// A new ListIterator instance
   pub init(items: List[T]) -> ListIterator<T> {
     self.items = items;
     self.current_index = 0;
     return self;
   }
 
+  /// Check if there are more elements to iterate over
+  ///
+  /// # Returns
+  /// `true` if there are more elements, `false` otherwise
   pub override fn has_next() -> Bool {
     return self.current_index < self.items.length();
   }
 
+  /// Get the next element in the iteration
+  ///
+  /// # Returns
+  /// `Option<T>` containing the next element, or `None` if iteration is exhausted
   pub override fn next() -> Option<T> {
     if (self.has_next()) {
       let value: Option<T> = self.items[self.current_index];
@@ -148,16 +257,29 @@ pub class ListIterator<T> : Iterator<T> {
     }
   }
 
+  /// Reset the iterator to the beginning
   pub override fn reset() {
     self.current_index = 0;
   }
 }
 
-// ============================================================================
-// RangeIterator - Iterator for integer ranges
-// ============================================================================
-
-/// Iterator for integer ranges (start..end or start..=end)
+/// Iterator for integer ranges
+///
+/// Provides iteration over integer ranges with support for both exclusive (start..end)
+/// and inclusive (start..=end) ranges.
+///
+/// # Examples
+/// ```plat
+/// // Exclusive range (0 to 9)
+/// let iter: RangeIterator = RangeIterator.init(start = 0, end = 10, inclusive = false);
+/// for (i: Int32 in iter) {
+///   println(text = "${i}");
+/// }
+///
+/// // Inclusive range (0 to 10)
+/// let iter2: RangeIterator = RangeIterator.init(start = 0, end = 10, inclusive = true);
+/// let items: List[Int32] = iter2.collect();
+/// ```
 pub class RangeIterator : Iterator<Int32> {
   var current: Int32;
   var end: Int32;
@@ -165,6 +287,14 @@ pub class RangeIterator : Iterator<Int32> {
   var start: Int32;
 
   /// Create a new range iterator
+  ///
+  /// # Parameters
+  /// - `start`: Starting value (inclusive)
+  /// - `end`: Ending value (inclusive or exclusive based on inclusive parameter)
+  /// - `inclusive`: If true, end value is included; if false, end value is excluded
+  ///
+  /// # Returns
+  /// A new RangeIterator instance
   pub init(start: Int32, end: Int32, inclusive: Bool) -> RangeIterator {
     self.current = start;
     self.end = end;
@@ -173,6 +303,10 @@ pub class RangeIterator : Iterator<Int32> {
     return self;
   }
 
+  /// Check if there are more elements to iterate over
+  ///
+  /// # Returns
+  /// `true` if there are more elements, `false` otherwise
   pub override fn has_next() -> Bool {
     if (self.inclusive) {
       return self.current <= self.end;
@@ -181,6 +315,10 @@ pub class RangeIterator : Iterator<Int32> {
     }
   }
 
+  /// Get the next element in the iteration
+  ///
+  /// # Returns
+  /// `Option<Int32>` containing the next element, or `None` if iteration is exhausted
   pub override fn next() -> Option<Int32> {
     if (self.has_next()) {
       let value: Int32 = self.current;
@@ -191,21 +329,8 @@ pub class RangeIterator : Iterator<Int32> {
     }
   }
 
+  /// Reset the iterator to the beginning
   pub override fn reset() {
     self.current = self.start;
   }
 }
-
-// Iterator<T> provides a flexible foundation for custom iteration in Plat!
-//
-// Key features:
-// - Virtual methods for subclass customization
-// - Default chunk() implementation for parallel iteration
-// - Utility methods (count, collect, is_empty)
-// - Example implementations (ListIterator, RangeIterator)
-//
-// Users who need multiple inheritance can use composition instead:
-//   class MyClass {
-//     var iter: Iterator<T>;  // Composition
-//     fn iterate() -> Iterator<T> { return self.iter; }
-//   }

@@ -1,9 +1,37 @@
+//! # std::test
+//!
+//! Simple test utilities module.
+//!
+//! This module provides basic testing functions for demonstration purposes.
+
 mod std::test;
 
+/// Returns a test greeting message.
+///
+/// # Returns
+///
+/// A String containing "Hello from std::test!"
 pub fn hello() -> String {
   return "Hello from std::test!";
 }
 
+/// Adds two integers.
+///
+/// # Parameters
+///
+/// - `x`: First integer
+/// - `y`: Second integer
+///
+/// # Returns
+///
+/// The sum of x and y
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Int32 = add(x = 5, y = 3);
+/// assert(condition = result == 8, message = "5 + 3 should equal 8");
+/// ```
 pub fn add(x: Int32, y: Int32) -> Int32 {
   return x + y;
 }

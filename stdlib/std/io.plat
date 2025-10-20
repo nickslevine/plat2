@@ -1,10 +1,62 @@
+//! # std::io
+//!
+//! High-level file I/O utilities for reading and writing files.
+//!
+//! This module provides convenient wrappers around the low-level file operations,
+//! handling file descriptor management automatically. It includes functions for
+//! reading entire files, writing files, and appending content.
+//!
+//! ## Features
+//!
+//! - Simple file reading/writing with automatic resource cleanup
+//! - Append mode for adding content to existing files
+//! - Buffered Reader and Writer classes (planned)
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::io;
+//!
+//! // Write a file
+//! let result: Result<Bool, String> = io::write_file(
+//!   path = "hello.txt",
+//!   content = "Hello, World!"
+//! );
+//!
+//! // Read it back
+//! let content: Result<String, String> = io::read_file(path = "hello.txt");
+//! ```
+
 mod std::io;
 
 // ============================================================================
 // Simple File Reading/Writing (High-Level Wrappers)
 // ============================================================================
 
-/// Read entire file as string (convenience wrapper)
+/// Reads the entire contents of a file as a string.
+///
+/// This is a convenience wrapper that opens a file, reads its contents,
+/// and automatically closes it. For large files, consider using a Reader
+/// with buffering instead (when available).
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to read
+///
+/// # Returns
+///
+/// - `Result::Ok(content)` with the file contents as a String
+/// - `Result::Err(message)` if the file cannot be opened or read
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<String, String> = read_file(path = "config.txt");
+/// match result {
+///   Result::Ok(content: String) -> print(value = content),
+///   Result::Err(err: String) -> print(value = "Error: ${err}")
+/// };
+/// ```
 pub fn read_file(path: String) -> Result<String, String> {
   let fd_result: Result<Int32, String> = file_open(path = path, mode = "r");
 
@@ -30,7 +82,30 @@ pub fn read_file(path: String) -> Result<String, String> {
   return content;
 }
 
-/// Write entire file as string (convenience wrapper, overwrites existing)
+/// Writes a string to a file, overwriting any existing content.
+///
+/// This is a convenience wrapper that opens a file in write mode, writes the
+/// content, and automatically closes it. If the file doesn't exist, it will
+/// be created. If it does exist, it will be truncated.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to write
+/// - `content`: String content to write to the file
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the write succeeds
+/// - `Result::Err(message)` if the file cannot be opened or written
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<Bool, String> = write_file(
+///   path = "output.txt",
+///   content = "Hello, World!"
+/// );
+/// ```
 pub fn write_file(path: String, content: String) -> Result<Bool, String> {
   let fd_result: Result<Int32, String> = file_open(path = path, mode = "w");
 
@@ -60,7 +135,30 @@ pub fn write_file(path: String, content: String) -> Result<Bool, String> {
   };
 }
 
-/// Append to file (creates if doesn't exist)
+/// Appends a string to the end of a file.
+///
+/// This is a convenience wrapper that opens a file in append mode, writes the
+/// content at the end, and automatically closes it. If the file doesn't exist,
+/// it will be created.
+///
+/// # Parameters
+///
+/// - `path`: Path to the file to append to
+/// - `content`: String content to append to the file
+///
+/// # Returns
+///
+/// - `Result::Ok(true)` if the append succeeds
+/// - `Result::Err(message)` if the file cannot be opened or written
+///
+/// # Examples
+///
+/// ```plat
+/// let result: Result<Bool, String> = append_file(
+///   path = "log.txt",
+///   content = "New log entry\n"
+/// );
+/// ```
 pub fn append_file(path: String, content: String) -> Result<Bool, String> {
   let fd_result: Result<Int32, String> = file_open(path = path, mode = "a");
 
@@ -94,19 +192,26 @@ pub fn append_file(path: String, content: String) -> Result<Bool, String> {
 // Buffered Reader (Future Enhancement)
 // ============================================================================
 
-/// Buffered file reader for efficient line-by-line reading
+/// Buffered file reader for efficient line-by-line reading.
+///
+/// **Note:** This class is a placeholder for future implementation.
+/// The buffered reading functionality is not yet available.
 pub class Reader {
   let fd: Int32;
   var buffer: String;
   var position: Int32;
   let buffer_size: Int32;
 
+  /// Reads the next line from the file.
+  ///
+  /// **Note:** Not yet implemented.
   pub fn read_line() -> Result<String, String> {
     // TODO: Implement buffered line reading
     // Need string slicing and better buffer management
     return Result::Err(field0 = "Not implemented");
   }
 
+  /// Closes the underlying file descriptor.
   pub fn close() -> Result<Bool, String> {
     return file_close(fd = self.fd);
   }
@@ -116,23 +221,33 @@ pub class Reader {
 // Buffered Writer (Future Enhancement)
 // ============================================================================
 
-/// Buffered file writer for efficient batched writing
+/// Buffered file writer for efficient batched writing.
+///
+/// **Note:** This class is a placeholder for future implementation.
+/// The buffered writing functionality is not yet available.
 pub class Writer {
   let fd: Int32;
   var buffer: String;
   let buffer_size: Int32;
 
+  /// Writes data to the buffer.
+  ///
+  /// **Note:** Not yet implemented.
   pub fn write(data: String) -> Result<Bool, String> {
     // TODO: Implement buffered writing
     // Accumulate in buffer, flush when full
     return Result::Err(field0 = "Not implemented");
   }
 
+  /// Flushes the buffer to disk.
+  ///
+  /// **Note:** Not yet implemented.
   pub fn flush() -> Result<Bool, String> {
     // TODO: Write buffer to disk and clear it
     return Result::Err(field0 = "Not implemented");
   }
 
+  /// Flushes the buffer and closes the underlying file descriptor.
   pub fn close() -> Result<Bool, String> {
     let flush_result: Result<Bool, String> = self.flush();
     return file_close(fd = self.fd);

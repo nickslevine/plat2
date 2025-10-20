@@ -1,11 +1,56 @@
-// std::string - Extended String Utilities
-//
-// Provides additional string manipulation functions beyond the built-in methods.
-// All functions are implemented in pure Plat using existing string primitives.
+//! # std::string
+//!
+//! Extended string manipulation utilities.
+//!
+//! This module provides additional string functions beyond the built-in methods,
+//! including joining, repeating, reversing, padding, trimming, and splitting.
+//! All functions are implemented in pure Plat using existing string primitives.
+//!
+//! ## Features
+//!
+//! - **Joining**: `join()` - Join list of strings with separator
+//! - **Repetition**: `repeat()` - Repeat a string N times
+//! - **Reversal**: `reverse()` - Reverse a string
+//! - **Padding**: `pad_left()`, `pad_right()` - Pad strings to width
+//! - **Trimming**: `trim()`, `trim_start()`, `trim_end()` - Remove whitespace
+//! - **Splitting**: `lines()`, `words()` - Split by newlines or whitespace
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::string;
+//!
+//! // Join strings
+//! let words: List[String] = ["hello", "world"];
+//! let sentence: String = string::join(strings = words, separator = " ");
+//!
+//! // Trim whitespace
+//! let trimmed: String = string::trim(s = "  hello  "); // "hello"
+//!
+//! // Pad to width
+//! let padded: String = string::pad_left(s = "42", width = 5, fill = "0"); // "00042"
+//! ```
 
 mod std::string;
 
-// Join a list of strings with a separator
+/// Joins a list of strings with a separator.
+///
+/// # Parameters
+///
+/// - `strings`: List of strings to join
+/// - `separator`: String to insert between elements
+///
+/// # Returns
+///
+/// A single string with all elements joined by the separator
+///
+/// # Examples
+///
+/// ```plat
+/// let words: List[String] = ["hello", "world", "foo"];
+/// let result: String = join(strings = words, separator = ", ");
+/// // result == "hello, world, foo"
+/// ```
 pub fn join(strings: List[String], separator: String) -> String {
   var result: String = "";
   let len: Int32 = strings.length();
@@ -38,7 +83,23 @@ pub fn join(strings: List[String], separator: String) -> String {
   return result;
 }
 
-// Repeat a string n times
+/// Repeats a string N times.
+///
+/// # Parameters
+///
+/// - `s`: The string to repeat
+/// - `count`: Number of times to repeat (must be non-negative)
+///
+/// # Returns
+///
+/// A new string containing `s` repeated `count` times. Returns empty string if count <= 0.
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = repeat(s = "ab", count = 3);
+/// // result == "ababab"
+/// ```
 pub fn repeat(s: String, count: Int32) -> String {
   if (count <= 0) {
     return "";
@@ -53,7 +114,22 @@ pub fn repeat(s: String, count: Int32) -> String {
   return result;
 }
 
-// Reverse a string
+/// Reverses a string.
+///
+/// # Parameters
+///
+/// - `s`: The string to reverse
+///
+/// # Returns
+///
+/// A new string with characters in reverse order
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = reverse(s = "hello");
+/// // result == "olleh"
+/// ```
 pub fn reverse(s: String) -> String {
   let len: Int32 = s.length();
   if (len <= 1) {
@@ -71,7 +147,24 @@ pub fn reverse(s: String) -> String {
   return result;
 }
 
-// Pad string on the left to reach specified width
+/// Pads a string on the left to reach a specified width.
+///
+/// # Parameters
+///
+/// - `s`: The string to pad
+/// - `width`: The desired total width
+/// - `fill`: The fill pattern (can be multiple characters)
+///
+/// # Returns
+///
+/// A new string padded on the left. If `s` is already >= `width`, returns `s` unchanged.
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = pad_left(s = "42", width = 5, fill = "0");
+/// // result == "00042"
+/// ```
 pub fn pad_left(s: String, width: Int32, fill: String) -> String {
   let len: Int32 = s.length();
   if (len >= width) {
@@ -95,7 +188,24 @@ pub fn pad_left(s: String, width: Int32, fill: String) -> String {
   return padding + s;
 }
 
-// Pad string on the right to reach specified width
+/// Pads a string on the right to reach a specified width.
+///
+/// # Parameters
+///
+/// - `s`: The string to pad
+/// - `width`: The desired total width
+/// - `fill`: The fill pattern (can be multiple characters)
+///
+/// # Returns
+///
+/// A new string padded on the right. If `s` is already >= `width`, returns `s` unchanged.
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = pad_right(s = "hello", width = 10, fill = " ");
+/// // result == "hello     "
+/// ```
 pub fn pad_right(s: String, width: Int32, fill: String) -> String {
   let len: Int32 = s.length();
   if (len >= width) {
@@ -119,7 +229,17 @@ pub fn pad_right(s: String, width: Int32, fill: String) -> String {
   return s + padding;
 }
 
-// Check if a character is whitespace
+/// Checks if a character is whitespace.
+///
+/// Internal helper function. Recognizes space, tab, newline, and carriage return.
+///
+/// # Parameters
+///
+/// - `c`: Single character string
+///
+/// # Returns
+///
+/// `true` if the character is whitespace, `false` otherwise
 fn is_whitespace(c: String) -> Bool {
   if (c == " ") {
     return true;
@@ -136,7 +256,22 @@ fn is_whitespace(c: String) -> Bool {
   return false;
 }
 
-// Remove leading whitespace
+/// Removes leading whitespace from a string.
+///
+/// # Parameters
+///
+/// - `s`: The string to trim
+///
+/// # Returns
+///
+/// A new string with leading whitespace removed
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = trim_start(s = "   hello");
+/// // result == "hello"
+/// ```
 pub fn trim_start(s: String) -> String {
   let len: Int32 = s.length();
   if (len == 0) {
@@ -157,7 +292,22 @@ pub fn trim_start(s: String) -> String {
   return "";
 }
 
-// Remove trailing whitespace
+/// Removes trailing whitespace from a string.
+///
+/// # Parameters
+///
+/// - `s`: The string to trim
+///
+/// # Returns
+///
+/// A new string with trailing whitespace removed
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = trim_end(s = "hello   ");
+/// // result == "hello"
+/// ```
 pub fn trim_end(s: String) -> String {
   let len: Int32 = s.length();
   if (len == 0) {
@@ -180,17 +330,64 @@ pub fn trim_end(s: String) -> String {
   return "";
 }
 
-// Remove leading and trailing whitespace
+/// Removes leading and trailing whitespace from a string.
+///
+/// # Parameters
+///
+/// - `s`: The string to trim
+///
+/// # Returns
+///
+/// A new string with leading and trailing whitespace removed
+///
+/// # Examples
+///
+/// ```plat
+/// let result: String = trim(s = "  hello  ");
+/// // result == "hello"
+/// ```
 pub fn trim(s: String) -> String {
   return trim_end(s = trim_start(s = s));
 }
 
-// Split string by newlines
+/// Splits a string by newlines.
+///
+/// # Parameters
+///
+/// - `s`: The string to split
+///
+/// # Returns
+///
+/// A list of strings, one for each line
+///
+/// # Examples
+///
+/// ```plat
+/// let result: List[String] = lines(s = "hello\nworld\nfoo");
+/// // result.length() == 3
+/// ```
 pub fn lines(s: String) -> List[String] {
   return s.split(delimiter = "\n");
 }
 
-// Split string by whitespace and filter empty strings
+/// Splits a string by whitespace and filters out empty strings.
+///
+/// Splits on spaces and trims each word, removing empty entries.
+///
+/// # Parameters
+///
+/// - `s`: The string to split
+///
+/// # Returns
+///
+/// A list of trimmed, non-empty words
+///
+/// # Examples
+///
+/// ```plat
+/// let result: List[String] = words(s = "  hello   world  ");
+/// // result == ["hello", "world"]
+/// ```
 pub fn words(s: String) -> List[String] {
   let parts: List[String] = s.split(delimiter = " ");
   var result: List[String] = [];
@@ -218,6 +415,10 @@ pub fn words(s: String) -> List[String] {
 
   return result;
 }
+
+// ============================================================================
+// Tests
+// ============================================================================
 
 test string_utilities {
   fn test_join_empty() {

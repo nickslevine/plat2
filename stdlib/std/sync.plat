@@ -1,36 +1,77 @@
+//! # std::sync - Synchronization Primitives for Concurrent Programming
+//!
+//! This module provides thread-safe synchronization primitives for use with
+//! Plat's green thread concurrency model (concurrent {} blocks and spawn {}).
+//! All primitives are designed for safe concurrent access across multiple tasks.
+//!
+//! ## Features
+//!
+//! - Mutex types: Mutual exclusion locks for Int64, Int32, and Bool
+//! - Semaphore: Counting semaphore for resource management
+//! - Barrier: Synchronization point for N tasks
+//! - Atomic types: Lock-free operations (AtomicInt64, AtomicInt32, AtomicBool)
+//! - Channel: Message passing between tasks (Int64)
+//! - CondVar: Condition variable for wait/notify patterns
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::sync;
+//!
+//! // Mutex for shared state
+//! let counter: sync::MutexInt64 = sync::MutexInt64.new(value = 0i64);
+//! concurrent {
+//!   for (i: Int32 in 0..10) {
+//!     let guard: sync::MutexGuardInt64 = counter.lock();
+//!     let val: Int64 = guard.get();
+//!     guard.set(value = val + 1i64);
+//!     guard.unlock();
+//!   }
+//! }
+//!
+//! // Semaphore for rate limiting
+//! let sem: sync::Semaphore = sync::Semaphore.new(permits = 3i64);
+//! concurrent {
+//!   for (i: Int32 in 0..10) {
+//!     sem.acquire();
+//!     // Do work with limited concurrency
+//!     sem.release();
+//!   }
+//! }
+//!
+//! // Atomic operations
+//! let atomic: sync::AtomicInt64 = sync::AtomicInt64.new(value = 0i64);
+//! let old: Int64 = atomic.fetch_add(delta = 1i64);
+//! ```
+
 mod std::sync;
 
-// std::sync - Synchronization Primitives for Concurrent Programming
-//
-// This module provides thread-safe synchronization primitives for use with
-// Plat's green thread concurrency model (concurrent {} blocks and spawn {}).
-//
-// Available primitives:
-// - Mutex[T]: Mutual exclusion lock
-// - RwLock[T]: Reader-writer lock (multiple readers OR single writer)
-// - Semaphore: Counting semaphore for resource management
-// - Barrier: Synchronization point for N tasks
-// - Atomic types: Lock-free atomic operations (AtomicInt64, AtomicInt32, AtomicBool)
-// - Channel[T]: Message passing between tasks
-// - CondVar: Condition variable for wait/notify patterns
-
-// ============================================================================
-// Mutex - Mutual Exclusion Lock
-// ============================================================================
-
-// MutexInt64 - A mutual exclusion lock protecting an Int64 value
+/// Mutex for Int64 values
+///
+/// A mutual exclusion lock protecting an Int64 value. Provides thread-safe
+/// access to shared mutable state through lock guards.
 pub class MutexInt64 {
   pub let mutex_id: Int64;
   var is_freed: Bool;
 
-  // Create a new mutex with an initial value
+  /// Create a new mutex with an initial value
+  ///
+  /// # Parameters
+  /// - `value`: Initial Int64 value
+  ///
+  /// # Returns
+  /// New MutexInt64 instance
   pub fn new(value: Int64) -> MutexInt64 {
     let id: Int64 = plat_mutex_new_int64(value = value);
     return MutexInt64.init(mutex_id = id, is_freed = false);
   }
 
-  // Acquire the lock and return a guard
-  // Blocks until the lock is available
+  /// Acquire the lock and return a guard
+  ///
+  /// Blocks until the lock is available.
+  ///
+  /// # Returns
+  /// MutexGuardInt64 that provides access to the protected value
   pub fn lock() -> MutexGuardInt64 {
     let guard_id: Int64 = plat_mutex_lock(mutex_id = self.mutex_id);
     return MutexGuardInt64.init(guard_id = guard_id);

@@ -1,19 +1,100 @@
+//! # std::regex
+//!
+//! Regular expression support with compiled patterns and automatic resource management.
+//!
+//! This module provides an object-oriented interface for working with regular expressions.
+//! Patterns are compiled once and can be reused for multiple operations. The runtime
+//! automatically manages cleanup through GC finalizers.
+//!
+//! ## Features
+//!
+//! - Compile regular expression patterns
+//! - Pattern matching and searching
+//! - Find all matches in text
+//! - Replace operations (first match or all matches)
+//! - Split text by pattern
+//! - Automatic resource cleanup via GC
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::regex;
+//!
+//! // Create a regex pattern
+//! let pattern_result: Result<Regex, String> = regex_new(pattern = "\\d+");
+//! let regex: Regex = match pattern_result {
+//!   Result::Ok(r: Regex) -> r,
+//!   Result::Err(err: String) -> {
+//!     print(value = "Error: ${err}");
+//!     return;
+//!   }
+//! };
+//!
+//! // Check if text matches
+//! let matches: Bool = regex.is_match(text = "abc123");  // true
+//!
+//! // Find the first match
+//! let found: Option<String> = regex.find(text = "abc123def456");
+//! // Returns Option::Some("123")
+//!
+//! // Find all matches
+//! let all: List<String> = regex.find_all(text = "abc123def456");
+//! // Returns ["123", "456"]
+//!
+//! // Replace matches
+//! let replaced: String = regex.replace_all(
+//!   text = "abc123def456",
+//!   replacement = "X"
+//! );
+//! // Returns "abcXdefX"
+//! ```
+
 mod std::regex;
 
-// Object-oriented regex interface wrapping the built-in regex functions
-
+/// Object-oriented regex interface wrapping the built-in regex functions.
+///
+/// This class provides a high-level interface for working with compiled regular
+/// expressions. Each instance holds a compiled pattern that can be reused for
+/// multiple operations. The underlying resources are automatically freed by the
+/// GC finalizer system.
 pub class Regex {
   pub let regex_id: Int32;
   var is_freed: Bool;
 
-  // Constructor - call regex_new() to create instances easily
+  /// Creates a new Regex instance from a compiled pattern ID.
+  ///
+  /// **Note:** This constructor is typically not called directly. Use the
+  /// `regex_new()` function instead, which handles compilation and error checking.
+  ///
+  /// # Parameters
+  ///
+  /// - `regex_id`: The internal ID of the compiled regex pattern
   init(regex_id: Int32) -> Regex {
     self.regex_id = regex_id;
     self.is_freed = false;
     return self;
   }
 
-  // Check if text matches this pattern
+  /// Checks if the given text matches this regex pattern.
+  ///
+  /// Returns `true` if the pattern is found anywhere in the text,
+  /// `false` otherwise.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to search in
+  ///
+  /// # Returns
+  ///
+  /// `true` if the pattern matches, `false` otherwise
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = "\\d+").unwrap();
+  /// regex.is_match(text = "abc123");  // true
+  /// regex.is_match(text = "abc");     // false
+  /// ```
   pub fn is_match(text: String) -> Bool {
     if (self.is_freed) {
       return false;
@@ -22,8 +103,24 @@ pub class Regex {
     return regex_is_match(regex_id = self.regex_id, text = text);
   }
 
-  // Find the first match in text
-  // Returns Option<String>
+  /// Finds the first match of this pattern in the given text.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to search in
+  ///
+  /// # Returns
+  ///
+  /// - `Option::Some(match)` containing the matched substring
+  /// - `Option::None` if no match is found
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = "\\d+").unwrap();
+  /// let result: Option<String> = regex.find(text = "abc123def456");
+  /// // Returns Option::Some("123")
+  /// ```
   pub fn find(text: String) -> Option<String> {
     if (self.is_freed) {
       return Option::None;
@@ -32,8 +129,23 @@ pub class Regex {
     return regex_find(regex_id = self.regex_id, text = text);
   }
 
-  // Find all matches in text
-  // Returns List<String>
+  /// Finds all non-overlapping matches of this pattern in the given text.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to search in
+  ///
+  /// # Returns
+  ///
+  /// A list of all matched substrings (may be empty if no matches found)
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = "\\d+").unwrap();
+  /// let matches: List<String> = regex.find_all(text = "abc123def456ghi789");
+  /// // Returns ["123", "456", "789"]
+  /// ```
   pub fn find_all(text: String) -> List<String> {
     if (self.is_freed) {
       let empty: List<String> = [];
@@ -43,7 +155,29 @@ pub class Regex {
     return regex_find_all(regex_id = self.regex_id, text = text);
   }
 
-  // Replace the first match with replacement
+  /// Replaces the first match of this pattern with the given replacement string.
+  ///
+  /// If no match is found, returns the original text unchanged.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to search in
+  /// - `replacement`: The string to replace the match with
+  ///
+  /// # Returns
+  ///
+  /// The text with the first match replaced
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = "\\d+").unwrap();
+  /// let result: String = regex.replace(
+  ///   text = "abc123def456",
+  ///   replacement = "X"
+  /// );
+  /// // Returns "abcXdef456"
+  /// ```
   pub fn replace(text: String, replacement: String) -> String {
     if (self.is_freed) {
       return text;
@@ -52,7 +186,27 @@ pub class Regex {
     return regex_replace(regex_id = self.regex_id, text = text, replacement = replacement);
   }
 
-  // Replace all matches with replacement
+  /// Replaces all non-overlapping matches of this pattern with the given replacement string.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to search in
+  /// - `replacement`: The string to replace each match with
+  ///
+  /// # Returns
+  ///
+  /// The text with all matches replaced
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = "\\d+").unwrap();
+  /// let result: String = regex.replace_all(
+  ///   text = "abc123def456",
+  ///   replacement = "X"
+  /// );
+  /// // Returns "abcXdefX"
+  /// ```
   pub fn replace_all(text: String, replacement: String) -> String {
     if (self.is_freed) {
       return text;
@@ -61,8 +215,26 @@ pub class Regex {
     return regex_replace_all(regex_id = self.regex_id, text = text, replacement = replacement);
   }
 
-  // Split text by this pattern
-  // Returns List<String>
+  /// Splits the given text by this regex pattern.
+  ///
+  /// Returns a list of substrings that were separated by matches of the pattern.
+  /// If no matches are found, returns a list containing just the original text.
+  ///
+  /// # Parameters
+  ///
+  /// - `text`: The text to split
+  ///
+  /// # Returns
+  ///
+  /// A list of substrings split by the pattern
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let regex: Regex = regex_new(pattern = ",\\s*").unwrap();
+  /// let parts: List<String> = regex.split(text = "a, b,c,  d");
+  /// // Returns ["a", "b", "c", "d"]
+  /// ```
   pub fn split(text: String) -> List<String> {
     if (self.is_freed) {
       let result: List<String> = [];
@@ -73,8 +245,16 @@ pub class Regex {
     return regex_split(regex_id = self.regex_id, text = text);
   }
 
-  // Free the compiled regex
-  // Returns Result<Bool, String>
+  /// Explicitly frees the compiled regex pattern.
+  ///
+  /// **Note:** This is usually not necessary as the GC finalizer will
+  /// automatically clean up resources. However, it can be useful for
+  /// explicitly releasing resources early.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the regex was freed successfully
+  /// - `Result::Err(message)` if the regex was already freed
   pub fn free() -> Result<Bool, String> {
     if (self.is_freed) {
       return Result::Err(field0 = "Regex already freed");
@@ -85,19 +265,58 @@ pub class Regex {
     return regex_free(regex_id = self.regex_id);
   }
 
-  // Get the internal regex_id (for advanced usage)
+  /// Gets the internal regex ID.
+  ///
+  /// This is primarily useful for advanced use cases that need to interact
+  /// with the low-level regex functions directly.
+  ///
+  /// # Returns
+  ///
+  /// The internal regex pattern ID
   pub fn id() -> Int32 {
     return self.regex_id;
   }
 
-  // Check if this regex has been freed
+  /// Checks if this regex has been freed.
+  ///
+  /// # Returns
+  ///
+  /// `true` if the regex has been explicitly freed, `false` otherwise
   pub fn freed() -> Bool {
     return self.is_freed;
   }
 }
 
-// Helper function to create a Regex object from a pattern
-// Returns Result<Regex, String>
+/// Creates a Regex object from a pattern string.
+///
+/// This is the primary way to create regex objects. It compiles the pattern
+/// and returns a Regex instance if successful, or an error message if the
+/// pattern is invalid.
+///
+/// # Parameters
+///
+/// - `pattern`: The regular expression pattern string
+///
+/// # Returns
+///
+/// - `Result::Ok(regex)` containing the compiled Regex object
+/// - `Result::Err(message)` if the pattern is invalid
+///
+/// # Examples
+///
+/// ```plat
+/// // Create a pattern to match numbers
+/// let result: Result<Regex, String> = regex_new(pattern = "\\d+");
+/// match result {
+///   Result::Ok(regex: Regex) -> {
+///     // Use the regex
+///     let matches: Bool = regex.is_match(text = "abc123");
+///   },
+///   Result::Err(err: String) -> {
+///     print(value = "Invalid pattern: ${err}");
+///   }
+/// };
+/// ```
 pub fn regex_new(pattern: String) -> Result<Regex, String> {
   let compile_result: Result<Int32, String> = regex_compile(pattern = pattern);
 

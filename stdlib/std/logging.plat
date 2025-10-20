@@ -1,7 +1,67 @@
-mod std::logging;
+//! # std::logging - Comprehensive Logging Package
+//!
+//! Provides a complete logging solution for Plat applications with support for structured
+//! logging, multiple output destinations, file rotation, and beautiful colored output.
+//! This module includes formatters, handlers, and a flexible Logger class for all your
+//! logging needs.
+//!
+//! ## Features
+//!
+//! - Multiple log levels: Trace, Debug, Info, Warn, Error, Fatal
+//! - Structured logging with key-value fields
+//! - Multiple formatters: Pretty (colored), JSON, Compact
+//! - Multiple handlers: Console, File (with rotation), Buffered, Multi, Null
+//! - File rotation by size with automatic backup management
+//! - Context fields for persistent metadata
+//! - Beautiful colored terminal output
+//! - Simple convenience API for quick logging
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::logging;
+//!
+//! // Simple convenience API
+//! logging::info(msg = "Application started");
+//! logging::warn(msg = "Low memory");
+//! logging::error(msg = "Failed to connect");
+//!
+//! // Full Logger with structured logging
+//! let logger: logging::Logger = logging::Logger.init(
+//!   name = "app",
+//!   handlers = [],
+//!   min_level = logging::LogLevel::Info,
+//!   enabled = true,
+//!   context_fields = {}
+//! );
+//!
+//! // Add console handler with pretty formatter
+//! let formatter: logging::PrettyFormatter = logging::PrettyFormatter.init(
+//!   include_timestamp = true,
+//!   include_logger = true,
+//!   include_location = false,
+//!   use_colors = true,
+//!   timestamp_format = ""
+//! );
+//! let console: logging::ConsoleHandler = logging::ConsoleHandler.init(
+//!   formatter = formatter,
+//!   min_level = logging::LogLevel::Info,
+//!   use_stderr_for_errors = true
+//! );
+//! logger.add_handler(handler = console);
+//!
+//! // Log with structured fields
+//! let fields: Dict[String, String] = {};
+//! fields.insert(key = "user_id", value = "123");
+//! fields.insert(key = "action", value = "login");
+//! logger.info_with(msg = "User logged in", fields = fields);
+//!
+//! // Add context fields
+//! logger.add_context(key = "request_id", value = "abc-123");
+//! logger.info(msg = "Processing request");  // Will include request_id
+//! ```
 
-// Comprehensive logging package for Plat
-// Supports structured logging, multiple output destinations, file rotation, and beautiful colored output
+mod std::logging;
 
 use std::time;
 use std::term;

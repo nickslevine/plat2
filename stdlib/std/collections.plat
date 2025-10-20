@@ -1,21 +1,72 @@
-// std::collections - Additional data structures
-//
-// Provides generic implementations (Queue<T>, Stack<T>) for common data structures.
-// Generic versions support full monomorphization with cross-module usage.
+//! # std::collections - Additional Data Structures
+//!
+//! Provides generic implementations of common data structures including FIFO queues
+//! and LIFO stacks. These collections support full monomorphization with cross-module usage.
+//!
+//! ## Features
+//!
+//! - Generic Queue<T> with FIFO (First In, First Out) semantics
+//! - Generic Stack<T> with LIFO (Last In, First Out) semantics
+//! - Type-safe operations with Option<T> return values
+//! - Standard collection operations: enqueue/dequeue, push/pop, peek, size, clear
+//! - Full cross-module monomorphization support
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::collections;
+//!
+//! // Queue example
+//! let queue: collections::Queue<Int32> = collections::Queue.init(items = []);
+//! queue.enqueue(value = 10);
+//! queue.enqueue(value = 20);
+//! let first: Option<Int32> = queue.dequeue(); // Some(10)
+//!
+//! // Stack example
+//! let stack: collections::Stack<String> = collections::Stack.init(items = []);
+//! stack.push(value = "hello");
+//! stack.push(value = "world");
+//! let top: Option<String> = stack.pop(); // Some("world")
+//! ```
 
 mod std::collections;
 
-// ============================================================================
-// Queue<T> - Generic FIFO queue
-// ============================================================================
-
+/// Generic FIFO (First In, First Out) queue
+///
+/// A queue where elements are added at the end and removed from the front.
+/// Implements standard queue operations with type-safe Option<T> return values.
 pub class Queue<T> {
   var items: List[T];
 
+  /// Add an element to the back of the queue
+  ///
+  /// # Parameters
+  /// - `value`: The element to add to the queue
+  ///
+  /// # Examples
+  /// ```plat
+  /// let queue: Queue<Int32> = Queue.init(items = []);
+  /// queue.enqueue(value = 42);
+  /// queue.enqueue(value = 100);
+  /// ```
   pub fn enqueue(value: T) {
     self.items.push(item = value);
   }
 
+  /// Remove and return the front element from the queue
+  ///
+  /// # Returns
+  /// `Option<T>` containing the front element, or `None` if the queue is empty
+  ///
+  /// # Examples
+  /// ```plat
+  /// let queue: Queue<Int32> = Queue.init(items = []);
+  /// queue.enqueue(value = 10);
+  /// queue.enqueue(value = 20);
+  /// let first: Option<Int32> = queue.dequeue(); // Some(10)
+  /// let second: Option<Int32> = queue.dequeue(); // Some(20)
+  /// let empty: Option<Int32> = queue.dequeue(); // None
+  /// ```
   pub fn dequeue() -> Option<T> {
     if (self.is_empty()) {
       return Option::None;
@@ -36,18 +87,33 @@ pub class Queue<T> {
     }
   }
 
+  /// View the front element without removing it
+  ///
+  /// # Returns
+  /// `Option<T>` containing the front element, or `None` if the queue is empty
   pub fn peek() -> Option<T> {
     return self.items[0];
   }
 
+  /// Check if the queue is empty
+  ///
+  /// # Returns
+  /// `true` if the queue contains no elements, `false` otherwise
   pub fn is_empty() -> Bool {
     return self.items.length() == 0;
   }
 
+  /// Get the number of elements in the queue
+  ///
+  /// # Returns
+  /// The number of elements currently in the queue
   pub fn size() -> Int32 {
     return self.items.length();
   }
 
+  /// Remove all elements from the queue
+  ///
+  /// After calling this method, the queue will be empty.
   pub fn clear() {
     // Pop all elements using a bounded loop
     var done: Bool = false;
@@ -62,17 +128,42 @@ pub class Queue<T> {
   }
 }
 
-// ============================================================================
-// Stack<T> - Generic LIFO stack
-// ============================================================================
-
+/// Generic LIFO (Last In, First Out) stack
+///
+/// A stack where elements are added and removed from the same end (top).
+/// Implements standard stack operations with type-safe Option<T> return values.
 pub class Stack<T> {
   var items: List[T];
 
+  /// Push an element onto the top of the stack
+  ///
+  /// # Parameters
+  /// - `value`: The element to push onto the stack
+  ///
+  /// # Examples
+  /// ```plat
+  /// let stack: Stack<String> = Stack.init(items = []);
+  /// stack.push(value = "first");
+  /// stack.push(value = "second");
+  /// ```
   pub fn push(value: T) {
     self.items.push(item = value);
   }
 
+  /// Pop and return the top element from the stack
+  ///
+  /// # Returns
+  /// `Option<T>` containing the top element, or `None` if the stack is empty
+  ///
+  /// # Examples
+  /// ```plat
+  /// let stack: Stack<Int32> = Stack.init(items = []);
+  /// stack.push(value = 10);
+  /// stack.push(value = 20);
+  /// let top: Option<Int32> = stack.pop(); // Some(20)
+  /// let next: Option<Int32> = stack.pop(); // Some(10)
+  /// let empty: Option<Int32> = stack.pop(); // None
+  /// ```
   pub fn pop() -> Option<T> {
     if (self.is_empty()) {
       return Option::None;
@@ -82,6 +173,10 @@ pub class Stack<T> {
     }
   }
 
+  /// View the top element without removing it
+  ///
+  /// # Returns
+  /// `Option<T>` containing the top element, or `None` if the stack is empty
   pub fn peek() -> Option<T> {
     let len: Int32 = self.items.length();
     if (len == 0) {
@@ -91,14 +186,25 @@ pub class Stack<T> {
     }
   }
 
+  /// Check if the stack is empty
+  ///
+  /// # Returns
+  /// `true` if the stack contains no elements, `false` otherwise
   pub fn is_empty() -> Bool {
     return self.items.length() == 0;
   }
 
+  /// Get the number of elements in the stack
+  ///
+  /// # Returns
+  /// The number of elements currently in the stack
   pub fn size() -> Int32 {
     return self.items.length();
   }
 
+  /// Remove all elements from the stack
+  ///
+  /// After calling this method, the stack will be empty.
   pub fn clear() {
     // Pop all elements using a bounded loop
     var done: Bool = false;
@@ -112,10 +218,3 @@ pub class Stack<T> {
     }
   }
 }
-
-// Generic Queue<T> and Stack<T> are fully functional with cross-module monomorphization!
-// The compiler correctly handles generic types in stdlib modules, including proper
-// type substitution in match expressions within loops.
-//
-// Note: Tests for generic collections must be in separate files to properly trigger
-// monomorphization. See examples/ directory for usage examples.

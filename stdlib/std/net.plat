@@ -1,34 +1,68 @@
+//! # std::net
+//!
+//! High-level TCP networking for client and server applications.
+//!
+//! This module provides object-oriented wrappers around the low-level TCP
+//! primitives, making network programming more ergonomic and safe. It includes
+//! `TcpStream` for client connections and `TcpListener` for servers.
+//!
+//! ## Examples
+//!
+//! ### TCP Server
+//!
+//! ```plat
+//! use std::net;
+//!
+//! let listener_result: Result<net::TcpListener, String> =
+//!   net::TcpListener::bind(host = "127.0.0.1", port = 8080);
+//!
+//! let listener: net::TcpListener = match listener_result {
+//!   Result::Ok(l: net::TcpListener) -> l,
+//!   Result::Err(err: String) -> { print(value = "Error: ${err}"); return; }
+//! };
+//!
+//! // Accept a connection
+//! let stream_result: Result<net::TcpStream, String> = listener.accept();
+//! ```
+//!
+//! ### TCP Client
+//!
+//! ```plat
+//! use std::net;
+//!
+//! let stream_result: Result<net::TcpStream, String> =
+//!   net::TcpStream::connect(host = "127.0.0.1", port = 8080);
+//! ```
+
 mod std::net;
 
-// std::net - High-level TCP networking
-//
-// This module provides object-oriented wrappers around the low-level
-// tcp_* primitives, making network programming more ergonomic.
-//
-// Example usage:
-//   use std::net;
-//
-//   // Server
-//   let listener_result: Result<net::TcpListener, String> = net::TcpListener::bind(host = "127.0.0.1", port = 8080);
-//   let listener: net::TcpListener = match listener_result {
-//     Result::Ok(l: net::TcpListener) -> l,
-//     Result::Err(err: String) -> { print(value = err); ... }
-//   };
-//
-//   let stream_result: Result<net::TcpStream, String> = listener.accept();
-//   let stream: net::TcpStream = match stream_result { ... };
-//
-//   // Client
-//   let stream_result: Result<net::TcpStream, String> = net::TcpStream::connect(host = "127.0.0.1", port = 8080);
-
-// TcpStream represents a TCP connection.
-// It wraps a socket file descriptor and provides high-level read/write methods.
+/// Represents a TCP connection (client or accepted server connection).
+///
+/// `TcpStream` wraps a socket file descriptor and provides high-level
+/// read/write methods. It tracks whether the stream is closed to prevent
+/// operations on invalid sockets.
 pub class TcpStream {
   let socket_fd: Int32;
   var is_closed: Bool;
 
-  // Connect to a remote host and port.
-  // Returns a TcpStream on success, or an error message on failure.
+  /// Connects to a remote host and port.
+  ///
+  /// # Parameters
+  ///
+  /// - `host`: The hostname or IP address to connect to
+  /// - `port`: The port number to connect to
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(stream)` with the connected TcpStream
+  /// - `Result::Err(message)` if the connection fails
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let result: Result<TcpStream, String> =
+  ///   TcpStream.connect(host = "127.0.0.1", port = 8080);
+  /// ```
   pub fn connect(host: String, port: Int32) -> Result<TcpStream, String> {
     let connect_result: Result<Int32, String> = tcp_connect(host = host, port = port);
 
@@ -53,8 +87,16 @@ pub class TcpStream {
     return Result::Ok(field0 = stream);
   }
 
-  // Read up to max_bytes from the stream.
-  // Returns the data read, or an error message on failure.
+  /// Reads up to `max_bytes` from the stream.
+  ///
+  /// # Parameters
+  ///
+  /// - `max_bytes`: Maximum number of bytes to read
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(data)` with the data read as a String
+  /// - `Result::Err(message)` if the stream is closed or read fails
   pub fn read(max_bytes: Int32) -> Result<String, String> {
     if (self.is_closed) {
       return Result::Err(field0 = "Stream is closed");
@@ -65,8 +107,16 @@ pub class TcpStream {
     return read_result;
   }
 
-  // Write data to the stream.
-  // Returns the number of bytes written, or an error message on failure.
+  /// Writes data to the stream.
+  ///
+  /// # Parameters
+  ///
+  /// - `data`: The string data to write
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(bytes_written)` with the number of bytes written
+  /// - `Result::Err(message)` if the stream is closed or write fails
   pub fn write(data: String) -> Result<Int32, String> {
     if (self.is_closed) {
       return Result::Err(field0 = "Stream is closed");
@@ -77,8 +127,12 @@ pub class TcpStream {
     return write_result;
   }
 
-  // Close the stream.
-  // Returns true on success, or an error message on failure.
+  /// Closes the stream.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the stream is successfully closed
+  /// - `Result::Err(message)` if closing fails
   pub fn close() -> Result<Bool, String> {
     if (self.is_closed) {
       return Result::Ok(field0 = true);
@@ -107,26 +161,45 @@ pub class TcpStream {
     return Result::Ok(field0 = success);
   }
 
-  // Get the underlying socket file descriptor.
-  // Useful for advanced use cases.
+  /// Returns the underlying socket file descriptor.
+  ///
+  /// Useful for advanced use cases that need direct socket access.
   pub fn get_fd() -> Int32 {
     return self.socket_fd;
   }
 
-  // Check if the stream is closed.
+  /// Checks if the stream is closed.
   pub fn is_stream_closed() -> Bool {
     return self.is_closed;
   }
 }
 
-// TcpListener represents a TCP listener (server socket).
-// It wraps a listener file descriptor and provides accept() to handle incoming connections.
+/// Represents a TCP listener (server socket).
+///
+/// `TcpListener` wraps a listener file descriptor and provides `accept()` to
+/// handle incoming connections. It tracks whether the listener is closed.
 pub class TcpListener {
   let listener_fd: Int32;
   var is_closed: Bool;
 
-  // Bind to a host and port to create a listening socket.
-  // Returns a TcpListener on success, or an error message on failure.
+  /// Binds to a host and port to create a listening socket.
+  ///
+  /// # Parameters
+  ///
+  /// - `host`: The hostname or IP address to bind to (e.g., "127.0.0.1" or "0.0.0.0")
+  /// - `port`: The port number to listen on
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(listener)` with the bound TcpListener
+  /// - `Result::Err(message)` if binding fails
+  ///
+  /// # Examples
+  ///
+  /// ```plat
+  /// let result: Result<TcpListener, String> =
+  ///   TcpListener.bind(host = "127.0.0.1", port = 8080);
+  /// ```
   pub fn bind(host: String, port: Int32) -> Result<TcpListener, String> {
     let listen_result: Result<Int32, String> = tcp_listen(host = host, port = port);
 
@@ -151,9 +224,14 @@ pub class TcpListener {
     return Result::Ok(field0 = listener);
   }
 
-  // Accept an incoming connection.
-  // Blocks until a client connects.
-  // Returns a TcpStream for the new connection, or an error message on failure.
+  /// Accepts an incoming connection.
+  ///
+  /// This method blocks until a client connects to the listener.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(stream)` with the accepted TcpStream
+  /// - `Result::Err(message)` if the listener is closed or accept fails
   pub fn accept() -> Result<TcpStream, String> {
     if (self.is_closed) {
       return Result::Err(field0 = "Listener is closed");
@@ -182,8 +260,12 @@ pub class TcpListener {
     return Result::Ok(field0 = stream);
   }
 
-  // Close the listener.
-  // Returns true on success, or an error message on failure.
+  /// Closes the listener.
+  ///
+  /// # Returns
+  ///
+  /// - `Result::Ok(true)` if the listener is successfully closed
+  /// - `Result::Err(message)` if closing fails
   pub fn close() -> Result<Bool, String> {
     if (self.is_closed) {
       return Result::Ok(field0 = true);
@@ -212,13 +294,14 @@ pub class TcpListener {
     return Result::Ok(field0 = success);
   }
 
-  // Get the underlying listener file descriptor.
-  // Useful for advanced use cases.
+  /// Returns the underlying listener file descriptor.
+  ///
+  /// Useful for advanced use cases that need direct socket access.
   pub fn get_fd() -> Int32 {
     return self.listener_fd;
   }
 
-  // Check if the listener is closed.
+  /// Checks if the listener is closed.
   pub fn is_listener_closed() -> Bool {
     return self.is_closed;
   }

@@ -3,31 +3,76 @@ mod std::http;
 use std::net;
 use std::string;
 
-// std::http - HTTP client and server
-//
-// This module provides high-level HTTP protocol support built on top of std::net.
-// It handles HTTP/1.1 request/response parsing and provides both client and server APIs.
-//
-// Example client usage:
-//   use std::http;
-//   let response_result: Result<http::Response, String> = http::Client::get(url = "http://localhost:8080/api");
-//
-// Example server usage:
-//   use std::http;
-//   let server_result: Result<http::Server, String> = http::Server::bind(host = "127.0.0.1", port = 8080);
-//   let server: http::Server = match server_result { ... };
-//   let request_result: Result<http::Request, String> = server.accept();
-//   let response: http::Response = http::Response::new(status = 200, body = "Hello!");
-//   let send_result: Result<Bool, String> = server.send_response(response = response);
+//! # std::http - HTTP Client and Server
+//!
+//! This module provides high-level HTTP/1.1 protocol support built on top of std::net.
+//! It handles HTTP request/response parsing and provides both client and server APIs
+//! for building HTTP applications.
+//!
+//! ## Features
+//!
+//! - HTTP/1.1 compliant request/response parsing
+//! - Simple HTTP server with accept/respond workflow
+//! - HTTP client functions for GET, POST, and custom requests
+//! - Request parsing with method, path, headers, and body
+//! - Response formatting with status codes and bodies
+//! - Connection management and cleanup
+//!
+//! ## Examples
+//!
+//! ```plat
+//! // HTTP Server
+//! use std::http;
+//!
+//! let server_result: Result<http::Server, String> = http::Server::bind(host = "127.0.0.1", port = 8080);
+//! let server: http::Server = match server_result {
+//!   Result::Ok(s: http::Server) -> s,
+//!   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+//! };
+//!
+//! let raw_request: String = match server.accept_raw() {
+//!   Result::Ok(req: String) -> req,
+//!   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+//! };
+//!
+//! let send_result: Result<Bool, String> = server.send_raw_response(status = 200, body = "Hello, World!");
+//!
+//! // HTTP Client
+//! let response: String = match http::http_get(host = "example.com", port = 80, path = "/api") {
+//!   Result::Ok(resp: String) -> resp,
+//!   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+//! };
+//! println(text = "Response: ${response}");
+//! ```
 
-// HTTP Request represents an incoming HTTP request (for servers)
+/// HTTP Request represents an incoming HTTP request (for servers)
+///
+/// Contains all components of an HTTP request including method, path, headers, and body.
 pub class Request {
   pub let method: String;
   pub let path: String;
   pub let headers: Dict[String, String];
   pub let body: String;
 
-  // Parse an HTTP request from raw text
+  /// Parse an HTTP request from raw text
+  ///
+  /// Parses HTTP/1.1 request format and extracts method, path, headers, and body.
+  ///
+  /// # Parameters
+  /// - `raw`: Raw HTTP request text including headers and body
+  ///
+  /// # Returns
+  /// `Result<Request, String>` containing the parsed request or an error message
+  ///
+  /// # Examples
+  /// ```plat
+  /// let raw: String = "GET /api HTTP/1.1\r\nHost: example.com\r\n\r\n";
+  /// let request: Request = match http::Request::parse(raw = raw) {
+  ///   Result::Ok(req: http::Request) -> req,
+  ///   Result::Err(msg: String) -> { println(text = "Parse error: ${msg}"); return; }
+  /// };
+  /// println(text = "Method: ${request.method}, Path: ${request.path}");
+  /// ```
   pub fn parse(raw: String) -> Result<Request, String> {
     let lines: List[String] = raw.split(separator = "\n");
 
@@ -83,16 +128,34 @@ pub class Request {
   }
 }
 
-// HTTP Response represents an outgoing HTTP response
-// Note: Due to compiler limitations with self-referential types,
-// this class doesn't have static factory methods. Use direct initialization.
+/// HTTP Response represents an outgoing HTTP response
+///
+/// Contains status code, status text, headers, and body for an HTTP response.
+/// Note: Due to compiler limitations with self-referential types,
+/// this class doesn't have static factory methods. Use direct initialization.
 pub class Response {
   pub let status: Int32;
   pub let status_text: String;
   pub let headers: Dict[String, String];
   pub let body: String;
 
-  // Convert response to HTTP/1.1 wire format
+  /// Convert response to HTTP/1.1 wire format
+  ///
+  /// Serializes the response into HTTP/1.1 protocol format suitable for sending over TCP.
+  ///
+  /// # Returns
+  /// String containing the complete HTTP response including status line, headers, and body
+  ///
+  /// # Examples
+  /// ```plat
+  /// let response: http::Response = http::Response.init(
+  ///   status = 200,
+  ///   status_text = "OK",
+  ///   headers = {},
+  ///   body = "Hello!"
+  /// );
+  /// let wire_format: String = response.to_string();
+  /// ```
   pub fn to_string() -> String {
     let status_line: String = "HTTP/1.1 ${self.status} ${self.status_text}\r\n";
     let content_length: String = "Content-Length: ${self.body.length()}\r\n";
@@ -104,13 +167,33 @@ pub class Response {
   }
 }
 
-// HTTP Server wraps a TcpListener and handles HTTP protocol
+/// HTTP Server wraps a TcpListener and handles HTTP protocol
+///
+/// Provides a simple HTTP server implementation that accepts connections,
+/// reads requests, and sends responses using HTTP/1.1 protocol.
 pub class Server {
   let listener_fd: Int32;
   var current_stream_fd: Int32;
   var is_closed: Bool;
 
-  // Bind to a host and port to create an HTTP server
+  /// Bind to a host and port to create an HTTP server
+  ///
+  /// Creates a new HTTP server listening on the specified host and port.
+  ///
+  /// # Parameters
+  /// - `host`: Host address to bind to (e.g., "127.0.0.1" or "0.0.0.0")
+  /// - `port`: Port number to listen on (e.g., 8080)
+  ///
+  /// # Returns
+  /// `Result<Server, String>` containing the server instance or an error message
+  ///
+  /// # Examples
+  /// ```plat
+  /// let server: http::Server = match http::Server::bind(host = "127.0.0.1", port = 8080) {
+  ///   Result::Ok(s: http::Server) -> s,
+  ///   Result::Err(msg: String) -> { println(text = "Bind error: ${msg}"); return; }
+  /// };
+  /// ```
   pub fn bind(host: String, port: Int32) -> Result<Server, String> {
     let listener_result: Result<Int32, String> = tcp_listen(host = host, port = port);
 
@@ -135,8 +218,22 @@ pub class Server {
     return Result::Ok(field0 = server);
   }
 
-  // Accept an incoming HTTP request and return the raw request text
-  // Blocks until a client connects and sends a request
+  /// Accept an incoming HTTP request and return the raw request text
+  ///
+  /// Blocks until a client connects and sends a request. Reads up to 8192 bytes
+  /// from the client connection.
+  ///
+  /// # Returns
+  /// `Result<String, String>` containing the raw HTTP request text or an error message
+  ///
+  /// # Examples
+  /// ```plat
+  /// let raw_request: String = match server.accept_raw() {
+  ///   Result::Ok(req: String) -> req,
+  ///   Result::Err(msg: String) -> { println(text = "Accept error: ${msg}"); return; }
+  /// };
+  /// println(text = "Received: ${raw_request}");
+  /// ```
   pub fn accept_raw() -> Result<String, String> {
     if (self.is_closed) {
       return Result::Err(field0 = "Server is closed");
@@ -168,7 +265,25 @@ pub class Server {
     return read_result;
   }
 
-  // Send a raw HTTP response to the current client
+  /// Send a raw HTTP response to the current client
+  ///
+  /// Formats and sends an HTTP/1.1 response with the specified status code and body.
+  /// Automatically closes the connection after sending the response.
+  ///
+  /// # Parameters
+  /// - `status`: HTTP status code (e.g., 200, 404, 500)
+  /// - `body`: Response body content
+  ///
+  /// # Returns
+  /// `Result<Bool, String>` indicating success or an error message
+  ///
+  /// # Examples
+  /// ```plat
+  /// let success: Bool = match server.send_raw_response(status = 200, body = "Hello!") {
+  ///   Result::Ok(ok: Bool) -> ok,
+  ///   Result::Err(msg: String) -> { println(text = "Send error: ${msg}"); false }
+  /// };
+  /// ```
   pub fn send_raw_response(status: Int32, body: String) -> Result<Bool, String> {
     if (self.current_stream_fd < 0) {
       return Result::Err(field0 = "No active connection");
@@ -210,7 +325,13 @@ pub class Server {
     return Result::Ok(field0 = true);
   }
 
-  // Close the server
+  /// Close the server
+  ///
+  /// Closes the server's listening socket and marks it as closed.
+  /// Subsequent operations will fail.
+  ///
+  /// # Returns
+  /// `Result<Bool, String>` indicating success or an error message
   pub fn close() -> Result<Bool, String> {
     if (self.is_closed) {
       return Result::Ok(field0 = true);
@@ -235,20 +356,79 @@ pub class Server {
   }
 }
 
-// Simple HTTP client helpers - no classes to avoid type resolution issues
-// These functions return raw strings instead of Response objects
-
-// Make an HTTP GET request and return the raw response
+/// Make an HTTP GET request and return the raw response
+///
+/// Performs a simple HTTP GET request to the specified host, port, and path.
+/// Returns the raw HTTP response including headers and body.
+///
+/// # Parameters
+/// - `host`: Target host (e.g., "example.com")
+/// - `port`: Target port (e.g., 80 for HTTP, 443 for HTTPS)
+/// - `path`: Request path (e.g., "/api/users")
+///
+/// # Returns
+/// `Result<String, String>` containing the raw HTTP response or an error message
+///
+/// # Examples
+/// ```plat
+/// let response: String = match http::http_get(host = "example.com", port = 80, path = "/") {
+///   Result::Ok(resp: String) -> resp,
+///   Result::Err(msg: String) -> { println(text = "GET error: ${msg}"); return; }
+/// };
+/// println(text = "Response: ${response}");
+/// ```
 pub fn http_get(host: String, port: Int32, path: String) -> Result<String, String> {
   return http_request(method = "GET", host = host, port = port, path = path, body = "");
 }
 
-// Make an HTTP POST request and return the raw response
+/// Make an HTTP POST request and return the raw response
+///
+/// Performs a simple HTTP POST request to the specified host, port, and path with a request body.
+/// Returns the raw HTTP response including headers and body.
+///
+/// # Parameters
+/// - `host`: Target host (e.g., "api.example.com")
+/// - `port`: Target port (e.g., 80 for HTTP, 443 for HTTPS)
+/// - `path`: Request path (e.g., "/api/users")
+/// - `body`: Request body content
+///
+/// # Returns
+/// `Result<String, String>` containing the raw HTTP response or an error message
+///
+/// # Examples
+/// ```plat
+/// let json_body: String = "{\"name\": \"John\"}";
+/// let response: String = match http::http_post(host = "api.example.com", port = 80, path = "/users", body = json_body) {
+///   Result::Ok(resp: String) -> resp,
+///   Result::Err(msg: String) -> { println(text = "POST error: ${msg}"); return; }
+/// };
+/// ```
 pub fn http_post(host: String, port: Int32, path: String, body: String) -> Result<String, String> {
   return http_request(method = "POST", host = host, port = port, path = path, body = body);
 }
 
-// Make a generic HTTP request and return the raw response
+/// Make a generic HTTP request and return the raw response
+///
+/// Performs an HTTP request with a custom method. This is the underlying implementation
+/// used by http_get and http_post, but can be used directly for custom HTTP methods.
+///
+/// # Parameters
+/// - `method`: HTTP method (e.g., "GET", "POST", "PUT", "DELETE")
+/// - `host`: Target host (e.g., "api.example.com")
+/// - `port`: Target port (e.g., 80 for HTTP, 443 for HTTPS)
+/// - `path`: Request path (e.g., "/api/users")
+/// - `body`: Request body content (empty string for GET requests)
+///
+/// # Returns
+/// `Result<String, String>` containing the raw HTTP response or an error message
+///
+/// # Examples
+/// ```plat
+/// let response: String = match http::http_request(method = "DELETE", host = "api.example.com", port = 80, path = "/users/123", body = "") {
+///   Result::Ok(resp: String) -> resp,
+///   Result::Err(msg: String) -> { println(text = "Request error: ${msg}"); return; }
+/// };
+/// ```
 pub fn http_request(method: String, host: String, port: Int32, path: String, body: String) -> Result<String, String> {
   let connect_result: Result<Int32, String> = tcp_connect(host = host, port = port);
 

@@ -1,5 +1,61 @@
+//! # std::json - JSON Parsing and Serialization
+//!
+//! Provides JSON (JavaScript Object Notation) parsing and serialization capabilities.
+//! This module implements a complete JSON parser and stringifier supporting all JSON
+//! data types including objects, arrays, strings, numbers, booleans, and null.
+//!
+//! ## Features
+//!
+//! - Full JSON parsing with error reporting
+//! - JSON serialization (stringify)
+//! - Support for all JSON types: null, boolean, number, string, array, object
+//! - Escape sequence handling in strings
+//! - Scientific notation support for numbers
+//! - Unicode-safe string processing
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::json;
+//!
+//! // Parse JSON
+//! let json_text: String = "{\"name\": \"Alice\", \"age\": 30, \"active\": true}";
+//! let value: json::JsonValue = match json::parse(input = json_text) {
+//!   Result::Ok(v: json::JsonValue) -> v,
+//!   Result::Err(msg: String) -> { println(text = "Parse error: ${msg}"); return; }
+//! };
+//!
+//! // Stringify JSON
+//! let output: String = json::stringify(value = value);
+//! println(text = output);
+//!
+//! // Working with JSON values
+//! match value {
+//!   json::JsonValue::Object(obj: Dict[String, json::JsonValue]) -> {
+//!     let name: json::JsonValue = obj.get(key = "name");
+//!     match name {
+//!       json::JsonValue::String(s: String) -> println(text = "Name: ${s}"),
+//!       _ -> {}
+//!     };
+//!   },
+//!   _ -> {}
+//! };
+//! ```
+
 mod std::json;
 
+/// JSON value representation
+///
+/// Represents all possible JSON value types. Use pattern matching to extract
+/// the specific type and value.
+///
+/// # Variants
+/// - `Null`: JSON null value
+/// - `Bool(Bool)`: JSON boolean (true or false)
+/// - `Number(Float64)`: JSON number (integer or floating point)
+/// - `String(String)`: JSON string
+/// - `Array(List[JsonValue])`: JSON array
+/// - `Object(Dict[String, JsonValue])`: JSON object (key-value pairs)
 pub enum JsonValue {
   Null,
   Bool(Bool),
@@ -465,6 +521,33 @@ class Parser {
   }
 }
 
+/// Parse a JSON string into a JsonValue
+///
+/// Parses JSON text and returns the corresponding JsonValue. Supports all JSON
+/// types and provides detailed error messages for invalid JSON.
+///
+/// # Parameters
+/// - `input`: JSON text to parse
+///
+/// # Returns
+/// `Result<JsonValue, String>` containing the parsed value or an error message
+///
+/// # Examples
+/// ```plat
+/// // Parse JSON object
+/// let json: String = "{\"name\": \"Alice\", \"age\": 30}";
+/// let value: JsonValue = match parse(input = json) {
+///   Result::Ok(v: JsonValue) -> v,
+///   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+/// };
+///
+/// // Parse JSON array
+/// let arr_json: String = "[1, 2, 3, 4, 5]";
+/// let arr_value: JsonValue = match parse(input = arr_json) {
+///   Result::Ok(v: JsonValue) -> v,
+///   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+/// };
+/// ```
 pub fn parse(input: String) -> Result<JsonValue, String> {
   let parser: Parser = Parser.init(input = input, position = 0);
   let result: Result<JsonValue, String> = parser.parse_value();
@@ -495,6 +578,35 @@ pub fn parse(input: String) -> Result<JsonValue, String> {
   return Result::Ok(field0 = value);
 }
 
+/// Convert a JsonValue to a JSON string
+///
+/// Serializes a JsonValue into valid JSON text. Handles all JSON types including
+/// proper escaping of strings and formatting of numbers.
+///
+/// # Parameters
+/// - `value`: JsonValue to convert to JSON text
+///
+/// # Returns
+/// JSON string representation of the value
+///
+/// # Examples
+/// ```plat
+/// // Stringify JSON object
+/// let obj: Dict[String, JsonValue] = {};
+/// obj.insert(key = "name", value = JsonValue::String(field0 = "Alice"));
+/// obj.insert(key = "age", value = JsonValue::Number(field0 = 30.0f64));
+/// let json: String = stringify(value = JsonValue::Object(field0 = obj));
+/// println(text = json);  // {"name":"Alice","age":30}
+///
+/// // Stringify JSON array
+/// let arr: List[JsonValue] = [
+///   JsonValue::Number(field0 = 1.0f64),
+///   JsonValue::Number(field0 = 2.0f64),
+///   JsonValue::Number(field0 = 3.0f64)
+/// ];
+/// let json2: String = stringify(value = JsonValue::Array(field0 = arr));
+/// println(text = json2);  // [1,2,3]
+/// ```
 pub fn stringify(value: JsonValue) -> String {
   return match value {
     JsonValue::Null -> "null",

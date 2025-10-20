@@ -1,10 +1,51 @@
+//! # std::progress - Visual Progress Indicators
+//!
+//! Provides visual progress bars for long-running operations, inspired by tqdm (Python)
+//! and indicatif (Rust). This module includes automatic ETA calculation, customizable
+//! messages, and colorful terminal output.
+//!
+//! ## Features
+//!
+//! - Visual progress bar with percentage display
+//! - Automatic ETA (Estimated Time of Arrival) calculation
+//! - Customizable messages and bar width
+//! - Throttled updates (100ms minimum) for performance
+//! - Colorful terminal output using ANSI escape codes
+//! - Automatic completion detection and cleanup
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::progress;
+//!
+//! // Simple progress bar
+//! let pb: progress::ProgressBar = progress::progress_bar(total = 100i64);
+//! for (i: Int32 in 0..100) {
+//!   pb.inc();
+//!   // Do some work...
+//! }
+//! pb.finish();
+//!
+//! // Progress bar with message
+//! let pb: progress::ProgressBar = progress::progress_bar_with_message(
+//!   total = 1000i64,
+//!   message = "Processing items"
+//! );
+//! for (i: Int32 in 0..1000) {
+//!   pb.inc();
+//! }
+//! // Automatically finishes when reaching total
+//! ```
+
 mod std::progress;
 
 use std::time;
 use std::term;
 
-// ProgressBar provides a visual progress indicator for long-running operations
-// Inspired by tqdm (Python) and indicatif (Rust)
+/// Visual progress indicator for long-running operations
+///
+/// Provides a customizable progress bar with percentage, ETA, and optional message.
+/// Updates are throttled to 100ms minimum for performance.
 pub class ProgressBar {
   let total: Int64;
   var current: Int64;
@@ -14,7 +55,13 @@ pub class ProgressBar {
   let bar_width: Int32;
   var finished: Bool;
 
-  // Create a new progress bar
+  /// Create a new progress bar
+  ///
+  /// # Parameters
+  /// - `total`: Total number of items to process
+  ///
+  /// # Returns
+  /// A new ProgressBar instance
   init(total: Int64) -> ProgressBar {
     self.total = total;
     self.current = 0i64;
@@ -26,22 +73,59 @@ pub class ProgressBar {
     return self;
   }
 
-  // Set a custom message to display alongside the progress bar
+  /// Set a custom message to display alongside the progress bar
+  ///
+  /// # Parameters
+  /// - `msg`: The message to display
+  ///
+  /// # Examples
+  /// ```plat
+  /// let pb: ProgressBar = progress_bar(total = 100i64);
+  /// pb.set_message(msg = "Processing files");
+  /// ```
   pub fn set_message(msg: String) {
     self.message = msg;
   }
 
-  // Update progress by incrementing the counter
+  /// Update progress by incrementing the counter by 1
+  ///
+  /// This is the most common way to update progress in loops.
+  ///
+  /// # Examples
+  /// ```plat
+  /// let pb: ProgressBar = progress_bar(total = 100i64);
+  /// for (i: Int32 in 0..100) {
+  ///   pb.inc();
+  /// }
+  /// ```
   pub fn inc() {
     self.set_position(pos = self.current + 1i64);
   }
 
-  // Update progress by a specific delta
+  /// Update progress by a specific delta
+  ///
+  /// Useful when processing items in batches.
+  ///
+  /// # Parameters
+  /// - `delta`: The amount to increment progress by
+  ///
+  /// # Examples
+  /// ```plat
+  /// let pb: ProgressBar = progress_bar(total = 1000i64);
+  /// pb.inc_by(delta = 50i64);  // Processed 50 items
+  /// pb.inc_by(delta = 100i64); // Processed 100 more items
+  /// ```
   pub fn inc_by(delta: Int64) {
     self.set_position(pos = self.current + delta);
   }
 
-  // Set the current position directly
+  /// Set the current position directly
+  ///
+  /// Updates the progress bar to a specific position. Automatically finishes
+  /// the progress bar when position reaches or exceeds total.
+  ///
+  /// # Parameters
+  /// - `pos`: The new position (must be between 0 and total)
   pub fn set_position(pos: Int64) {
     self.current = pos;
 
@@ -71,7 +155,19 @@ pub class ProgressBar {
     }
   }
 
-  // Mark the progress bar as finished
+  /// Mark the progress bar as finished
+  ///
+  /// Renders the final progress bar at 100% and moves to a new line.
+  /// This method is idempotent - calling it multiple times has no effect.
+  ///
+  /// # Examples
+  /// ```plat
+  /// let pb: ProgressBar = progress_bar(total = 100i64);
+  /// for (i: Int32 in 0..100) {
+  ///   pb.inc();
+  /// }
+  /// pb.finish(); // Ensure clean completion
+  /// ```
   pub fn finish() {
     if (self.finished == false) {
       self.current = self.total;
@@ -81,7 +177,10 @@ pub class ProgressBar {
     }
   }
 
-  // Render the progress bar to stdout
+  /// Render the progress bar to stdout
+  ///
+  /// Internal method that formats and displays the progress bar with percentage,
+  /// current/total counts, and ETA.
   fn render() {
     let percent: Int64 = 0i64;
     if (self.total > 0i64) {
@@ -119,7 +218,17 @@ pub class ProgressBar {
     flush_stdout();
   }
 
-  // Build the bar string with filled and empty sections
+  /// Build the bar string with filled and empty sections
+  ///
+  /// Creates the visual bar representation with '=' for filled, '>' for current position,
+  /// and ' ' for empty sections.
+  ///
+  /// # Parameters
+  /// - `filled`: Number of filled positions
+  /// - `empty`: Number of empty positions
+  ///
+  /// # Returns
+  /// Formatted bar string like "[====>    ]"
   fn build_bar_string(filled: Int32, empty: Int32) -> String {
     var bar: String = "[";
 
@@ -144,7 +253,15 @@ pub class ProgressBar {
     return bar;
   }
 
-  // Format ETA string
+  /// Format ETA (Estimated Time of Arrival) string
+  ///
+  /// Calculates the estimated time remaining based on current progress rate.
+  ///
+  /// # Parameters
+  /// - `elapsed_ms`: Elapsed time in milliseconds
+  ///
+  /// # Returns
+  /// Formatted ETA string like "2:35" or "--:--" if unable to calculate
   fn format_eta(elapsed_ms: Int64) -> String {
     if (self.current == 0i64) {
       return "--:--";
@@ -164,7 +281,13 @@ pub class ProgressBar {
     return self.format_duration(seconds = eta_seconds);
   }
 
-  // Format duration as mm:ss or HH:mm:ss
+  /// Format duration as mm:ss or HH:mm:ss
+  ///
+  /// # Parameters
+  /// - `seconds`: Duration in seconds
+  ///
+  /// # Returns
+  /// Formatted duration string like "2:35" or "1:30:45"
   fn format_duration(seconds: Int64) -> String {
     let hours: Int64 = seconds / 3600i64;
     let minutes: Int64 = (seconds % 3600i64) / 60i64;
@@ -177,7 +300,13 @@ pub class ProgressBar {
     return "${minutes}:${self.pad_number(n = secs)}";
   }
 
-  // Pad a number to 2 digits
+  /// Pad a number to 2 digits
+  ///
+  /// # Parameters
+  /// - `n`: Number to pad
+  ///
+  /// # Returns
+  /// String with leading zero if n < 10
   fn pad_number(n: Int64) -> String {
     if (n < 10i64) {
       return "0${n}";
@@ -185,7 +314,13 @@ pub class ProgressBar {
     return "${n}";
   }
 
-  // Format a number with thousands separators
+  /// Format a number for display
+  ///
+  /// # Parameters
+  /// - `n`: Number to format
+  ///
+  /// # Returns
+  /// String representation of the number
   fn format_number(n: Int64) -> String {
     let s: String = "${n}";
     let len: Int32 = s.length();
@@ -199,7 +334,13 @@ pub class ProgressBar {
     return s;
   }
 
-  // Format percentage to fixed width
+  /// Format percentage to fixed width
+  ///
+  /// # Parameters
+  /// - `p`: Percentage value (0-100)
+  ///
+  /// # Returns
+  /// Formatted percentage string with padding for alignment
   fn format_percent(p: Int64) -> String {
     if (p < 10i64) {
       return "  ${p}";
@@ -210,12 +351,45 @@ pub class ProgressBar {
   }
 }
 
-// Helper function to create and return a progress bar
+/// Create a new progress bar
+///
+/// Convenience function for creating a progress bar without a message.
+///
+/// # Parameters
+/// - `total`: Total number of items to process
+///
+/// # Returns
+/// A new ProgressBar instance
+///
+/// # Examples
+/// ```plat
+/// let pb: ProgressBar = progress_bar(total = 100i64);
+/// for (i: Int32 in 0..100) {
+///   pb.inc();
+/// }
+/// ```
 pub fn progress_bar(total: Int64) -> ProgressBar {
   return ProgressBar.init(total = total);
 }
 
-// Helper function to create a progress bar with a message
+/// Create a progress bar with a custom message
+///
+/// Convenience function for creating a progress bar with an initial message.
+///
+/// # Parameters
+/// - `total`: Total number of items to process
+/// - `message`: Initial message to display
+///
+/// # Returns
+/// A new ProgressBar instance with the message set
+///
+/// # Examples
+/// ```plat
+/// let pb: ProgressBar = progress_bar_with_message(total = 1000i64, message = "Downloading");
+/// for (i: Int32 in 0..1000) {
+///   pb.inc();
+/// }
+/// ```
 pub fn progress_bar_with_message(total: Int64, message: String) -> ProgressBar {
   let pb: ProgressBar = ProgressBar.init(total = total);
   pb.set_message(msg = message);

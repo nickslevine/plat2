@@ -1,17 +1,102 @@
+//! # std::datetime - Date and Time Operations
+//!
+//! Provides comprehensive date and time functionality including DateTime manipulation,
+//! timezone support, formatting, parsing, and calendar operations. This module uses
+//! Unix timestamps (milliseconds since epoch) internally and supports UTC and local time.
+//!
+//! ## Features
+//!
+//! - DateTime creation from components, timestamps, or current time
+//! - ISO 8601 parsing and formatting
+//! - Custom format strings (strftime syntax)
+//! - Component extraction (year, month, day, hour, minute, second)
+//! - Arithmetic operations (add/subtract time units)
+//! - DateTime comparison and difference calculation
+//! - Timezone support with IANA timezone database
+//! - Calendar utilities (leap years, days in month)
+//! - Day of week and day of year calculations
+//!
+//! ## Examples
+//!
+//! ```plat
+//! use std::datetime;
+//!
+//! // Create from components
+//! let dt: datetime::DateTime = match datetime::DateTime.from_components(
+//!   year = 2024,
+//!   month = 3,
+//!   day = 15,
+//!   hour = 10,
+//!   minute = 30,
+//!   second = 0
+//! ) {
+//!   Result::Ok(d: datetime::DateTime) -> d,
+//!   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+//! };
+//!
+//! // Format and display
+//! println(text = dt.format_iso());  // "2024-03-15T10:30:00Z"
+//! println(text = dt.format(fmt = "%B %d, %Y"));  // "March 15, 2024"
+//!
+//! // Arithmetic
+//! let tomorrow: datetime::DateTime = dt.add_days(days = 1i64);
+//! let diff: Int64 = tomorrow.diff_hours(other = dt);  // 24
+//!
+//! // Timezone operations
+//! let tz: datetime::TimeZone = match datetime::TimeZone.from_name(name = "America/New_York") {
+//!   Result::Ok(t: datetime::TimeZone) -> t,
+//!   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+//! };
+//! let offset: Int32 = tz.offset_hours_at(dt = dt);
+//! ```
+
 mod std::datetime;
 
-// DateTime represents a specific point in time (stored as Unix timestamp in milliseconds UTC)
+/// DateTime represents a specific point in time
+///
+/// Internally stored as Unix timestamp in milliseconds since epoch (UTC).
+/// Provides methods for creation, formatting, component extraction, arithmetic,
+/// and comparison operations.
 pub class DateTime {
-  pub let timestamp: Int64;  // Unix timestamp in milliseconds since epoch (UTC)
+  /// Unix timestamp in milliseconds since epoch (UTC)
+  pub let timestamp: Int64;
 
-  // ===== Factory Methods =====
-
-  // Create a DateTime from Unix timestamp in milliseconds
+  /// Create a DateTime from Unix timestamp in milliseconds
+  ///
+  /// # Parameters
+  /// - `millis`: Unix timestamp in milliseconds since epoch (UTC)
+  ///
+  /// # Returns
+  /// A new DateTime instance
+  ///
+  /// # Examples
+  /// ```plat
+  /// let dt: DateTime = DateTime.from_millis(millis = 1710504600000i64);
+  /// ```
   pub fn from_millis(millis: Int64) -> DateTime {
     return DateTime.init(timestamp = datetime_from_millis(millis = millis));
   }
 
-  // Create a DateTime from date and time components (UTC)
+  /// Create a DateTime from date and time components (UTC)
+  ///
+  /// # Parameters
+  /// - `year`: Year (e.g., 2024)
+  /// - `month`: Month (1-12)
+  /// - `day`: Day of month (1-31)
+  /// - `hour`: Hour (0-23)
+  /// - `minute`: Minute (0-59)
+  /// - `second`: Second (0-59)
+  ///
+  /// # Returns
+  /// `Result<DateTime, String>` containing the DateTime or an error for invalid components
+  ///
+  /// # Examples
+  /// ```plat
+  /// let dt: DateTime = match DateTime.from_components(year = 2024, month = 3, day = 15, hour = 10, minute = 30, second = 0) {
+  ///   Result::Ok(d: DateTime) -> d,
+  ///   Result::Err(msg: String) -> { println(text = "Error: ${msg}"); return; }
+  /// };
+  /// ```
   pub fn from_components(year: Int32, month: Int32, day: Int32, hour: Int32, minute: Int32, second: Int32) -> Result<DateTime, String> {
     let ts: Int64 = datetime_from_components(year = year, month = month, day = day, hour = hour, minute = minute, second = second);
 
@@ -22,17 +107,45 @@ pub class DateTime {
     }
   }
 
-  // Get the current DateTime in UTC
+  /// Get the current DateTime in UTC
+  ///
+  /// # Returns
+  /// DateTime representing the current moment in UTC
+  ///
+  /// # Examples
+  /// ```plat
+  /// let now: DateTime = DateTime.now_utc();
+  /// println(text = now.format_iso());
+  /// ```
   pub fn now_utc() -> DateTime {
     return DateTime.init(timestamp = datetime_now_utc());
   }
 
-  // Get the current DateTime in local timezone
+  /// Get the current DateTime in local timezone
+  ///
+  /// # Returns
+  /// DateTime representing the current moment in local timezone
   pub fn now_local() -> DateTime {
     return DateTime.init(timestamp = datetime_now_local());
   }
 
-  // Parse an ISO 8601 datetime string (e.g., "2024-03-15T10:30:00Z" or "2024-03-15T10:30:00+05:00")
+  /// Parse an ISO 8601 datetime string
+  ///
+  /// Supports formats like "2024-03-15T10:30:00Z" or "2024-03-15T10:30:00+05:00".
+  ///
+  /// # Parameters
+  /// - `s`: ISO 8601 formatted datetime string
+  ///
+  /// # Returns
+  /// `Result<DateTime, String>` containing the parsed DateTime or an error message
+  ///
+  /// # Examples
+  /// ```plat
+  /// let dt: DateTime = match DateTime.parse_iso(s = "2024-03-15T10:30:00Z") {
+  ///   Result::Ok(d: DateTime) -> d,
+  ///   Result::Err(msg: String) -> { println(text = "Parse error: ${msg}"); return; }
+  /// };
+  /// ```
   pub fn parse_iso(s: String) -> Result<DateTime, String> {
     let result: Result<Int64, String> = datetime_parse_iso(s = s);
 
@@ -42,61 +155,99 @@ pub class DateTime {
     };
   }
 
-  // ===== Formatting =====
-
-  // Format as ISO 8601 string (e.g., "2024-03-15T10:30:00Z")
+  /// Format as ISO 8601 string
+  ///
+  /// Returns a string in ISO 8601 format (e.g., "2024-03-15T10:30:00Z").
+  ///
+  /// # Returns
+  /// ISO 8601 formatted datetime string
+  ///
+  /// # Examples
+  /// ```plat
+  /// let dt: DateTime = DateTime.now_utc();
+  /// println(text = dt.format_iso());  // "2024-03-15T10:30:00Z"
+  /// ```
   pub fn format_iso() -> String {
     return datetime_format_iso(millis = self.timestamp);
   }
 
-  // Format with custom format string (uses chrono's strftime format)
-  // Common formats:
-  //   "%Y-%m-%d" -> "2024-03-15"
-  //   "%Y-%m-%d %H:%M:%S" -> "2024-03-15 10:30:00"
-  //   "%B %d, %Y" -> "March 15, 2024"
-  //   "%A, %B %d, %Y %I:%M %p" -> "Friday, March 15, 2024 10:30 AM"
+  /// Format with custom format string
+  ///
+  /// Uses chrono's strftime format specifiers. Common formats:
+  /// - "%Y-%m-%d" -> "2024-03-15"
+  /// - "%Y-%m-%d %H:%M:%S" -> "2024-03-15 10:30:00"
+  /// - "%B %d, %Y" -> "March 15, 2024"
+  /// - "%A, %B %d, %Y %I:%M %p" -> "Friday, March 15, 2024 10:30 AM"
+  ///
+  /// # Parameters
+  /// - `fmt`: Format string using strftime syntax
+  ///
+  /// # Returns
+  /// Formatted datetime string
   pub fn format(fmt: String) -> String {
     return datetime_format(millis = self.timestamp, fmt = fmt);
   }
 
-  // ===== Component Extraction (UTC) =====
-
-  // Get the year (e.g., 2024)
+  /// Get the year component (e.g., 2024)
+  ///
+  /// # Returns
+  /// Year as Int32
   pub fn year() -> Int32 {
     return datetime_year(millis = self.timestamp);
   }
 
-  // Get the month (1-12)
+  /// Get the month component (1-12)
+  ///
+  /// # Returns
+  /// Month number (1 = January, 12 = December)
   pub fn month() -> Int32 {
     return datetime_month(millis = self.timestamp);
   }
 
-  // Get the day of month (1-31)
+  /// Get the day of month component (1-31)
+  ///
+  /// # Returns
+  /// Day of month as Int32
   pub fn day() -> Int32 {
     return datetime_day(millis = self.timestamp);
   }
 
-  // Get the hour (0-23)
+  /// Get the hour component (0-23)
+  ///
+  /// # Returns
+  /// Hour in 24-hour format
   pub fn hour() -> Int32 {
     return datetime_hour(millis = self.timestamp);
   }
 
-  // Get the minute (0-59)
+  /// Get the minute component (0-59)
+  ///
+  /// # Returns
+  /// Minute as Int32
   pub fn minute() -> Int32 {
     return datetime_minute(millis = self.timestamp);
   }
 
-  // Get the second (0-59)
+  /// Get the second component (0-59)
+  ///
+  /// # Returns
+  /// Second as Int32
   pub fn second() -> Int32 {
     return datetime_second(millis = self.timestamp);
   }
 
-  // Get day of week (0 = Monday, 6 = Sunday)
+  /// Get day of week (0 = Monday, 6 = Sunday)
+  ///
+  /// # Returns
+  /// Day of week number (0-6)
   pub fn day_of_week() -> Int32 {
     return datetime_day_of_week(millis = self.timestamp);
   }
 
-  // Get day of week as string
+  /// Get day of week as string
+  ///
+  /// # Returns
+  /// Day name (e.g., "Monday", "Tuesday")
   pub fn day_of_week_name() -> String {
     let dow: Int32 = self.day_of_week();
 
@@ -117,116 +268,223 @@ pub class DateTime {
     }
   }
 
-  // Get day of year (1-366)
+  /// Get day of year (1-366)
+  ///
+  /// # Returns
+  /// Day of year number
   pub fn day_of_year() -> Int32 {
     return datetime_day_of_year(millis = self.timestamp);
   }
 
-  // ===== Calendar Operations =====
-
-  // Check if the year is a leap year
+  /// Check if the year is a leap year
+  ///
+  /// # Returns
+  /// `true` if the year is a leap year, `false` otherwise
   pub fn is_leap_year() -> Bool {
     return datetime_is_leap_year(year = self.year());
   }
 
-  // Get the number of days in the month
+  /// Get the number of days in the month
+  ///
+  /// # Returns
+  /// Number of days (28-31 depending on month and year)
   pub fn days_in_month() -> Int32 {
     return datetime_days_in_month(year = self.year(), month = self.month());
   }
 
-  // ===== Arithmetic Operations =====
-
-  // Add milliseconds to this DateTime
+  /// Add milliseconds to this DateTime
+  ///
+  /// # Parameters
+  /// - `millis`: Number of milliseconds to add
+  ///
+  /// # Returns
+  /// New DateTime with milliseconds added
   pub fn add_millis(millis: Int64) -> DateTime {
     return DateTime.init(timestamp = datetime_add_millis(millis = self.timestamp, add = millis));
   }
 
-  // Add seconds to this DateTime
+  /// Add seconds to this DateTime
+  ///
+  /// # Parameters
+  /// - `seconds`: Number of seconds to add
+  ///
+  /// # Returns
+  /// New DateTime with seconds added
   pub fn add_seconds(seconds: Int64) -> DateTime {
     return self.add_millis(millis = seconds * 1000i64);
   }
 
-  // Add minutes to this DateTime
+  /// Add minutes to this DateTime
+  ///
+  /// # Parameters
+  /// - `minutes`: Number of minutes to add
+  ///
+  /// # Returns
+  /// New DateTime with minutes added
   pub fn add_minutes(minutes: Int64) -> DateTime {
     return self.add_millis(millis = minutes * 60i64 * 1000i64);
   }
 
-  // Add hours to this DateTime
+  /// Add hours to this DateTime
+  ///
+  /// # Parameters
+  /// - `hours`: Number of hours to add
+  ///
+  /// # Returns
+  /// New DateTime with hours added
   pub fn add_hours(hours: Int64) -> DateTime {
     return self.add_millis(millis = hours * 60i64 * 60i64 * 1000i64);
   }
 
-  // Add days to this DateTime
+  /// Add days to this DateTime
+  ///
+  /// # Parameters
+  /// - `days`: Number of days to add
+  ///
+  /// # Returns
+  /// New DateTime with days added
   pub fn add_days(days: Int64) -> DateTime {
     return self.add_millis(millis = days * 24i64 * 60i64 * 60i64 * 1000i64);
   }
 
-  // Subtract another DateTime from this one, returning the difference in milliseconds
+  /// Calculate difference in milliseconds
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to subtract from this DateTime
+  ///
+  /// # Returns
+  /// Difference in milliseconds (positive if this is after other)
   pub fn diff_millis(other: DateTime) -> Int64 {
     return datetime_diff_millis(millis1 = self.timestamp, millis2 = other.timestamp);
   }
 
-  // Subtract another DateTime, returning the difference in seconds
+  /// Calculate difference in seconds
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to subtract from this DateTime
+  ///
+  /// # Returns
+  /// Difference in seconds
   pub fn diff_seconds(other: DateTime) -> Int64 {
     return self.diff_millis(other = other) / 1000i64;
   }
 
-  // Subtract another DateTime, returning the difference in minutes
+  /// Calculate difference in minutes
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to subtract from this DateTime
+  ///
+  /// # Returns
+  /// Difference in minutes
   pub fn diff_minutes(other: DateTime) -> Int64 {
     return self.diff_millis(other = other) / (60i64 * 1000i64);
   }
 
-  // Subtract another DateTime, returning the difference in hours
+  /// Calculate difference in hours
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to subtract from this DateTime
+  ///
+  /// # Returns
+  /// Difference in hours
   pub fn diff_hours(other: DateTime) -> Int64 {
     return self.diff_millis(other = other) / (60i64 * 60i64 * 1000i64);
   }
 
-  // Subtract another DateTime, returning the difference in days
+  /// Calculate difference in days
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to subtract from this DateTime
+  ///
+  /// # Returns
+  /// Difference in days
   pub fn diff_days(other: DateTime) -> Int64 {
     return self.diff_millis(other = other) / (24i64 * 60i64 * 60i64 * 1000i64);
   }
 
-  // ===== Comparison Operations =====
-
-  // Compare this DateTime with another (-1 if less, 0 if equal, 1 if greater)
+  /// Compare this DateTime with another
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to compare with
+  ///
+  /// # Returns
+  /// -1 if this is before other, 0 if equal, 1 if this is after other
   pub fn compare(other: DateTime) -> Int32 {
     return datetime_compare(millis1 = self.timestamp, millis2 = other.timestamp);
   }
 
-  // Check if this DateTime is before another
+  /// Check if this DateTime is before another
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to compare with
+  ///
+  /// # Returns
+  /// `true` if this is before other
   pub fn is_before(other: DateTime) -> Bool {
     return self.compare(other = other) < 0;
   }
 
-  // Check if this DateTime is after another
+  /// Check if this DateTime is after another
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to compare with
+  ///
+  /// # Returns
+  /// `true` if this is after other
   pub fn is_after(other: DateTime) -> Bool {
     return self.compare(other = other) > 0;
   }
 
-  // Check if this DateTime is equal to another
+  /// Check if this DateTime is equal to another
+  ///
+  /// # Parameters
+  /// - `other`: DateTime to compare with
+  ///
+  /// # Returns
+  /// `true` if timestamps are equal
   pub fn is_equal(other: DateTime) -> Bool {
     return self.compare(other = other) == 0;
   }
 
-  // ===== Timezone Operations =====
-
-  // Get the UTC offset in seconds for a timezone at this DateTime
-  // timezone_name is an IANA timezone name like "America/New_York" or "Europe/London"
+  /// Get the UTC offset in seconds for a timezone at this DateTime
+  ///
+  /// Uses IANA timezone names like "America/New_York" or "Europe/London".
+  ///
+  /// # Parameters
+  /// - `tz_name`: IANA timezone name
+  ///
+  /// # Returns
+  /// UTC offset in seconds
   pub fn timezone_offset(tz_name: String) -> Int32 {
     return datetime_timezone_offset(millis = self.timestamp, tz_name = tz_name);
   }
 
-  // Get the UTC offset in hours for a timezone at this DateTime
+  /// Get the UTC offset in hours for a timezone at this DateTime
+  ///
+  /// # Parameters
+  /// - `tz_name`: IANA timezone name
+  ///
+  /// # Returns
+  /// UTC offset in hours
   pub fn timezone_offset_hours(tz_name: String) -> Int32 {
     return self.timezone_offset(tz_name = tz_name) / 3600;
   }
 }
 
-// TimeZone utility functions
+/// TimeZone represents a timezone with IANA timezone database support
+///
+/// Provides timezone validation and offset calculation capabilities.
 pub class TimeZone {
-  pub let name: String;  // IANA timezone name (e.g., "America/New_York")
+  /// IANA timezone name (e.g., "America/New_York")
+  pub let name: String;
 
-  // Create a TimeZone from an IANA timezone name
+  /// Create a TimeZone from an IANA timezone name
+  ///
+  /// # Parameters
+  /// - `name`: IANA timezone name (e.g., "America/New_York", "Europe/London")
+  ///
+  /// # Returns
+  /// `Result<TimeZone, String>` containing the TimeZone or an error for invalid names
   pub fn from_name(name: String) -> Result<TimeZone, String> {
     if (datetime_validate_timezone(tz_name = name)) {
       return Result::Ok(field0 = TimeZone.init(name = name));
@@ -235,35 +493,88 @@ pub class TimeZone {
     }
   }
 
-  // Validate a timezone name
+  /// Validate a timezone name
+  ///
+  /// # Parameters
+  /// - `tz_name`: IANA timezone name to validate
+  ///
+  /// # Returns
+  /// `true` if the timezone name is valid
   pub fn is_valid(tz_name: String) -> Bool {
     return datetime_validate_timezone(tz_name = tz_name);
   }
 
-  // Get the UTC offset in seconds for this timezone at a given DateTime
+  /// Get the UTC offset in seconds for this timezone at a given DateTime
+  ///
+  /// # Parameters
+  /// - `dt`: DateTime to calculate offset for
+  ///
+  /// # Returns
+  /// UTC offset in seconds
   pub fn offset_at(dt: DateTime) -> Int32 {
     return dt.timezone_offset(tz_name = self.name);
   }
 
-  // Get the UTC offset in hours for this timezone at a given DateTime
+  /// Get the UTC offset in hours for this timezone at a given DateTime
+  ///
+  /// # Parameters
+  /// - `dt`: DateTime to calculate offset for
+  ///
+  /// # Returns
+  /// UTC offset in hours
   pub fn offset_hours_at(dt: DateTime) -> Int32 {
     return self.offset_at(dt = dt) / 3600;
   }
 }
 
-// ===== Utility Functions =====
-
-// Check if a year is a leap year
+/// Check if a year is a leap year
+///
+/// # Parameters
+/// - `year`: Year to check
+///
+/// # Returns
+/// `true` if the year is a leap year
+///
+/// # Examples
+/// ```plat
+/// assert(condition = is_leap_year(year = 2024), message = "2024 is a leap year");
+/// assert(condition = is_leap_year(year = 2023) == false, message = "2023 is not a leap year");
+/// ```
 pub fn is_leap_year(year: Int32) -> Bool {
   return datetime_is_leap_year(year = year);
 }
 
-// Get the number of days in a month for a given year and month
+/// Get the number of days in a month for a given year and month
+///
+/// # Parameters
+/// - `year`: Year (affects February in leap years)
+/// - `month`: Month (1-12)
+///
+/// # Returns
+/// Number of days in the month (28-31)
+///
+/// # Examples
+/// ```plat
+/// let days: Int32 = days_in_month(year = 2024, month = 2);  // 29 (leap year)
+/// let days2: Int32 = days_in_month(year = 2023, month = 2);  // 28
+/// ```
 pub fn days_in_month(year: Int32, month: Int32) -> Int32 {
   return datetime_days_in_month(year = year, month = month);
 }
 
-// Get month name from month number (1-12)
+/// Get month name from month number
+///
+/// # Parameters
+/// - `month`: Month number (1-12)
+///
+/// # Returns
+/// Full month name (e.g., "January", "February")
+///
+/// # Examples
+/// ```plat
+/// let name: String = month_name(month = 1);  // "January"
+/// let name2: String = month_name(month = 12);  // "December"
+/// ```
 pub fn month_name(month: Int32) -> String {
   if (month == 1) {
     return "January";
@@ -294,7 +605,19 @@ pub fn month_name(month: Int32) -> String {
   }
 }
 
-// Get short month name from month number (1-12)
+/// Get short month name from month number
+///
+/// # Parameters
+/// - `month`: Month number (1-12)
+///
+/// # Returns
+/// Three-letter month abbreviation (e.g., "Jan", "Feb")
+///
+/// # Examples
+/// ```plat
+/// let name: String = month_name_short(month = 1);  // "Jan"
+/// let name2: String = month_name_short(month = 12);  // "Dec"
+/// ```
 pub fn month_name_short(month: Int32) -> String {
   if (month == 1) {
     return "Jan";
