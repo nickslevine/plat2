@@ -810,6 +810,7 @@ impl CodeGenerator {
             is_override: func.is_override,
             is_public: func.is_public,
             is_static: func.is_static,
+            doc: func.doc.clone(), // Preserve doc comments in specialized functions
             span: func.span.clone(),
         })
     }

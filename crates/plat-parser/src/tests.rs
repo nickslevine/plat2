@@ -582,4 +582,273 @@ mod tests {
         assert_eq!(program.functions.len(), 1);
         assert_eq!(program.functions[0].name, "main");
     }
+
+    // Doc comment tests
+
+    #[test]
+    fn test_function_with_doc_comment() {
+        let input = r#"
+            /// This function adds two numbers
+            fn add(x: Int32, y: Int32) -> Int32 {
+                return x + y;
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.functions.len(), 1);
+        let func = &program.functions[0];
+        assert_eq!(func.name, "add");
+        assert_eq!(func.doc, Some("This function adds two numbers".to_string()));
+    }
+
+    #[test]
+    fn test_function_with_multiline_doc_comment() {
+        let input = r#"
+            /// This function adds two numbers
+            /// It returns the sum as an Int32
+            /// Example: add(x = 1, y = 2) returns 3
+            fn add(x: Int32, y: Int32) -> Int32 {
+                return x + y;
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.functions.len(), 1);
+        let func = &program.functions[0];
+        assert_eq!(func.name, "add");
+        assert_eq!(
+            func.doc,
+            Some("This function adds two numbers\nIt returns the sum as an Int32\nExample: add(x = 1, y = 2) returns 3".to_string())
+        );
+    }
+
+    #[test]
+    fn test_public_function_with_doc_comment() {
+        let input = r#"
+            /// Public API function
+            pub fn greet(name: String) {
+                print(value = "Hello, ${name}!");
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.functions.len(), 1);
+        let func = &program.functions[0];
+        assert_eq!(func.name, "greet");
+        assert_eq!(func.is_public, true);
+        assert_eq!(func.doc, Some("Public API function".to_string()));
+    }
+
+    #[test]
+    fn test_enum_with_doc_comment() {
+        let input = r#"
+            /// Represents different message types
+            enum Message {
+                Quit,
+                Move(Int32, Int32)
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.enums.len(), 1);
+        let enum_decl = &program.enums[0];
+        assert_eq!(enum_decl.name, "Message");
+        assert_eq!(enum_decl.doc, Some("Represents different message types".to_string()));
+    }
+
+    #[test]
+    fn test_enum_variants_with_doc_comments() {
+        let input = r#"
+            enum Message {
+                /// Quit the program
+                Quit,
+                /// Move to coordinates
+                Move(Int32, Int32),
+                /// Write a message
+                Write(String)
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.enums.len(), 1);
+        let enum_decl = &program.enums[0];
+        assert_eq!(enum_decl.variants.len(), 3);
+
+        assert_eq!(enum_decl.variants[0].name, "Quit");
+        assert_eq!(enum_decl.variants[0].doc, Some("Quit the program".to_string()));
+
+        assert_eq!(enum_decl.variants[1].name, "Move");
+        assert_eq!(enum_decl.variants[1].doc, Some("Move to coordinates".to_string()));
+
+        assert_eq!(enum_decl.variants[2].name, "Write");
+        assert_eq!(enum_decl.variants[2].doc, Some("Write a message".to_string()));
+    }
+
+    #[test]
+    fn test_class_with_doc_comment() {
+        let input = r#"
+            /// A simple point in 2D space
+            class Point {
+                let x: Int32;
+                let y: Int32;
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.classes.len(), 1);
+        let class_decl = &program.classes[0];
+        assert_eq!(class_decl.name, "Point");
+        assert_eq!(class_decl.doc, Some("A simple point in 2D space".to_string()));
+    }
+
+    #[test]
+    fn test_class_fields_with_doc_comments() {
+        let input = r#"
+            class Point {
+                /// X coordinate
+                pub let x: Int32;
+                /// Y coordinate
+                pub let y: Int32;
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.classes.len(), 1);
+        let class_decl = &program.classes[0];
+        assert_eq!(class_decl.fields.len(), 2);
+
+        assert_eq!(class_decl.fields[0].name, "x");
+        assert_eq!(class_decl.fields[0].doc, Some("X coordinate".to_string()));
+
+        assert_eq!(class_decl.fields[1].name, "y");
+        assert_eq!(class_decl.fields[1].doc, Some("Y coordinate".to_string()));
+    }
+
+    #[test]
+    fn test_class_methods_with_doc_comments() {
+        let input = r#"
+            class Calculator {
+                /// Add two numbers
+                pub fn add(x: Int32, y: Int32) -> Int32 {
+                    return x + y;
+                }
+
+                /// Multiply two numbers
+                pub fn multiply(x: Int32, y: Int32) -> Int32 {
+                    return x * y;
+                }
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.classes.len(), 1);
+        let class_decl = &program.classes[0];
+        assert_eq!(class_decl.methods.len(), 2);
+
+        assert_eq!(class_decl.methods[0].name, "add");
+        assert_eq!(class_decl.methods[0].doc, Some("Add two numbers".to_string()));
+
+        assert_eq!(class_decl.methods[1].name, "multiply");
+        assert_eq!(class_decl.methods[1].doc, Some("Multiply two numbers".to_string()));
+    }
+
+    #[test]
+    fn test_type_alias_with_doc_comment() {
+        let input = r#"
+            /// An alias for Int32
+            type MyInt = Int32;
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.type_aliases.len(), 1);
+        let type_alias = &program.type_aliases[0];
+        assert_eq!(type_alias.name, "MyInt");
+        assert_eq!(type_alias.doc, Some("An alias for Int32".to_string()));
+    }
+
+    #[test]
+    fn test_newtype_with_doc_comment() {
+        let input = r#"
+            /// A user ID type
+            newtype UserId = Int32;
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.newtypes.len(), 1);
+        let newtype = &program.newtypes[0];
+        assert_eq!(newtype.name, "UserId");
+        assert_eq!(newtype.doc, Some("A user ID type".to_string()));
+    }
+
+    #[test]
+    fn test_module_doc_comment() {
+        let input = r#"
+            //! This module handles database operations
+            mod database::connection;
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert!(program.module_decl.is_some());
+        let module_decl = program.module_decl.as_ref().unwrap();
+        assert_eq!(module_decl.module_doc, Some("This module handles database operations".to_string()));
+    }
+
+    #[test]
+    fn test_function_without_doc_comment() {
+        let input = r#"
+            fn add(x: Int32, y: Int32) -> Int32 {
+                return x + y;
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.functions.len(), 1);
+        let func = &program.functions[0];
+        assert_eq!(func.name, "add");
+        assert_eq!(func.doc, None);
+    }
+
+    #[test]
+    fn test_mixed_doc_and_regular_comments() {
+        let input = r#"
+            // Regular comment
+            /// Doc comment
+            fn foo() {
+                // Another regular comment
+                print(value = "Hello");
+            }
+        "#;
+
+        let parser = Parser::new(input).unwrap();
+        let program = parser.parse().unwrap();
+
+        assert_eq!(program.functions.len(), 1);
+        let func = &program.functions[0];
+        assert_eq!(func.name, "foo");
+        assert_eq!(func.doc, Some("Doc comment".to_string()));
+    }
 }

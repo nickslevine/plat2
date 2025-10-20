@@ -15,7 +15,7 @@ impl Parser {
     pub fn new(input: &str) -> Result<Self, DiagnosticError> {
         let lexer = Lexer::new(input);
         let all_tokens = lexer.tokenize()?;
-        // Filter out comment tokens - parser doesn't need them
+        // Filter out regular comments but keep doc comments
         let tokens: Vec<TokenWithSpan> = all_tokens
             .into_iter()
             .filter(|t| !matches!(t.token, Token::LineComment(_) | Token::BlockComment(_)))
@@ -31,7 +31,7 @@ impl Parser {
         let filename = filename.into();
         let lexer = Lexer::with_filename(input, filename.clone());
         let all_tokens = lexer.tokenize()?;
-        // Filter out comment tokens - parser doesn't need them
+        // Filter out regular comments but keep doc comments
         let tokens: Vec<TokenWithSpan> = all_tokens
             .into_iter()
             .filter(|t| !matches!(t.token, Token::LineComment(_) | Token::BlockComment(_)))
@@ -44,8 +44,8 @@ impl Parser {
     }
 
     pub fn parse(mut self) -> Result<Program, DiagnosticError> {
-        // Parse optional module declaration
-        let module_decl = if self.check(&Token::Mod) {
+        // Parse optional module declaration (check for module doc comments OR mod keyword)
+        let module_decl = if self.check(&Token::Mod) || matches!(self.peek().token, Token::ModuleDocComment(_)) {
             Some(self.parse_module_decl()?)
         } else {
             None
@@ -78,17 +78,20 @@ impl Parser {
         let mut classes = Vec::new();
 
         while !self.is_at_end() {
+            // Collect doc comments BEFORE checking for pub (doc comes before all modifiers)
+            let item_doc = self.collect_doc_comments();
+
             // Check for optional 'pub' keyword
             let is_public = self.match_token(&Token::Pub);
 
             if self.check(&Token::Enum) {
-                enums.push(self.parse_enum(is_public)?);
+                enums.push(self.parse_enum_with_doc(is_public, item_doc)?);
             } else if self.check(&Token::Class) {
-                classes.push(self.parse_class(is_public)?);
+                classes.push(self.parse_class_with_doc(is_public, item_doc)?);
             } else if self.check(&Token::Type) {
-                type_aliases.push(self.parse_type_alias(is_public)?);
+                type_aliases.push(self.parse_type_alias_with_doc(is_public, item_doc)?);
             } else if self.check(&Token::Newtype) {
-                newtypes.push(self.parse_newtype(is_public)?);
+                newtypes.push(self.parse_newtype_with_doc(is_public, item_doc)?);
             } else if self.check(&Token::Test) {
                 if is_public {
                     return Err(DiagnosticError::Rich(
@@ -116,7 +119,7 @@ impl Parser {
                 }
                 bench_blocks.push(self.parse_bench_block()?);
             } else {
-                functions.push(self.parse_function(is_public)?);
+                functions.push(self.parse_function_with_doc(is_public, item_doc)?);
             }
         }
 
@@ -125,6 +128,10 @@ impl Parser {
 
     fn parse_module_decl(&mut self) -> Result<ModuleDecl, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Collect module-level doc comments (//!)
+        let module_doc = self.collect_module_doc();
+
         self.consume(Token::Mod, "Expected 'mod'")?;
 
         let mut path = Vec::new();
@@ -140,6 +147,7 @@ impl Parser {
 
         Ok(ModuleDecl {
             path,
+            module_doc,
             span: Span::new(start, end),
         })
     }
@@ -166,7 +174,15 @@ impl Parser {
     }
 
     fn parse_type_alias(&mut self, is_public: bool) -> Result<TypeAlias, DiagnosticError> {
+        self.parse_type_alias_with_doc(is_public, None)
+    }
+
+    fn parse_type_alias_with_doc(&mut self, is_public: bool, pre_collected_doc: Option<String>) -> Result<TypeAlias, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Use pre-collected doc if provided, otherwise collect now
+        let doc = pre_collected_doc.or_else(|| self.collect_doc_comments());
+
         self.consume(Token::Type, "Expected 'type'")?;
 
         let name = self.consume_identifier("Expected type alias name")?;
@@ -182,12 +198,21 @@ impl Parser {
             name,
             ty,
             is_public,
+            doc,
             span: Span::new(start, end),
         })
     }
 
     fn parse_newtype(&mut self, is_public: bool) -> Result<NewtypeDecl, DiagnosticError> {
+        self.parse_newtype_with_doc(is_public, None)
+    }
+
+    fn parse_newtype_with_doc(&mut self, is_public: bool, pre_collected_doc: Option<String>) -> Result<NewtypeDecl, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Use pre-collected doc if provided, otherwise collect now
+        let doc = pre_collected_doc.or_else(|| self.collect_doc_comments());
+
         self.consume(Token::Newtype, "Expected 'newtype'")?;
 
         let name = self.consume_identifier("Expected newtype name")?;
@@ -203,6 +228,7 @@ impl Parser {
             name,
             underlying_type,
             is_public,
+            doc,
             span: Span::new(start, end),
         })
     }
@@ -286,7 +312,14 @@ impl Parser {
     }
 
     fn parse_function(&mut self, is_public: bool) -> Result<Function, DiagnosticError> {
+        self.parse_function_with_doc(is_public, None)
+    }
+
+    fn parse_function_with_doc(&mut self, is_public: bool, pre_collected_doc: Option<String>) -> Result<Function, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Use pre-collected doc if provided, otherwise collect now
+        let doc = pre_collected_doc.or_else(|| self.collect_doc_comments());
 
         // Parse optional modifiers: virtual, override, static, mut
         let is_virtual = self.match_token(&Token::Virtual);
@@ -377,6 +410,7 @@ impl Parser {
             is_override,
             is_public,
             is_static,
+            doc,
             span: Span::new(start, end),
         })
     }
@@ -1339,7 +1373,15 @@ impl Parser {
     }
 
     fn parse_enum(&mut self, is_public: bool) -> Result<EnumDecl, DiagnosticError> {
+        self.parse_enum_with_doc(is_public, None)
+    }
+
+    fn parse_enum_with_doc(&mut self, is_public: bool, pre_collected_doc: Option<String>) -> Result<EnumDecl, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Use pre-collected doc if provided, otherwise collect now
+        let doc = pre_collected_doc.or_else(|| self.collect_doc_comments());
+
         self.consume(Token::Enum, "Expected 'enum'")?;
 
         let name = self.consume_identifier("Expected enum name")?;
@@ -1366,7 +1408,8 @@ impl Parser {
             if self.check(&Token::Fn) || (self.check(&Token::Mut) && self.check_next(&Token::Fn)) {
                 methods.push(self.parse_function(false)?); // Enum methods are not public by default
             } else {
-                // It's a variant
+                // It's a variant - collect doc comments before variant name
+                let variant_doc = self.collect_doc_comments();
                 let variant_start = self.current_span().start;
                 let variant_name = self.consume_identifier("Expected variant name")?;
 
@@ -1387,6 +1430,7 @@ impl Parser {
                 variants.push(EnumVariant {
                     name: variant_name,
                     fields,
+                    doc: variant_doc,
                     span: Span::new(variant_start, variant_end),
                 });
 
@@ -1404,6 +1448,7 @@ impl Parser {
             variants,
             methods,
             is_public,
+            doc,
             span: Span::new(start, end),
         })
     }
@@ -1975,7 +2020,15 @@ impl Parser {
     }
 
     fn parse_class(&mut self, is_public: bool) -> Result<ClassDecl, DiagnosticError> {
+        self.parse_class_with_doc(is_public, None)
+    }
+
+    fn parse_class_with_doc(&mut self, is_public: bool, pre_collected_doc: Option<String>) -> Result<ClassDecl, DiagnosticError> {
         let start = self.current_span().start;
+
+        // Use pre-collected doc if provided, otherwise collect now
+        let doc = pre_collected_doc.or_else(|| self.collect_doc_comments());
+
         self.consume(Token::Class, "Expected 'class'")?;
 
         let name = self.consume_identifier("Expected class name")?;
@@ -2024,6 +2077,9 @@ impl Parser {
         let mut methods = Vec::new();
 
         while !self.check(&Token::RightBrace) && !self.is_at_end() {
+            // Collect doc comments BEFORE checking for pub (doc comes before all modifiers)
+            let member_doc = self.collect_doc_comments();
+
             // Check for optional 'pub' keyword for class members
             let member_is_public = self.match_token(&Token::Pub);
 
@@ -2032,7 +2088,8 @@ impl Parser {
                 || self.check(&Token::Virtual) || self.check(&Token::Override)
                 || (self.check(&Token::Static) && self.check_next(&Token::Fn))
                 || (self.check(&Token::Mut) && self.check_next(&Token::Fn)) {
-                methods.push(self.parse_function(member_is_public)?);
+                // Pass pre-collected doc to method parsing
+                methods.push(self.parse_function_with_doc(member_is_public, member_doc)?);
             } else if self.check(&Token::Let) || self.check(&Token::Var) {
                 // It's a field declaration
                 let field_start = self.current_span().start;
@@ -2052,6 +2109,7 @@ impl Parser {
                     ty: field_type,
                     is_mutable,
                     is_public: member_is_public,
+                    doc: member_doc,
                     span: Span::new(field_start, field_end),
                 });
             } else {
@@ -2072,6 +2130,7 @@ impl Parser {
             fields,
             methods,
             is_public,
+            doc,
             span: Span::new(start, end),
         })
     }
@@ -2100,5 +2159,42 @@ impl Parser {
         }
 
         Ok(args)
+    }
+
+    /// Collect consecutive doc comments (///) before the current position
+    /// Returns None if no doc comments are found, or Some(String) with joined content
+    fn collect_doc_comments(&mut self) -> Option<String> {
+        let mut doc_lines = Vec::new();
+
+        // Collect all consecutive DocComment tokens
+        while let Token::DocComment(ref content) = self.peek().token {
+            doc_lines.push(content.clone());
+            self.advance();
+        }
+
+        if doc_lines.is_empty() {
+            None
+        } else {
+            // Join multiple lines with newlines
+            Some(doc_lines.join("\n"))
+        }
+    }
+
+    /// Collect module documentation comments (//!) at the module level
+    /// Returns None if no module doc comments are found
+    fn collect_module_doc(&mut self) -> Option<String> {
+        let mut doc_lines = Vec::new();
+
+        // Collect all consecutive ModuleDocComment tokens
+        while let Token::ModuleDocComment(ref content) = self.peek().token {
+            doc_lines.push(content.clone());
+            self.advance();
+        }
+
+        if doc_lines.is_empty() {
+            None
+        } else {
+            Some(doc_lines.join("\n"))
+        }
     }
 }
