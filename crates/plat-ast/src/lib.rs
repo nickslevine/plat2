@@ -18,6 +18,7 @@ pub struct Program {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModuleDecl {
     pub path: Vec<String>, // e.g., ["database", "connection"] for "mod database::connection;"
+    pub module_doc: Option<String>, // Module-level documentation from //!
     pub span: Span,
 }
 
@@ -32,6 +33,7 @@ pub struct TypeAlias {
     pub name: String,
     pub ty: Type,
     pub is_public: bool,
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -40,6 +42,7 @@ pub struct NewtypeDecl {
     pub name: String,
     pub underlying_type: Type,
     pub is_public: bool,
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -69,6 +72,7 @@ pub struct Function {
     pub is_override: bool,   // true if method overrides a parent method
     pub is_public: bool,     // true if function/method is public (has pub keyword)
     pub is_static: bool,     // true if method is static (no self parameter)
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -330,6 +334,7 @@ pub struct EnumDecl {
     pub variants: Vec<EnumVariant>,
     pub methods: Vec<Function>,
     pub is_public: bool,
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -337,6 +342,7 @@ pub struct EnumDecl {
 pub struct EnumVariant {
     pub name: String,
     pub fields: Vec<Type>,
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -371,6 +377,7 @@ pub struct ClassDecl {
     pub fields: Vec<FieldDecl>,
     pub methods: Vec<Function>,
     pub is_public: bool,
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
@@ -380,6 +387,7 @@ pub struct FieldDecl {
     pub ty: Type,
     pub is_mutable: bool, // true for var, false for let
     pub is_public: bool,  // true if field is public (has pub keyword)
+    pub doc: Option<String>, // Documentation from ///
     pub span: Span,
 }
 
