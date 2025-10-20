@@ -76,11 +76,11 @@ plat-hir/src/
 - [x] Update lib.rs imports
 - [x] Commit: "refactor(hir): Extract naming utilities module"
 
-### Phase 3: Module System
-- [ ] Create `module_table.rs` with ModuleSymbolTable, Symbol
-- [ ] Move import/resolution logic
-- [ ] Update lib.rs imports
-- [ ] Commit: "refactor(hir): Extract module_table module"
+### Phase 3: Module System ✅
+- [x] Create `module_table.rs` with ModuleSymbolTable, Symbol
+- [x] Move import/resolution logic
+- [x] Update lib.rs imports
+- [x] Commit: "refactor(hir): Extract module_table module"
 
 ### Phase 4: Type Substitution
 - [ ] Create `substitution.rs` with TypeSubstitutable trait
