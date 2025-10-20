@@ -67,9 +67,9 @@ plat-hir/src/
 ### Phase 1: Setup & Types ✅
 - [x] Create branch `refactor/hir-module-split`
 - [x] Create this refactoring plan
-- [ ] Create `types.rs` with HirType, FunctionSignature, EnumInfo, etc.
-- [ ] Update lib.rs to use `mod types; pub use types::*;`
-- [ ] Commit: "refactor(hir): Extract types module"
+- [x] Create `types.rs` with HirType, FunctionSignature, EnumInfo, etc.
+- [x] Update lib.rs to use `mod types; pub use types::*;`
+- [x] Commit: "refactor(hir): Extract types module"
 
 ### Phase 2: Utilities
 - [ ] Create `naming.rs` with is_snake_case, is_title_case, to_snake_case
