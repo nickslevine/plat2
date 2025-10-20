@@ -193,13 +193,31 @@ impl Lexer {
         // Skip the second '/'
         self.advance();
 
+        // Check if this is a doc comment (/// or //!)
+        let is_doc_comment = self.peek() == Some('/');
+        let is_module_doc_comment = self.peek() == Some('!');
+
+        if is_doc_comment || is_module_doc_comment {
+            self.advance(); // Skip the '/' or '!'
+        }
+
         // Collect comment text until newline
         let mut comment_text = String::new();
         while self.peek() != Some('\n') && !self.is_at_end() {
             comment_text.push(self.advance());
         }
 
-        self.add_token(Token::LineComment(comment_text.trim().to_string()), start);
+        let trimmed = comment_text.trim().to_string();
+
+        let token = if is_doc_comment {
+            Token::DocComment(trimmed)
+        } else if is_module_doc_comment {
+            Token::ModuleDocComment(trimmed)
+        } else {
+            Token::LineComment(trimmed)
+        };
+
+        self.add_token(token, start);
     }
 
     fn scan_block_comment(&mut self, start: usize) -> Result<(), DiagnosticError> {

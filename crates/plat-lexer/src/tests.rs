@@ -312,4 +312,111 @@ mod tests {
             Token::Eof,
         ]);
     }
+
+    #[test]
+    fn test_doc_comments() {
+        let input = "/// This is a doc comment\nfn foo() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::DocComment("This is a doc comment".to_string()),
+            Token::Fn,
+            Token::Ident("foo".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
+
+    #[test]
+    fn test_module_doc_comments() {
+        let input = "//! This is a module doc comment\nfn foo() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::ModuleDocComment("This is a module doc comment".to_string()),
+            Token::Fn,
+            Token::Ident("foo".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
+
+    #[test]
+    fn test_regular_vs_doc_comments() {
+        let input = "// Regular comment\n/// Doc comment\n//! Module doc\nfn example() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::LineComment("Regular comment".to_string()),
+            Token::DocComment("Doc comment".to_string()),
+            Token::ModuleDocComment("Module doc".to_string()),
+            Token::Fn,
+            Token::Ident("example".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
+
+    #[test]
+    fn test_multiple_doc_comments() {
+        let input = "/// First line\n/// Second line\n/// Third line\nfn multi_doc() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::DocComment("First line".to_string()),
+            Token::DocComment("Second line".to_string()),
+            Token::DocComment("Third line".to_string()),
+            Token::Fn,
+            Token::Ident("multi_doc".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
+
+    #[test]
+    fn test_empty_doc_comments() {
+        let input = "///\n//!\nfn example() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::DocComment("".to_string()),
+            Token::ModuleDocComment("".to_string()),
+            Token::Fn,
+            Token::Ident("example".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
+
+    #[test]
+    fn test_doc_comments_with_special_chars() {
+        let input = "/// Returns `Some(T)` if valid, otherwise `None`\nfn check() {}";
+        let tokens = tokenize(input);
+
+        assert_eq!(tokens, vec![
+            Token::DocComment("Returns `Some(T)` if valid, otherwise `None`".to_string()),
+            Token::Fn,
+            Token::Ident("check".to_string()),
+            Token::LeftParen,
+            Token::RightParen,
+            Token::LeftBrace,
+            Token::RightBrace,
+            Token::Eof,
+        ]);
+    }
 }

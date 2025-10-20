@@ -45,8 +45,10 @@ pub enum Token {
     InterpolatedString(Vec<StringPart>),
 
     // Comments
-    LineComment(String),  // Contents of line comment (without //)
-    BlockComment(String), // Contents of block comment (without /* */)
+    LineComment(String),       // Contents of line comment (without //)
+    BlockComment(String),      // Contents of block comment (without /* */)
+    DocComment(String),        // Documentation comment (///)
+    ModuleDocComment(String),  // Module-level doc comment (//!)
 
     // Operators
     Plus,
