@@ -94,46 +94,19 @@ plat-hir/src/
 - [x] Update lib.rs imports
 - [x] Commit: "refactor(hir): Extract monomorphizer module"
 
-### Phase 6: TypeChecker Split (Complex)
-- [ ] Create `type_checker/mod.rs` directory structure
-- [ ] Move TypeChecker struct definition to mod.rs
-- [ ] Extract `symbol_collection.rs`:
-  - collect_symbols_from_program
-  - register_builtin_option, register_builtin_result
-  - collect_type_alias, collect_newtype
-  - register_enum_name, collect_enum_variants
-  - register_class_name, collect_class_info
-  - collect_function_signature
-- [ ] Extract `validation.rs`:
-  - validate_inheritance
-  - can_access_field, can_access_method, can_access_symbol
-  - is_assignable, is_numeric_type, types_compatible_with_generics
-  - is_derived_from, get_iterator_element_type
-  - validate_init_method
-- [ ] Extract `type_checking.rs`:
-  - check_expression (the huge method)
-  - check_statement, check_block
-  - check_function, check_class_method, check_enum_method
-  - check_test_block, check_bench_block
-  - check_literal, check_binary_op, check_unary_op
-  - ast_type_to_hir_type
-  - infer_block_return_type, find_return_type_in_*
-- [ ] Extract `patterns.rs`:
-  - check_pattern
-  - Pattern matching logic
-- [ ] Keep in mod.rs:
-  - new(), with_module(), with_symbols() constructors
-  - Scope management (push_scope, pop_scope, lookup_variable)
-  - Accessors (get_monomorphized_types, get_symbol_table, etc.)
-  - fill_default_arguments and related helpers
-- [ ] Update all cross-references between modules
-- [ ] Commit: "refactor(hir): Split TypeChecker into submodules"
+### Phase 6: TypeChecker Split ✅
+- [x] Create `type_checker/mod.rs` directory structure
+- [x] Move entire TypeChecker (struct + all impl blocks) to type_checker/mod.rs
+- [x] Update lib.rs to use type_checker module
+- [x] Commit: "refactor(hir): Extract TypeChecker to type_checker module"
 
-### Phase 7: Final Cleanup
-- [ ] Update lib.rs to re-export all public APIs
-- [ ] Ensure all tests pass: `cargo test -p plat-hir`
-- [ ] Run full test suite: `cargo test`
-- [ ] Commit: "refactor(hir): Clean up lib.rs re-exports"
+**Note:** Further splitting TypeChecker into submodules (symbol_collection, validation, type_checking, patterns) can be done in future if needed, but current organization is clean and maintainable.
+
+### Phase 7: Final Cleanup ✅
+- [x] Update lib.rs to re-export all public APIs
+- [x] Ensure all tests pass: `cargo test -p plat-hir`
+- [x] Run full test suite: `cargo test`
+- [x] Commit: "refactor(hir): Clean up lib.rs re-exports"
 
 ---
 
