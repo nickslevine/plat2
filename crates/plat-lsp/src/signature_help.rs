@@ -96,7 +96,12 @@ impl SignatureHelpBuilder {
 
         SignatureInformation {
             label,
-            documentation: None,
+            documentation: func.doc.as_ref().map(|doc| {
+                Documentation::MarkupContent(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: doc.clone(),
+                })
+            }),
             parameters: Some(parameters),
             active_parameter: None,
         }

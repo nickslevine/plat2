@@ -122,6 +122,12 @@ pub fn get_namespace_completions(ast: &Program) -> Vec<CompletionItem> {
                 label,
                 kind: Some(CompletionItemKind::ENUM_MEMBER),
                 detail: Some(detail),
+                documentation: variant.doc.as_ref().map(|doc| {
+                    Documentation::MarkupContent(MarkupContent {
+                        kind: MarkupKind::Markdown,
+                        value: doc.clone(),
+                    })
+                }),
                 ..Default::default()
             });
         }
@@ -153,6 +159,12 @@ pub fn get_symbol_completions(ast: &Program) -> Vec<CompletionItem> {
             label: func.name.clone(),
             kind: Some(CompletionItemKind::FUNCTION),
             detail: Some(detail),
+            documentation: func.doc.as_ref().map(|doc| {
+                Documentation::MarkupContent(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: doc.clone(),
+                })
+            }),
             ..Default::default()
         });
     }
@@ -164,6 +176,12 @@ pub fn get_symbol_completions(ast: &Program) -> Vec<CompletionItem> {
             label: class.name.clone(),
             kind: Some(CompletionItemKind::CLASS),
             detail: Some(detail),
+            documentation: class.doc.as_ref().map(|doc| {
+                Documentation::MarkupContent(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: doc.clone(),
+                })
+            }),
             ..Default::default()
         });
     }
@@ -175,6 +193,12 @@ pub fn get_symbol_completions(ast: &Program) -> Vec<CompletionItem> {
             label: enum_decl.name.clone(),
             kind: Some(CompletionItemKind::ENUM),
             detail: Some(detail),
+            documentation: enum_decl.doc.as_ref().map(|doc| {
+                Documentation::MarkupContent(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: doc.clone(),
+                })
+            }),
             ..Default::default()
         });
     }

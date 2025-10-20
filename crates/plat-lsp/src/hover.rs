@@ -5,6 +5,15 @@ use plat_ast::*;
 pub struct HoverInfoBuilder;
 
 impl HoverInfoBuilder {
+    /// Format a doc comment as markdown
+    fn format_doc_comment(doc: &Option<String>) -> String {
+        if let Some(doc_text) = doc {
+            format!("\n\n---\n\n{}", doc_text.trim())
+        } else {
+            String::new()
+        }
+    }
+
     /// Find symbol information in the AST and format it as markdown
     pub fn find_symbol_info(program: &Program, symbol_name: &str) -> Option<String> {
         // Search for functions
@@ -135,6 +144,9 @@ impl HoverInfoBuilder {
         result.push_str("\n```\n");
         result.push_str(&format!("\n**Function**: `{}`", func.name));
 
+        // Add doc comment if present
+        result.push_str(&Self::format_doc_comment(&func.doc));
+
         result
     }
 
@@ -156,6 +168,9 @@ impl HoverInfoBuilder {
 
         result.push_str("\n```\n");
         result.push_str(&format!("\n**Class**: `{}`", class.name));
+
+        // Add doc comment if present
+        result.push_str(&Self::format_doc_comment(&class.doc));
 
         // Show field count and method count
         result.push_str(&format!("\n\n- {} field(s)", class.fields.len()));
@@ -207,6 +222,9 @@ impl HoverInfoBuilder {
         result.push_str("\n```\n");
         result.push_str(&format!("\n**Method**: `{}::{}`", class_name, method.name));
 
+        // Add doc comment if present
+        result.push_str(&Self::format_doc_comment(&method.doc));
+
         result
     }
 
@@ -222,6 +240,9 @@ impl HoverInfoBuilder {
         result.push_str(&enum_decl.name);
         result.push_str("\n```\n");
         result.push_str(&format!("\n**Enum**: `{}`", enum_decl.name));
+
+        // Add doc comment if present
+        result.push_str(&Self::format_doc_comment(&enum_decl.doc));
 
         // Show variants
         result.push_str(&format!("\n\n**Variants** ({}):", enum_decl.variants.len()));
@@ -264,6 +285,9 @@ impl HoverInfoBuilder {
 
         result.push_str("\n```\n");
         result.push_str(&format!("\n**Enum Variant**: `{}::{}`", enum_name, variant.name));
+
+        // Add doc comment if present
+        result.push_str(&Self::format_doc_comment(&variant.doc));
 
         result
     }
