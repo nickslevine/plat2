@@ -47,6 +47,20 @@ enum Commands {
         /// The Plat source file to benchmark (optional - benchmarks all .plat files in current directory if not specified)
         file: Option<PathBuf>,
     },
+    /// Generate documentation for Plat source files
+    Doc {
+        /// The Plat source file to document (optional - documents all .plat files in current directory if not specified)
+        file: Option<PathBuf>,
+        /// Output directory for generated documentation
+        #[arg(short = 'o', long = "output", default_value = "docs")]
+        output: PathBuf,
+        /// Documentation format (html or markdown)
+        #[arg(short = 'f', long = "format", default_value = "html")]
+        format: String,
+        /// Open the generated documentation in a browser (HTML only)
+        #[arg(long = "open")]
+        open: bool,
+    },
     /// Start the Plat Language Server (LSP)
     Lsp,
 }
@@ -115,6 +129,7 @@ fn run() -> Result<()> {
         Commands::Fmt { file } => fmt_command(file),
         Commands::Test { file, filter } => test_command(file, filter),
         Commands::Bench { file } => bench_command(file),
+        Commands::Doc { file, output, format, open } => doc_command(file, output, format, open),
         Commands::Lsp => lsp_command(),
     }
 }
@@ -1610,6 +1625,142 @@ fn compile_bench_program(program: &mut plat_ast::Program, output_path: &Path) ->
 
     // Clean up object file
     std::fs::remove_file(&object_file).ok();
+
+    Ok(())
+}
+
+fn doc_command(file: Option<PathBuf>, output: PathBuf, format: String, open: bool) -> Result<()> {
+    match file {
+        Some(f) => doc_single_file(f, output, format, open),
+        None => doc_project(output, format, open),
+    }
+}
+
+fn doc_single_file(file: PathBuf, output: PathBuf, format: String, open: bool) -> Result<()> {
+    validate_plat_file(&file)?;
+
+    let source = fs::read_to_string(&file)
+        .with_context(|| format!("Failed to read file: {}", file.display()))?;
+
+    println!("{} {}", "Generating documentation for".green().bold(), file.display());
+
+    // Parse the source code
+    let filename = file.to_string_lossy();
+    let parser = plat_parser::Parser::with_filename(&source, filename.as_ref())
+        .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
+    let program = parser.parse()
+        .with_context(|| "Failed to parse program")?;
+
+    // Determine format
+    let doc_format = match format.to_lowercase().as_str() {
+        "html" => plat_docs::DocFormat::Html,
+        "markdown" | "md" => plat_docs::DocFormat::Markdown,
+        _ => anyhow::bail!("Invalid format '{}'. Use 'html' or 'markdown'", format),
+    };
+
+    // Generate documentation
+    plat_docs::generate_docs(&program, &output, doc_format)
+        .with_context(|| "Failed to generate documentation")?;
+
+    println!("{} Documentation generated in: {}", "✓".green().bold(), output.display());
+
+    // Open in browser if requested (HTML only)
+    if open && matches!(doc_format, plat_docs::DocFormat::Html) {
+        let index_file = output.join("index.html");
+        if index_file.exists() {
+            println!("{} Opening documentation in browser...", "→".cyan());
+            let _ = Command::new("open")
+                .arg(&index_file)
+                .output()
+                .or_else(|_| {
+                    // Try xdg-open on Linux
+                    Command::new("xdg-open")
+                        .arg(&index_file)
+                        .output()
+                })
+                .or_else(|_| {
+                    // Try start on Windows
+                    Command::new("start")
+                        .arg(&index_file)
+                        .output()
+                });
+        }
+    }
+
+    Ok(())
+}
+
+fn doc_project(output: PathBuf, format: String, open: bool) -> Result<()> {
+    let current_dir = std::env::current_dir()
+        .with_context(|| "Failed to get current directory")?;
+
+    // Discover all .plat files
+    let files = discover_plat_files(&current_dir)?;
+
+    if files.is_empty() {
+        anyhow::bail!("No .plat files found in current directory");
+    }
+
+    println!("{} Generating documentation for {} file(s)", "Documenting".green().bold(), files.len());
+
+    // Determine format
+    let doc_format = match format.to_lowercase().as_str() {
+        "html" => plat_docs::DocFormat::Html,
+        "markdown" | "md" => plat_docs::DocFormat::Markdown,
+        _ => anyhow::bail!("Invalid format '{}'. Use 'html' or 'markdown'", format),
+    };
+
+    // Parse all files and generate docs for each
+    for file in &files {
+        let source = fs::read_to_string(file)
+            .with_context(|| format!("Failed to read file: {}", file.display()))?;
+
+        let filename = file.to_string_lossy();
+        let parser = plat_parser::Parser::with_filename(&source, filename.as_ref())
+            .map_err(|e| report_diagnostic_error(e, &filename, &source))?;
+        let program = parser.parse()
+            .with_context(|| format!("Failed to parse {}", file.display()))?;
+
+        // Create a subdirectory for each module if it has a module declaration
+        let module_output = if let Some(module_decl) = &program.module_decl {
+            let module_path = module_decl.path.join("/");
+            output.join(&module_path)
+        } else {
+            // Use filename for non-module files
+            let file_stem = file.file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("unnamed");
+            output.join(file_stem)
+        };
+
+        println!("  {} {}", "→".cyan(), file.display());
+        plat_docs::generate_docs(&program, &module_output, doc_format)
+            .with_context(|| format!("Failed to generate documentation for {}", file.display()))?;
+    }
+
+    println!("{} Documentation generated in: {}", "✓".green().bold(), output.display());
+
+    // Open in browser if requested (HTML only)
+    if open && matches!(doc_format, plat_docs::DocFormat::Html) {
+        // Try to find the main index.html file
+        let index_file = output.join("index.html");
+        if index_file.exists() {
+            println!("{} Opening documentation in browser...", "→".cyan());
+            let _ = Command::new("open")
+                .arg(&index_file)
+                .output()
+                .or_else(|_| {
+                    Command::new("xdg-open")
+                        .arg(&index_file)
+                        .output()
+                })
+                .or_else(|_| {
+                    Command::new("start")
+                        .arg(&index_file)
+                        .output()
+                });
+        }
+    }
 
     Ok(())
 }

@@ -1,0 +1,18 @@
+[package]
+name = "plat-docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+plat-ast = { path = "../plat-ast" }
+plat-hir = { path = "../plat-hir" }
+thiserror.workspace = true
+serde = { workspace = true, features = ["derive"] }
+pulldown-cmark = "0.9"
+
+[dev-dependencies]
+insta.workspace = true
+tempfile.workspace = true

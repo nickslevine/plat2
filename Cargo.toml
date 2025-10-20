@@ -9,7 +9,10 @@ members = [
     "crates/plat-codegen",
     "crates/plat-runtime",
     "crates/plat-fmt",
-    "crates/plat-diags", "crates/plat-modules", "crates/plat-lsp",
+    "crates/plat-diags",
+    "crates/plat-modules",
+    "crates/plat-lsp",
+    "crates/plat-docs",
 ]
 
 [workspace.package]
